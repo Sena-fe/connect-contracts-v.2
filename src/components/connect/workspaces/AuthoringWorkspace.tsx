@@ -18,7 +18,7 @@ import { docxText } from '@/lib/docx-text';
 import { extractTerms } from '@/lib/lifecycle-gaps';
 import { consumeContractCreation } from '@/lib/contract-creation-start';
 import { toast } from 'sonner';
-import { Pencil, Plus, X, Save, Download, Sparkles, ArrowUp, ArrowDown, RotateCcw, Send, Check, ChevronLeft, ChevronRight, History, Lightbulb, FileText, ExternalLink, MessageSquare, Bold, Italic, Underline, List, ListOrdered } from 'lucide-react';
+import { Pencil, Plus, X, Save, Download, Sparkles, ArrowUp, ArrowDown, RotateCcw, Send, Check, ChevronLeft, ChevronRight, History, Lightbulb, FileText, ExternalLink, MessageSquare, Bold, Italic, Underline, List, ListOrdered, Volume2, VolumeX, Play } from 'lucide-react';
 import { Pill } from '@/components/connect/primitives';
 import { Button } from '@/components/ui/button';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -42,6 +42,12 @@ const STEPS = [
   { id: 'clauses', title: 'Scope & clauses', hint: 'Describe the work, tune the clauses.' },
   { id: 'legal', title: 'Legal validation', hint: 'Legal checks the saved version before it leaves the company.' },
   { id: 'review', title: 'Send to supplier', hint: 'Share the Legal-validated version.' },
+] as const;
+const CLAUSE_TOUR = [
+  { title: 'Start with Scope', target: 'scope', text: 'Start with Scope. Describe the work and deliverables in this contract. Select Done when you are ready to review the clauses.' },
+  { title: 'Review the clauses', target: 'first-clause', text: 'These clauses follow the wording recommended by Legal. You can edit the text here. Changes to approved wording are flagged for Legal review.' },
+  { title: 'Move through the workflow', target: 'workflow-controls', text: 'Use Previous step to return to Commercial terms, or Next step to continue to Legal validation. You can also add a new clause at any time.' },
+  { title: 'Add or create a clause', target: 'insert-clause', text: 'Use Add a New Clause between sections to browse the approved library, choose standard or fallback wording, or create a custom clause.' },
 ] as const;
 type StepId = (typeof STEPS)[number]['id'];
 const fmtAmount = (raw: string) => { if (!raw) return ''; const [i, d] = raw.split('.'); const int = (i ?? '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ','); return d !== undefined ? `${int}.${d}` : int; };
@@ -153,6 +159,9 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
   const [editingClause, setEditingClause] = useState('');
   const [reviewedClauseIds, setReviewedClauseIds] = useState<Set<string>>(() => new Set());
   const [clauseError, setClauseError] = useState('');
+  const [clauseTourOpen, setClauseTourOpen] = useState(false);
+  const [clauseTourIndex, setClauseTourIndex] = useState(0);
+  const [clauseTourMuted, setClauseTourMuted] = useState(false);
   const [note, setNote] = useState('');
   const [history, setHistory] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
@@ -263,7 +272,7 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
     if (starter.kind === 'copy') copyAgreement(starter.contractId);
     else void readAgreementFile(starter.file);
   }, []);
-  function openClauseLibraryAt(index: number) { setClauseInsertAt(index); setCreatingNewClause(false); setClauseLibraryOpen(true); }
+  function openClauseLibraryAt(index: number) { closeClauseTour(); setClauseInsertAt(index); setCreatingNewClause(false); setClauseLibraryOpen(true); }
   function addNewClause() {
     const name = newClauseName.trim();
     if (!name || !clausePlainText(newClauseText).trim()) return;
@@ -363,6 +372,8 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
         const target = clauseId ?? 'scope';
         setFocusClause(target);
         setEditingClause(editSelected || target === 'scope' ? target : '');
+        setClauseTourIndex(0);
+        setClauseTourOpen(true);
       } else {
         setFocusClause('');
         setEditingClause('');
@@ -376,6 +387,24 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
     }
     apply();
   }
+
+  function speakClauseTour(index: number) {
+    if (clauseTourMuted || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(CLAUSE_TOUR[index]?.text ?? '');
+    utterance.lang = 'en-US';
+    utterance.rate = 0.96;
+    window.speechSynthesis.speak(utterance);
+  }
+  function moveClauseTour(direction: number) {
+    const next = Math.max(0, Math.min(CLAUSE_TOUR.length - 1, clauseTourIndex + direction));
+    setClauseTourIndex(next);
+    const target = CLAUSE_TOUR[next]?.target;
+    if (target === 'scope') { setFocusClause('scope'); setEditingClause('scope'); }
+    else if (target === 'first-clause' && draft.clauses[0]) { setFocusClause(draft.clauses[0].id); setEditingClause(draft.clauses[0].id); }
+    speakClauseTour(next);
+  }
+  function closeClauseTour() { setClauseTourOpen(false); if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel(); }
 
   function finishCurrentClause() {
     const currentId = focusClause || 'scope';
@@ -565,6 +594,10 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
           {legalOk && <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-favorable-soft px-2 py-0.5 font-medium text-favorable"><ShieldCheck className="size-3" />Legal validated</span>}
         </div>
         <div ref={docRef} className="flex-1 overflow-y-auto p-4 sm:p-8">
+          {canvasMode && clauseTourOpen && <section aria-label="Guided clause tour" className="mx-auto mb-5 max-w-4xl rounded-xl border border-primary/40 bg-primary-soft/40 p-4 font-sans shadow-sm" data-tour={CLAUSE_TOUR[clauseTourIndex]?.target}>
+            <div className="flex flex-wrap items-start gap-3"><div className="min-w-0 flex-1"><p className="text-xs font-semibold uppercase tracking-wide text-primary">Guided tour · {clauseTourIndex + 1} of {CLAUSE_TOUR.length}</p><h2 className="mt-1 text-base font-semibold">{CLAUSE_TOUR[clauseTourIndex]?.title}</h2><p className="mt-1 text-sm leading-relaxed text-muted-foreground">{CLAUSE_TOUR[clauseTourIndex]?.text}</p></div><div className="flex shrink-0 items-center gap-1"><Button type="button" size="icon-sm" variant="ghost" aria-label={clauseTourMuted ? 'Enable voice guidance' : 'Mute voice guidance'} onClick={() => { const muted = !clauseTourMuted; setClauseTourMuted(muted); if (muted && 'speechSynthesis' in window) window.speechSynthesis.cancel(); else speakClauseTour(clauseTourIndex); }}>{clauseTourMuted ? <VolumeX /> : <Volume2 />}</Button><Button type="button" size="sm" variant="outline" onClick={() => speakClauseTour(clauseTourIndex)}><Play className="size-3.5" />Listen</Button></div></div>
+            <div className="mt-3 flex items-center justify-between gap-2 border-t border-primary/15 pt-3"><Button type="button" size="sm" variant="ghost" onClick={closeClauseTour}>Skip tour</Button><div className="flex gap-2"><Button type="button" size="sm" variant="outline" disabled={clauseTourIndex === 0} onClick={() => moveClauseTour(-1)}>Back</Button>{clauseTourIndex < CLAUSE_TOUR.length - 1 ? <Button type="button" size="sm" onClick={() => moveClauseTour(1)}>Next tip<ChevronRight className="size-4" /></Button> : <Button type="button" size="sm" onClick={closeClauseTour}>Finish tour<Check className="size-4" /></Button>}</div></div>
+          </section>}
           {canvasMode && allClausesReviewed && <div role="status" className="mx-auto mb-4 flex max-w-4xl flex-wrap items-center justify-between gap-3 rounded-lg border border-favorable/30 bg-favorable-soft px-4 py-3 font-sans text-sm"><span className="inline-flex items-center gap-2 font-medium"><Check className="size-4 text-favorable" />All clauses reviewed</span><Button type="button" size="sm" onClick={() => goToStep('legal')}>Continue to Legal validation<ChevronRight className="size-4" /></Button></div>}
           <article className="mx-auto max-w-[680px] rounded-sm bg-card px-8 py-10 font-serif text-[13px] leading-relaxed shadow-md sm:px-12">
             {legalOk && <div className="mx-auto mb-2 flex w-fit items-center gap-1 rounded border border-favorable px-2 py-0.5 font-sans text-[10px] font-semibold uppercase tracking-wide text-favorable"><ShieldCheck className="size-3" />Legal validated · v{draft.legal?.version}</div>}
