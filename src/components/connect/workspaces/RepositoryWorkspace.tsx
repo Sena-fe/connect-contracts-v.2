@@ -129,15 +129,18 @@ function RepositoryProgressCell({ row, draft, approval, packet, canRenew, suppli
     const commercialComplete = Boolean(terms?.start && terms.end && (draft ? Number(draft.value) >= 0 : row.value >= 0) && (draft ? draft.law.trim() && draft.paymentDays.trim() : row.contract?.law && row.contract.paymentTerms));
     const clausesComplete = draft ? Boolean(draft.scope.trim() && draft.clauses.length && draft.clauses.every((clause) => clause.text.trim())) : Boolean(row.contract);
     const supplierReviewInProgress = draft?.status === "Negotiation";
-    const preReviewComplete = Boolean(draft?.legal?.status === "Validated" && draft.legal.version === draft.versions.length || supplierReviewComplete || supplierReviewInProgress || draft?.legalPreReviewSkipped || draft?.supplierReviewSkipped);
+    const preReviewComplete = Boolean(draft?.legal?.status === "Validated" && draft.legal.version === draft.versions.length || supplierReviewComplete || draft?.legalPreReviewSkipped || draft?.supplierReviewSkipped);
     const preReviewDetail = draft?.legal?.status === "Changes proposed" ? `Legal requested changes: ${draft.legal.note || "review the comments before DAG."}` : draft?.legal?.status === "In review" ? "Legal is reviewing this draft." : supplierReviewInProgress && !supplierReviewComplete ? "Supplier pre-review is in progress." : draft?.legalPreReviewSkipped ? "Legal pre-review was skipped; Legal may still assess this contract during DAG." : draft?.supplierReviewSkipped ? "Supplier pre-review was skipped; confirm alignment before proceeding." : preReviewComplete ? "A Legal or supplier pre-review is recorded." : "Request a Legal or supplier pre-review, or confirm alignment before proceeding.";
-    const supportingComplete = Boolean(draft?.supportingDocuments?.length || draft?.noSupportingDocuments);
+    const supportingDocs = draft?.supportingDocuments ?? [];
+    const requiredDocs = ["Negotiation deck", "Supplier emails"] as const;
+    const missingSupportingDocs = requiredDocs.filter(category => !supportingDocs.some(file => file.category === category));
+    const supportingComplete = missingSupportingDocs.length === 0;
     steps = [
       { name: "Basic information", detail: basicsComplete ? "Contract, supplier and entity are set." : "Add the contract name, supplier and legal entity.", complete: basicsComplete },
       { name: "Commercial terms", detail: commercialComplete ? "Value, dates and payment terms are set." : "Complete the value, term dates and payment terms.", complete: commercialComplete },
       { name: "Clauses & scope", detail: clausesComplete ? "Scope and contract clauses are ready." : "Add the scope and complete the clauses.", complete: clausesComplete },
       { name: "Pre-review", detail: preReviewDetail, complete: preReviewComplete },
-      { name: "Supporting documents", detail: draft?.supportingDocuments?.length ? `${draft.supportingDocuments.length} file${draft.supportingDocuments.length === 1 ? "" : "s"} added to the DAG packet.` : draft?.noSupportingDocuments ? "Confirmed that no supporting documents are available." : "Add the negotiation deck, emails, approvals or other supporting documents." , complete: supportingComplete },
+      { name: "Supporting documents", detail: supportingComplete ? `${supportingDocs.length} files added; required deck and supplier emails are attached.` : `Required before DAG: ${missingSupportingDocs.join(" and ")}.`, complete: supportingComplete },
     ];
   } else if (actualStatus === "On DAG") {
     const reviewers = approval?.reviewers ?? [];

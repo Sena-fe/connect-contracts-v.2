@@ -139,10 +139,10 @@
   );
 }
 
-.confetti span { position: absolute; top: -12px; width: 8px; height: 12px; border-radius: 2px; animation: confetti-fall 1.6s ease-in forwards; }
+.confetti span { position: absolute; top: -12px; width: 8px; height: 12px; border-radius: 2px; animation: confetti-fall 2.4s cubic-bezier(.16,1,.3,1) forwards; }
 @keyframes confetti-fall { to { transform: translateY(105vh) rotate(540deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
-.contract-recap-scroll { animation: contract-recap-scroll 2s cubic-bezier(.2,.8,.2,1) forwards; }
+.contract-recap-scroll { animation: contract-recap-scroll 8.8s cubic-bezier(.25,.1,.3,1) forwards; }
 @keyframes contract-recap-scroll { to { transform: translateY(-42%); } }
 @media (prefers-reduced-motion: reduce) { .contract-recap-scroll { animation: none; } }
 

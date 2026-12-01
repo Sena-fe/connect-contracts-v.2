@@ -583,6 +583,7 @@ export interface AuthoringDraft extends DraftContent {
   supportingDocuments?: { id: string; name: string; category: 'Negotiation deck' | 'Supplier emails' | 'Legal emails' | 'Email approvals' | 'Other'; type: string; size: number; file?: File }[];
   noSupportingDocuments?: boolean;
   supplierReviewSkipped?: boolean;
+  supplierPreReviewApproved?: boolean;
   legalPreReviewSkipped?: boolean;
   versions: { version: number; note: string; content: DraftContent }[];
   activity: string[];
