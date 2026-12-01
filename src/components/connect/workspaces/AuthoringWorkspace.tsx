@@ -9,6 +9,8 @@ import { flushSync } from 'react-dom';
 import { SearchSelect } from '@/components/connect/SearchSelect';
 import { TreeMultiSelect, type TreeSelectGroup } from '@/components/connect/TreeMultiSelect';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Switch } from '@/components/ui/switch';
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group';
 import { PricingVolumeEditor } from '@/components/connect/PricingVolumeEditor';
@@ -31,6 +33,7 @@ import { useRequests } from '@/components/connect/RequestContext';
 import { returnDraftToProcurement } from '@/lib/legal-review';
 
 const field = 'mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30';
+const STARTER_SCOPE = `The Supplier will provide the services and deliverables described in this section to support [business objective]. Work is limited to the activities, locations, and contract period agreed by the parties.\n\nServices and deliverables\n• [Describe each service, output, or milestone, including quantity and due date.]\n\nAcceptance and performance\n• [Define how the Buyer will review and accept each deliverable, including measurable criteria and response times.]\n\nResponsibilities and exclusions\n• The Buyer will provide [inputs, access, and decisions] by [dates]. Work outside this scope requires written approval and may require a change to the agreement.`;
 
 function ClauseInsertion({ onClick, active = false, affordance = 'Add a New Clause' }: { onClick: () => void; active?: boolean; affordance?: string }) {
   const reveal = active ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0 group-hover/add:translate-y-0 group-hover/add:opacity-100';
@@ -136,7 +139,7 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
     const existing = drafts.find(d => d.id === draftId || (requestId && d.requestId === requestId));
     if (existing) return existing;
     const fresh = newAuthoringDraft(requestId ? `D-${requestId}` : `CW-${reactId.replace(/[^a-z0-9]/gi, '').toUpperCase()}`, intake, approvedLibrary);
-    return requestId ? fresh : { ...fresh, title: 'New contract', supplier: '', entity: '', value: '', start: '', end: '', scope: '', businessNeed: '', category: '', subcategory: '', zone: '', country: '', parentSupplier: '', businessUnit: '', costCenter: '', requiredSignatureDate: '', sourcingEvent: '', parentId: '' };
+    return { ...fresh, scope: fresh.scope || STARTER_SCOPE, ...(requestId ? {} : { title: 'New contract', supplier: '', entity: '', value: '', start: '', end: '', businessNeed: '', category: '', subcategory: '', zone: '', country: '', parentSupplier: '', businessUnit: '', costCenter: '', requiredSignatureDate: '', sourcingEvent: '', parentId: '' }) };
   });
   const [step, setStep] = useState<StepId>(persona === 'Legal' ? 'legal' : initialStep);
   const [titleEdited, setTitleEdited] = useState(false);
@@ -165,6 +168,10 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
   const [creatingNewClause, setCreatingNewClause] = useState(false);
   const [clauseInsertAt, setClauseInsertAt] = useState<number | null>(null);
   const [clauseLibraryOpen, setClauseLibraryOpen] = useState(false);
+  const [scopeAiOpen, setScopeAiOpen] = useState(false);
+  const [scopeAiPrompt, setScopeAiPrompt] = useState('');
+  const [scopeEditorRevision, setScopeEditorRevision] = useState(0);
+  const [clauseEditorRevision, setClauseEditorRevision] = useState(0);
   const [confirm, setConfirm] = useState<'legal' | 'supplier' | 'procurement' | 'skipLegal' | 'skipSupplier' | null>(null);
   const docRef = useRef<HTMLDivElement>(null);
   const clauseListRef = useRef<HTMLOListElement>(null);
@@ -172,6 +179,7 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
   const pendingClauseScrollId = useRef<string | null>(null);
   const supplierContactsRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (!requestId || !intake) return; const existing = drafts.find(d => d.requestId === requestId); setDraft(existing ?? newAuthoringDraft(`D-${requestId}`, intake, approvedLibrary)); }, [requestId, intake?.id]);
+  useEffect(() => { if (step === 'clauses' && !draft.scope.trim()) { update({ scope: STARTER_SCOPE }); setScopeEditorRevision(current => current + 1); } }, [step, draft.scope]);
   useLayoutEffect(() => {
     const before = clauseRectsBefore.current;
     if (!before) return;
@@ -600,8 +608,17 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
 
         {step === 'clauses' && <div className="space-y-5">
           <section className="rounded-md border bg-background p-3">
-            <div className="mb-2 flex items-center justify-between gap-2"><label className="text-sm font-semibold">Scope / deliverables</label>{focusClause === 'scope' ? <Button type="button" size="sm" onClick={finishCurrentClause}><Check className="size-4" />Done</Button> : <Button type="button" size="sm" variant="ghost" onClick={() => { setFocusClause('scope'); setEditingClause('scope'); }}><Pencil className="size-4" />Edit</Button>}</div>
-            {focusClause === 'scope' ? <InlineClauseEditor title="Scope / deliverables" value={draft.scope} onChange={text => { setClauseError(''); update({ scope: text }); }} /> : <p className="whitespace-pre-wrap rounded-md bg-muted/30 px-4 py-3 text-sm">{clausePlainText(draft.scope) || 'Describe the work, outcomes and responsibilities covered by this agreement.'}</p>}
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><label className="text-sm font-semibold">Scope / deliverables</label><div className="flex items-center gap-2">
+              <Popover open={scopeAiOpen} onOpenChange={setScopeAiOpen}><PopoverTrigger asChild><Button type="button" size="sm" variant="outline"><Sparkles className="size-4" />Edit with AI</Button></PopoverTrigger><PopoverContent align="end" className="w-[min(24rem,calc(100vw-2rem))] space-y-3">
+                <div><h3 className="text-sm font-semibold">Describe the change</h3><p className="mt-1 text-xs text-muted-foreground">Tell the contract assistant what to clarify, add, or simplify in this scope.</p></div>
+                <Textarea value={scopeAiPrompt} onChange={event => setScopeAiPrompt(event.target.value)} placeholder="For example: add monthly reporting and define a 5-day acceptance window." rows={4} aria-label="Instructions for editing the scope" />
+                <p className="text-xs text-muted-foreground">AI suggestions are not connected in this prototype yet. Your instructions will not change the contract text.</p>
+                <div className="flex justify-end"><Button type="button" size="sm" disabled={!scopeAiPrompt.trim()} onClick={() => { setScopeAiOpen(false); toast.info('Your instruction is ready for the contract AI connection. The draft was not changed.'); }}>Save instructions</Button></div>
+              </PopoverContent></Popover>
+              {focusClause === 'scope' ? <Button type="button" size="sm" onClick={finishCurrentClause}><Check className="size-4" />Done</Button> : <Button type="button" size="sm" variant="ghost" onClick={() => { setFocusClause('scope'); setEditingClause('scope'); }}><Pencil className="size-4" />Edit</Button>}
+            </div></div>
+            <p className="mb-2 text-xs text-muted-foreground">Starter wording · tailor the deliverables and acceptance criteria for this agreement.</p>
+            {focusClause === 'scope' ? <InlineClauseEditor key={`scope-${scopeEditorRevision}`} title="Scope / deliverables" value={draft.scope} onChange={text => { setClauseError(''); update({ scope: text }); }} /> : <p className="whitespace-pre-wrap rounded-md bg-muted/30 px-4 py-3 text-sm">{clausePlainText(draft.scope)}</p>}
             {clauseError && focusClause === 'scope' && <p role="alert" className="mt-2 text-xs text-unfavorable">{clauseError}</p>}
           </section>
           <ClauseInsertion active={focusClause === 'scope'} onClick={() => openClauseLibraryAt(0)} />
@@ -628,8 +645,8 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
                     <Button type="button" variant="ghost" size="icon" className="size-8" aria-label={`Remove ${c.name}`} title={required ? 'Required by this template' : 'Remove clause'} disabled={required} onClick={() => setPendingClauseRemoval(c)}><X className="size-4" /></Button>
                   </div>
                 </div>
-                {editingClause === c.id && <InlineClauseEditor key={c.id} title={c.name} value={c.text} onChange={text => { setClauseError(''); editClause(c.id, { text, position: 'Custom' }); }} />}
-                {selected && approved && <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3"><span className="mr-1 text-xs text-muted-foreground">Approved wording</span><Button type="button" size="sm" variant={c.position === 'Standard' ? 'secondary' : 'outline'} disabled={c.position === 'Standard'} onClick={() => { setEditingClause(''); editClause(c.id, { text: approved.standard, position: 'Standard' }); }}>Standard{c.position === 'Standard' ? ' · In use' : ''}</Button>{approved.fallbacks.map((fallback, index) => { const active = c.position === 'Fallback' && c.text === fallback; return <Button key={index} type="button" size="sm" variant={active ? 'secondary' : 'outline'} disabled={active} onClick={() => { setEditingClause(''); editClause(c.id, { text: fallback, position: 'Fallback' }); }}>Option {index + 1}{active ? ' · In use' : ''}</Button>; })}</div>}
+                {editingClause === c.id && <InlineClauseEditor key={`${c.id}-${clauseEditorRevision}`} title={c.name} value={c.text} onChange={text => { setClauseError(''); editClause(c.id, { text, position: 'Custom' }); }} />}
+                {selected && approved && <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3"><span className="mr-1 text-xs text-muted-foreground">Approved wording</span><Button type="button" size="sm" variant={c.position === 'Standard' ? 'secondary' : 'outline'} disabled={c.position === 'Standard'} onClick={() => { editClause(c.id, { text: approved.standard, position: 'Standard' }); setEditingClause(c.id); setClauseEditorRevision(current => current + 1); }}>Standard{c.position === 'Standard' ? ' · In use' : ''}</Button>{approved.fallbacks.map((fallback, index) => { const active = c.position === 'Fallback' && c.text === fallback; return <Button key={index} type="button" size="sm" variant={active ? 'secondary' : 'outline'} disabled={active} onClick={() => { editClause(c.id, { text: fallback, position: 'Fallback' }); setEditingClause(c.id); setClauseEditorRevision(current => current + 1); }}>Option {index + 1}{active ? ' · In use' : ''}</Button>; })}</div>}
                 {clauseError && selected && <p role="alert" className="mt-2 text-xs text-unfavorable">{clauseError}</p>}
               </li><li className="list-none"><ClauseInsertion active={selected} onClick={() => openClauseLibraryAt(i + 1)} /></li></Fragment>;
             })}</ol>
