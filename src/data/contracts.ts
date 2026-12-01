@@ -585,6 +585,7 @@ export interface AuthoringDraft extends DraftContent {
   supplierReviewSkipped?: boolean;
   supplierPreReviewApproved?: boolean;
   legalPreReviewSkipped?: boolean;
+  legalPreReviewNotRequired?: boolean;
   versions: { version: number; note: string; content: DraftContent }[];
   activity: string[];
   /** Legal review of a specific saved version; stale once a newer version exists. */
@@ -603,7 +604,7 @@ export function isLegalValidated(draft: AuthoringDraft): boolean {
 }
 export function sendDraftToLegal(draft: AuthoringDraft): AuthoringDraft {
   if (authoringErrors(draft).length || !draft.versions.length) return draft;
-  return { ...draft, legal: { status: "In review", version: draft.versions.length, startedAt: DEMO_AS_OF }, activity: [`v${draft.versions.length} sent to Legal for validation · simulated`, ...draft.activity] };
+  return { ...draft, legalPreReviewNotRequired: false, legalPreReviewSkipped: false, legal: { status: "In review", version: draft.versions.length, startedAt: DEMO_AS_OF }, activity: [`v${draft.versions.length} sent to Legal for validation · simulated`, ...draft.activity] };
 }
 export function validateDraftByLegal(draft: AuthoringDraft): AuthoringDraft {
   if (draft.legal?.status !== "In review" || draft.legal.version !== draft.versions.length) return draft;
@@ -684,10 +685,12 @@ export function authoringFindings(draft: AuthoringDraft) {
   if (draft.origin === "Supplier paper") findings.push({ title: "Supplier paper", detail: "Source attachment recorded; clause wording must be reviewed by Legal. No automatic document extraction.", clauseId: null });
   return findings;
 }
-export function sendAuthoringDraft(draft: AuthoringDraft, options: { legalValidationAcknowledged?: boolean } = {}): AuthoringDraft {
-  if (authoringErrors(draft).length || !draft.versions.length || (!isLegalValidated(draft) && !options.legalValidationAcknowledged)) return draft;
+export function sendAuthoringDraft(draft: AuthoringDraft, options: { legalValidationAcknowledged?: boolean; legalValidationRequired?: boolean } = {}): AuthoringDraft {
+  const legalValidationRequired = options.legalValidationRequired ?? true;
+  if (authoringErrors(draft).length || !draft.versions.length || (legalValidationRequired && !isLegalValidated(draft) && !options.legalValidationAcknowledged)) return draft;
   const bypassLog = options.legalValidationAcknowledged ? [`Legal validation bypass explicitly acknowledged by ${draft.owner} before supplier review · simulated`] : [];
-  return { ...draft, status: "Negotiation", sharedAt: DEMO_AS_OF, activity: [...bypassLog, `v${draft.versions.length} shared with ${draft.supplier} · simulated supplier review`, ...draft.activity] };
+  const notRequiredLog = !legalValidationRequired ? ["Legal pre-review not required; approved Legal template and clause wording are unchanged · simulated"] : [];
+  return { ...draft, legalPreReviewNotRequired: !legalValidationRequired, status: "Negotiation", sharedAt: DEMO_AS_OF, activity: [...bypassLog, ...notRequiredLog, `v${draft.versions.length} shared with ${draft.supplier} · simulated supplier review`, ...draft.activity] };
 }
 
 /* ---------- Supplier profiles (fictional demo records) ---------- */
