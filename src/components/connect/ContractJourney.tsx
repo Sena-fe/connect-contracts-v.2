@@ -46,7 +46,7 @@ export function ContractJourney({ row, onObligations }: { row: RepositoryRow; on
     if (key === "obligations") return <button type="button" onClick={onObligations} className={cls}>{body}</button>;
     if (key === "request") { const rid = ctx.drafts.find(d => d.id === row.id)?.requestId; return <Link to="/requests" search={rid ? { requestId: rid } : {}} className={cls}>{body}</Link>; }
     if ((key === "draft" || key === "legal") && draftId) return <Link to="/contract-creation" search={{ contractId: row.id, step: "authoring" }} className={cls}>{body}</Link>;
-    if (key === "negotiation" && ctx.negotiations.some(n => n.id === row.id)) return <Link to="/negotiation/$id" params={{ id: row.id }} className={cls}>{body}</Link>;
+    if (key === "negotiation" && ctx.negotiations.some(n => n.id === row.id)) return <Link to="/contract-creation" search={{ contractId: row.id, step: "supplier-review" }} className={cls}>{body}</Link>;
     if (key === "approval" || key === "signature") return <Link to="/approvals-signature" search={{ contractId: row.id, step: key === "signature" ? "signature" : "approvals" }} className={cls}>{body}</Link>;
     return <div className={cls}>{body}</div>;
   };

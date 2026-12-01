@@ -337,7 +337,7 @@ export function RepositoryWorkspace() {
   };
   const formatShortDate = (value: string) => value ? new Date(`${value}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "No date set";
   const openRecord = (row: Row) => openPreview(row.id);
-  const editDraft = (id: string, step: "authoring" | "negotiation" = "authoring") => navigate({ to: "/contract-creation", search: { contractId: id, step } });
+  const editDraft = (id: string, step: "authoring" | "supplier-review" = "authoring") => navigate({ to: "/contract-creation", search: { contractId: id, step } });
   const duplicateContract = (row: Row) => {
     const id = `D-${Date.now().toString(36).toUpperCase()}`;
     const base = newAuthoringDraft(id);
@@ -403,7 +403,7 @@ export function RepositoryWorkspace() {
     return <TooltipProvider delayDuration={350}><div className="flex items-center justify-end gap-0.5" onClick={(event) => event.stopPropagation()}>
       {isDraft ? <>
         {!row.archived && action("Duplicate as a new draft", <Copy className="size-4"/>, () => duplicateContract(row))}
-        {!row.archived && action("Continue editing", <FilePenLine className="size-4"/>, () => editDraft(row.id, row.draft?.status === "Negotiation" ? "negotiation" : "authoring"))}
+        {!row.archived && action("Continue editing", <FilePenLine className="size-4"/>, () => editDraft(row.id, row.draft?.status === "Negotiation" ? "supplier-review" : "authoring"))}
       </> : <>
         {!row.archived && action("Duplicate as a new draft", <Copy className="size-4"/>, () => duplicateContract(row))}
         {!row.archived && row.workflowStatus === "Active" && action("Start an amendment", <FilePlus2 className="size-4"/>, () => navigate({ to: "/amendments", search: { contractId: row.id } }))}

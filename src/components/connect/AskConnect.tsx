@@ -23,7 +23,7 @@ const GREETING: Msg = {
 const PERSONA_QUICK: Record<Exclude<Persona, "Buyer">, Record<string, string>> = {
   Legal: {
     "Which drafts are waiting on Legal?": "Open Create → Draft and pick drafts at the Legal validation step. You can propose changes and send them back to Procurement, or validate them.",
-    "Which negotiation rounds need my clearance?": "Open Negotiation and look for rounds marked With Legal. Validate and return them to the Buyer before they go back to the supplier.",
+    "Which supplier review changes need Legal?": "Open the contract’s Supplier Review and assess any clause wording that falls outside Legal’s approved template or fallbacks.",
     "Which clauses are in review?": "Open Clauses and filter by In review to approve or return library changes.",
   },
   Ops: {

@@ -74,9 +74,9 @@ export function SourceLink({ finding }: { finding: IntelligenceFinding }) {
       <Button {...props}>
         <Link
           to="/contract-creation"
-          search={{ contractId: finding.contractId, step: "negotiation" }}
+          search={{ contractId: finding.contractId, step: "supplier-review" }}
         >
-          Open negotiation
+          Open supplier review
           <ArrowRight className="size-3" />
         </Link>
       </Button>

@@ -91,7 +91,7 @@ function DraftPreview({ row, draft }: { row: RepositoryRow; draft: AuthoringDraf
       </section>
     </div>
     <div className="sticky bottom-0 mt-auto border-t bg-background p-4">
-      <Button asChild className="w-full"><Link to="/contract-creation" search={{ contractId: row.id, step: draft.status === 'Negotiation' ? 'negotiation' : 'authoring' }}>Continue draft<ArrowUpRight className="size-4" /></Link></Button>
+      <Button asChild className="w-full"><Link to="/contract-creation" search={{ contractId: row.id, step: draft.status === 'Negotiation' ? 'supplier-review' : 'authoring' }}>Continue draft<ArrowUpRight className="size-4" /></Link></Button>
     </div>
   </>;
 }

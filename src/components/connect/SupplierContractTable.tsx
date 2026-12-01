@@ -15,7 +15,7 @@ export function SupplierContractTable({ contracts, negotiation = false, tableId 
     { id: 'end', header: 'End date', sort: c => c.end, className: 'whitespace-nowrap', cell: c => c.end },
     { id: 'owner', header: 'Owner', sort: c => c.owner, className: 'whitespace-nowrap', cell: c => c.owner },
     { id: 'risk', header: 'Risk', sort: c => ({ high: 3, medium: 2, low: 1 } as Record<string, number>)[c.risk ?? ''] ?? 0, cell: c => <RiskPill risk={c.risk} /> },
-    ...(negotiation ? [{ id: 'action', header: '', cell: (c: Row) => <Button asChild variant="outline" size="sm"><Link to="/contract-creation" search={{ step: 'negotiation', contractId: c.id }}>Open negotiation</Link></Button> }] : []),
+    ...(negotiation ? [{ id: 'action', header: '', cell: (c: Row) => <Button asChild variant="outline" size="sm"><Link to="/contract-creation" search={{ step: 'supplier-review', contractId: c.id }}>Open supplier review</Link></Button> }] : []),
   ];
   return <DataTable tableId={negotiation ? `${tableId}-negotiation` : tableId} rows={contracts} columns={columns} rowKey={c => c.id} empty="No contracts in this section." />;
 }

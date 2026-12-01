@@ -4,10 +4,9 @@ import { Button } from '@/components/ui/button';
 import { useRequests } from '@/components/connect/RequestContext';
 import { WorkSection, type WorkItem } from '@/components/connect/BuyerHome';
 import { isClosedContract } from '@/lib/close-out';
-import { reviewTurn } from '@/lib/negotiation-collaboration';
 
 export function LegalHome() {
-  const { drafts, negotiations, approvals, repositoryRecords } = useRequests();
+  const { drafts, approvals, repositoryRecords } = useRequests();
   const reviews: WorkItem[] = [
     ...drafts
       .filter(d => !isClosedContract(d.id, repositoryRecords) && ['In review', 'Changes proposed'].includes(d.legal?.status ?? ''))
@@ -20,18 +19,6 @@ export function LegalHome() {
         href: `/contract-creation?contractId=${encodeURIComponent(d.id)}&step=authoring`,
         label: d.legal?.status === 'Changes proposed' ? 'Review changes' : 'Review',
         tone: d.legal?.status === 'Changes proposed' ? 'warning' as const : 'neutral' as const,
-      })),
-    ...negotiations
-      .filter(n => !isClosedContract(n.id, repositoryRecords) && reviewTurn(n, 'Legal'))
-      .map(n => ({
-        id: `negotiation-${n.id}`,
-        title: n.title,
-        supplier: n.supplier,
-        supplierFirst: true,
-        detail: `Negotiation · Round ${n.round}`,
-        href: `/contract-creation?contractId=${encodeURIComponent(n.id)}&step=negotiation`,
-        label: 'Review terms',
-        tone: 'neutral' as const,
       })),
   ];
 
@@ -68,7 +55,7 @@ export function LegalHome() {
     </header>
 
     <div className="grid min-w-0 gap-4 xl:grid-cols-2">
-      <WorkSection title="Reviews" description="Contract and negotiation reviews requested from Legal" icon={Scale} items={reviews} empty="No reviews are waiting on Legal." emptyState={{ icon: Scale, title: 'Your review queue is clear.', body: 'Contract and negotiation reviews requested from Legal will appear here.' }} href="/approvals-signature" linkLabel="Open review queue" />
+      <WorkSection title="Reviews" description="Contract reviews requested from Legal" icon={Scale} items={reviews} empty="No reviews are waiting on Legal." emptyState={{ icon: Scale, title: 'Your review queue is clear.', body: 'Contract reviews requested from Legal will appear here.' }} href="/approvals-signature" linkLabel="Open review queue" />
       <WorkSection title="DAG approvals" description="Approval decisions assigned to Legal" icon={CheckCheck} items={dagItems} empty="No DAG decisions are waiting on Legal." emptyState={{ icon: CheckCheck, title: 'No Legal decisions are due.', body: 'Contracts that need your approval in the DAG will appear here.' }} href="/approvals" linkLabel="Open approvals" />
     </div>
   </div>;
