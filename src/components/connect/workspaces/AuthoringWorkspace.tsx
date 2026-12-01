@@ -34,6 +34,7 @@ import { CONTRACTS, LEGAL_ENTITIES, SUPPLIERS, SUPPLIER_PROFILES, TEMPLATES, REQ
 import { CONTRACT_CATEGORY_GROUPS, CONTRACT_ZONE_GROUPS } from '@/data/contract-setup-options';
 import { useRequests } from '@/components/connect/RequestContext';
 import { returnDraftToProcurement } from '@/lib/legal-review';
+import abinbevLogo from '@/assets/abinbev-logo.png';
 import { DEFAULT_LEGAL_TEMPLATE, readLegalTemplate, type ClauseEffect, type ExtraQuestion, type PublishedLegalTemplate } from '@/data/legal-templates';
 
 const field = 'mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30';
@@ -886,9 +887,9 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
             const firstPage = pageIndex === 0;
             const lastPage = pageIndex === contractPages.length - 1;
             const clauseOffset = contractPages.slice(0, pageIndex).reduce((total, page) => total + page.length, 0);
-            return <article key={pageIndex} aria-label={`Contract preview page ${pageIndex + 1}`} className="mx-auto mb-6 flex min-h-[842px] w-full max-w-[595px] flex-col rounded-sm border border-border/70 bg-card px-8 py-9 font-serif text-[13px] leading-relaxed shadow-md sm:px-12">
+            return <article key={pageIndex} aria-label={`Contract preview page ${pageIndex + 1}`} className="mx-auto mb-6 flex min-h-[842px] w-full max-w-[595px] flex-col rounded-sm border border-border/70 bg-white px-8 py-9 font-serif text-[13px] leading-relaxed text-[#20242b] shadow-md sm:px-12">
               <header className="mb-7 flex min-h-12 items-center border-b pb-4 font-sans">
-                {abinbevLogoUnavailable ? <span role="img" aria-label="AB InBev" className="text-lg font-bold tracking-tight text-foreground">AB InBev</span> : <img src="/brand/abinbev-logo.png" alt="AB InBev" className="h-8 max-w-40 object-contain object-left" onError={() => setAbinbevLogoUnavailable(true)} />}
+                {abinbevLogoUnavailable ? <span role="img" aria-label="AB InBev" className="text-lg font-bold tracking-tight text-[#20242b]">AB InBev</span> : <img src={abinbevLogo} alt="AB InBev" className="h-8 max-w-40 object-contain object-left" onError={() => setAbinbevLogoUnavailable(true)} />}
               </header>
               {firstPage && <>
                 <p role="heading" aria-level={2} className={`mt-0 text-center text-2xl font-bold leading-tight ${hl('type')}`}>{doc.title || 'Untitled agreement'}</p>
