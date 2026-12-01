@@ -58,6 +58,8 @@ function selectedDraftClauses(rules: TemplateClauseRule[], library: LibraryClaus
 
 export function TemplateWorkspace() {
   const { library, saveClause } = useRequests();
+  const [screen, setScreen] = useState<"library" | "editor">("library");
+  const [isNewTemplate, setIsNewTemplate] = useState(false);
   const [step, setStep] = useState<Step>("Setup questions");
   const [type, setType] = useState("MSA");
   const [template, setTemplate] = useState<PublishedLegalTemplate>(DEFAULT_LEGAL_TEMPLATE);
@@ -96,14 +98,14 @@ export function TemplateWorkspace() {
     }),
   ];
 
-  useEffect(() => {
-    loadTemplate(readLegalTemplate(type));
-  }, [type]);
+  useEffect(() => { loadTemplate(readLegalTemplate(type), type); }, []);
 
-  function loadTemplate(current: PublishedLegalTemplate) {
+  function loadTemplate(current: PublishedLegalTemplate, targetType = type, isNew = !current.configured) {
+    setType(targetType);
+    setIsNewTemplate(isNew);
     setTemplate(current);
     setQuestions(current.questions);
-    setClauses(current.configured ? current.clauses : initialClauseRules(type, library));
+    setClauses(current.configured ? current.clauses : initialClauseRules(targetType, library));
     setWordingDrafts({});
     setVersion(current.version);
     setMessage("");
@@ -115,6 +117,28 @@ export function TemplateWorkspace() {
     const existing = findLegalTemplate(type, categories, zones);
     if (existing) { loadTemplate(existing); return; }
     loadTemplate({ ...template, configured: false, categories, zones });
+  }
+
+  function startNewTemplate() {
+    loadTemplate({ ...readLegalTemplate("MSA"), configured: false, categories: [], zones: [] }, "MSA", true);
+    setStep("Setup questions");
+    setScreen("editor");
+  }
+
+  function openTemplate(templateType: string, item: PublishedLegalTemplate) {
+    loadTemplate(item, templateType, false);
+    setStep("Setup questions");
+    setScreen("editor");
+  }
+
+  function copyTemplate(item: PublishedLegalTemplate) {
+    loadTemplate({ ...item, configured: false, categories: template.categories, zones: template.zones }, type, true);
+    setMessage("Template setup copied. Set its scope, questions and clauses, then publish it as a new template.");
+  }
+
+  function selectContractType(contractType: string) {
+    const base = readLegalTemplate(contractType);
+    loadTemplate(isNewTemplate ? { ...base, configured: false, categories: template.categories, zones: template.zones } : base, contractType, isNewTemplate);
   }
 
   function updateQuestion(id: string, patch: Partial<ExtraQuestion>) {
@@ -180,6 +204,7 @@ export function TemplateWorkspace() {
 
   function publish() {
     const errors: string[] = [];
+    if (isNewTemplate && findLegalTemplate(type, template.categories, template.zones)?.configured) errors.push("A template already exists for this exact scope. Open its card to edit that template, or choose a different scope.");
     if (questions.some((question) => !question.label.trim())) errors.push("Add a label to every question.");
     if (questions.some((question) => question.showWhen && (!question.showWhen.questionId || !question.showWhen.answer))) errors.push("Complete each conditional question visibility rule.");
     if (questions.some((question) => ["Single choice", "Multiple choice"].includes(question.type) && question.options.filter(Boolean).length < 2)) errors.push("Choice questions need at least two answers.");
@@ -214,12 +239,26 @@ export function TemplateWorkspace() {
     publishLegalTemplate(type, next);
     setTemplate(next);
     setVersion(nextVersion);
+    setIsNewTemplate(false);
     setMessage(`Published ${workingTitle} · v${nextVersion}. New matching contracts will use this template.`);
   }
 
   const libraryDrafts = selectedDraftClauses(clauses, library);
+  const allTemplateCards = contractTypes.flatMap(contractType => readLegalTemplates(contractType)
+    .filter(item => item.configured || (contractType === "MSA" && !item.categories.length && !item.zones.length))
+    .map(item => ({ contractType, template: item })));
+
+  if (screen === "library") return <div className="mx-auto max-w-6xl">
+    <PageHeader title="Legal workspace" description="Browse and edit your contract templates." right={<Button onClick={startNewTemplate}><Plus className="size-4" />Create new template</Button>} />
+    <nav aria-label="Legal workspace tabs" className="mb-6 flex gap-5 border-b"><Link to="/templates" className="border-b-2 border-primary px-1 py-3 text-sm font-semibold">Templates</Link><Link to="/clauses" className="border-b-2 border-transparent px-1 py-3 text-sm text-muted-foreground hover:text-foreground">Clause library</Link></nav>
+    <section aria-labelledby="existing-templates-heading"><div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 id="existing-templates-heading" className="text-base font-semibold">Existing templates</h2><p className="mt-1 text-sm text-muted-foreground">Open a template card to review or edit its setup questions and clause wording.</p></div><span className="text-xs text-muted-foreground">{allTemplateCards.length} templates</span></div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{allTemplateCards.map(({ contractType, template: item }) => { const isBasic = !item.categories.length && !item.zones.length; return <button key={`${contractType}-${templateKey(item)}`} type="button" onClick={() => openTemplate(contractType, item)} className="flex min-h-48 flex-col rounded-sm border bg-card p-4 text-left transition hover:border-primary/50 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><div className="flex items-start justify-between gap-2"><div><h3 className="text-base font-semibold">{isBasic ? "Basic template" : "Scoped template"}</h3><p className="mt-1 text-xs text-muted-foreground">{contractType}</p></div><Pill>{item.configured ? `v${item.version}` : "Base"}</Pill></div><p className="mt-4 text-sm font-medium">{scopeTitle(item.categories, CONTRACT_CATEGORY_GROUPS, "All categories")}</p><p className="text-sm text-muted-foreground">{scopeTitle(item.zones, CONTRACT_ZONE_GROUPS, "All zones")}</p><div className="mt-auto flex justify-between border-t pt-3 text-xs text-muted-foreground"><span>{item.questions.length} setup question{item.questions.length === 1 ? "" : "s"}</span><span>{item.clauses.length} clauses · Edit</span></div></button>; })}</div>
+      {allTemplateCards.length === 0 && <div className="border border-dashed p-10 text-center"><p className="text-sm font-medium">No templates yet</p><p className="mt-1 text-sm text-muted-foreground">Create the first template for a contract type and scope.</p><Button className="mt-4" onClick={startNewTemplate}><Plus className="size-4" />Create new template</Button></div>}
+    </section>
+  </div>;
+
   return <div className="mx-auto max-w-6xl">
-    <PageHeader title="Legal workspace" description="Manage reusable contract templates and approved clause wording." right={<Button variant="outline" onClick={() => { setPreviewAnswers({}); setPreviewKey(templateKey(template)); setPreviewOpen(true); }}><Eye className="size-4" />Preview templates</Button>} />
+    <PageHeader title={isNewTemplate ? "Create contract template" : "Edit contract template"} description="Copy an existing setup, define its scope and questions, then preview the Buyer experience." right={<div className="flex gap-2"><Button variant="outline" onClick={() => setScreen("library")}>Back to templates</Button><Button variant="outline" onClick={() => { setPreviewAnswers({}); setPreviewKey(templateKey(template)); setPreviewOpen(true); }}><Eye className="size-4" />Preview</Button></div>} />
 
     <nav aria-label="Legal workspace tabs" className="mb-6 flex gap-5 border-b"><Link to="/templates" className="border-b-2 border-primary px-1 py-3 text-sm font-semibold">Templates</Link><Link to="/clauses" className="border-b-2 border-transparent px-1 py-3 text-sm text-muted-foreground hover:text-foreground">Clause library</Link></nav>
 
@@ -228,7 +267,7 @@ export function TemplateWorkspace() {
         <div><h2 id="template-type-heading" className="text-sm font-semibold">Contract type</h2><p className="mt-1 text-xs text-muted-foreground">Choose the template you want to configure.</p></div>
         <span className="text-xs text-muted-foreground">Editing <strong className="text-foreground">{scopeTitle(template.categories, CONTRACT_CATEGORY_GROUPS, "All categories")} · {scopeTitle(template.zones, CONTRACT_ZONE_GROUPS, "All zones")}</strong></span>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">{contractTypes.map((contractType) => <button key={contractType} type="button" aria-pressed={type === contractType} onClick={() => setType(contractType)} className={`min-h-14 rounded-sm border px-3 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${type === contractType ? "border-primary bg-primary-soft/60" : "hover:border-foreground/30 hover:bg-muted"}`}><span className="block text-sm font-semibold">{contractType}</span><span className="mt-0.5 block text-[11px] text-muted-foreground">{TEMPLATES.find((item) => item.type === contractType)?.name}</span></button>)}</div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">{contractTypes.map((contractType) => <button key={contractType} type="button" aria-pressed={type === contractType} onClick={() => selectContractType(contractType)} className={`min-h-14 rounded-sm border px-3 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${type === contractType ? "border-primary bg-primary-soft/60" : "hover:border-foreground/30 hover:bg-muted"}`}><span className="block text-sm font-semibold">{contractType}</span><span className="mt-0.5 block text-[11px] text-muted-foreground">{TEMPLATES.find((item) => item.type === contractType)?.name}</span></button>)}</div>
     </section>
 
     <section className="mb-6" aria-labelledby="applicability-heading">
@@ -240,7 +279,7 @@ export function TemplateWorkspace() {
       <div role="status" className="mt-3 flex gap-3 border border-primary/20 bg-primary-soft/30 p-3"><div className="mt-0.5 size-2 shrink-0 rounded-full bg-primary"/><div><p className="text-sm font-medium">{findLegalTemplate(type, template.categories, template.zones)?.configured ? "Editing existing template" : "You’re creating a template for"}</p><p className="mt-0.5 text-xs text-muted-foreground">{templateTitle(type, template)}{findLegalTemplate(type, template.categories, template.zones)?.configured ? ` · version ${template.version}` : ""}</p></div></div>
     </section>
 
-    <section className="mb-6" aria-labelledby="existing-templates-heading"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h2 id="existing-templates-heading" className="text-sm font-semibold">Existing {type} templates</h2><p className="mt-1 text-xs text-muted-foreground">Select one to open and edit its questions and clauses.</p></div><span className="text-xs text-muted-foreground">{savedTemplates.length} template{savedTemplates.length === 1 ? "" : "s"}</span></div><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{savedTemplates.map((item, index) => <button key={`${item.categories.join("|")}-${item.zones.join("|")}`} type="button" aria-pressed={item.categories.join("|") === template.categories.join("|") && item.zones.join("|") === template.zones.join("|")} onClick={() => loadTemplate(item)} className={`rounded-sm border p-3 text-left transition hover:bg-muted/50 ${item.categories.join("|") === template.categories.join("|") && item.zones.join("|") === template.zones.join("|") ? "border-primary bg-primary-soft/30" : ""}`}><span className="flex items-center justify-between gap-2"><span className="text-sm font-semibold">{index === 0 && !item.categories.length && !item.zones.length ? "Base template" : "Scoped template"}</span><Pill>{item.configured ? `v${item.version}` : "Not published"}</Pill></span><span className="mt-2 block text-xs text-muted-foreground">{templateTitle(type, item)}</span></button>)}</div></section>
+    <section className="mb-6" aria-labelledby="copy-template-heading"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h2 id="copy-template-heading" className="text-sm font-semibold">Copy setup from an existing template</h2><p className="mt-1 text-xs text-muted-foreground">Choose an existing template as a starting point. You’ll create a separate template for the scope above.</p></div></div><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{savedTemplates.filter(item => item.configured || (type === "MSA" && !item.categories.length && !item.zones.length)).map(item => <button key={templateKey(item)} type="button" onClick={() => copyTemplate(item)} className="rounded-sm border p-3 text-left hover:bg-muted/50"><span className="flex items-center justify-between gap-2"><span className="text-sm font-semibold">{item.categories.length || item.zones.length ? "Scoped template" : "Basic template"}</span><Pill>{item.configured ? `v${item.version}` : "Starter"}</Pill></span><span className="mt-2 block text-xs text-muted-foreground">{templateTitle(type, item)}</span><span className="mt-2 block text-xs font-medium text-primary">Copy setup</span></button>)}</div></section>
 
     <nav aria-label="Template editor sections" className="mb-5 flex gap-1 overflow-x-auto border-b">{STEPS.map((item, index) => <button type="button" key={item} onClick={() => setStep(item)} aria-current={step === item ? "step" : undefined} className={`whitespace-nowrap border-b-2 px-4 py-3 text-sm ${step === item ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}><span className="mr-2 text-xs tabular-nums">{index + 1}</span>{item}</button>)}</nav>
 
