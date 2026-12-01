@@ -30,6 +30,7 @@ import { canAct } from "@/lib/personas";
 import { useRequests } from "@/components/connect/RequestContext";
 import { waitingForRow } from "@/components/connect/WaitingOn";
 import { RepositoryPreview } from "@/components/connect/workspaces/RepositoryPreview";
+import { RepositoryWorkflowPreview } from "@/components/connect/workspaces/RepositoryWorkflowPreview";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TreeMultiSelect, type TreeSelectGroup } from "@/components/connect/TreeMultiSelect";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -570,7 +571,15 @@ export function RepositoryWorkspace() {
       ]} />
       <Sheet open={previewId !== null} onOpenChange={(open) => { if (!open) setPreviewId(null); }}>
         <SheetContent side="right" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-2xl">
-          {previewId && (() => { const row = rows.find((item) => item.id === previewId); return row ? <RepositoryPreview key={row.id} row={row} /> : null; })()}
+          {previewId && (() => {
+            const row = rows.find((item) => item.id === previewId);
+            if (!row) return null;
+            const status = workflowStatusFor(row);
+            const hasWorkflowPreview = status === "On DAG" || status === "On Signature" || status === "On Draft" && Boolean(row.draft);
+            return hasWorkflowPreview
+              ? <RepositoryWorkflowPreview key={row.id} row={row} status={status as "On Draft" | "On DAG" | "On Signature"} />
+              : <RepositoryPreview key={row.id} row={row} />;
+          })()}
         </SheetContent>
       </Sheet>
       <Sheet open={supplierProfileName !== null} onOpenChange={(open) => { if (!open) setSupplierProfileName(null); }}>
