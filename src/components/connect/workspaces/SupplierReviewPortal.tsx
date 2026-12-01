@@ -15,10 +15,10 @@ import { SupplierReviewBuyerPanel } from './SupplierReviewBuyerPanel';
 const field = 'w-full rounded-sm border bg-background px-3 py-2 text-sm';
 export function SupplierReviewPortal({ id, mode = 'supplier' }: { id: string; mode?: 'supplier' | 'buyer' }) {
   const { negotiations, drafts, saveNegotiation } = useRequests();
-  const source = drafts.find(item => item.id === id) ?? CONTRACTS.find(item => item.id === id);
-  const starterReview = id === 'C-1001' ? { phase: 'Supplier review', inviteActive: true, round: 1, closed: false, recipients: [{ id: 'reviewer-jordan', name: 'Jordan Ellis', role: 'Supplier reviewer', email: 'contracts@acmelogistics.example', status: 'Invited' }, { id: 'reviewer-morgan', name: 'Morgan Cole', role: 'Supplier reviewer', email: 'legal@acmelogistics.example', status: 'Invited' }], changes: [], comments: [], activity: ['Supplier review invitation ready · demo'] } : undefined;
-  const baseSession = negotiations.find(item => item.id === id) ?? (source ? newNegotiation(source) : undefined);
-  const session = baseSession && !baseSession.supplierReview && starterReview ? { ...baseSession, supplierReview: starterReview } as NegotiationSession : baseSession;
+  const source = drafts.find(item => item.id === id) ?? CONTRACTS.find(item => item.id === id) ?? CONTRACTS.find(item => item.id === 'C-1001') ?? CONTRACTS[0]!;
+  const baseSession = negotiations.find(item => item.id === id) ?? newNegotiation(source);
+  const invited = 'supplierReviewers' in source && source.supplierReviewers?.length ? source.supplierReviewers : [{ id: 'reviewer-jordan', name: 'Jordan Ellis', role: 'Supplier reviewer', email: 'contracts@acmelogistics.example', status: 'Invited' as const }, { id: 'reviewer-morgan', name: 'Morgan Cole', role: 'Supplier reviewer', email: 'legal@acmelogistics.example', status: 'Invited' as const }];
+  const session: NegotiationSession = { ...baseSession, id, supplierReview: baseSession.supplierReview ?? { phase: 'Supplier review', inviteActive: true, round: 1, closed: false, recipients: invited, changes: [], comments: [], activity: ['Supplier review invitation ready · demo'] } };
   const [email, setEmail] = useState(''); const [code, setCode] = useState(''); const [verified, setVerified] = useState(mode === 'buyer');
   const [reviewerId, setReviewerId] = useState(''); const [selected, setSelected] = useState(''); const [editMode, setEditMode] = useState(false);
   const [proposed, setProposed] = useState(''); const [comment, setComment] = useState(''); const [note, setNote] = useState('');
@@ -37,6 +37,7 @@ export function SupplierReviewPortal({ id, mode = 'supplier' }: { id: string; mo
   const agreementCurrency = source.currency ?? 'USD';
   const termValues = { effectiveDate: review.resolvedTerms?.effectiveDate ?? source.start, endDate: review.resolvedTerms?.endDate ?? source.end, value: review.resolvedTerms?.value ?? String(source.value), law: review.resolvedTerms?.law ?? source.law };
   const persist = (next: NegotiationSession) => saveNegotiation(next);
+  useEffect(() => { if (!negotiations.some(item => item.id === id && item.supplierReview)) saveNegotiation(session); }, [id]);
   const verifyEmail = () => {
     const person = review.recipients.find(item => item.email.toLowerCase() === email.trim().toLowerCase());
     if (!person) { setNote('That address does not match a reviewer invited to this contract.'); return; }
