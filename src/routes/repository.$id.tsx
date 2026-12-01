@@ -3,7 +3,7 @@ import { usePersona } from "@/components/connect/PersonaContext";
 import { SUPPLIER_ORG } from "@/lib/personas";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useRef } from "react";
-import { Download, Upload, Plus, Archive, FileText, Sparkles, ArrowLeft, Building2, MoreHorizontal, Pencil, PenTool, RefreshCw, Signature, Zap } from "lucide-react";
+import { Download, Upload, Plus, Archive, FileText, FilePlus2, Sparkles, ArrowLeft, Building2, MoreHorizontal, Pencil, PenTool, RefreshCw, Signature, Zap } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,6 @@ import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/
 import { CreateObligationDialog } from "@/components/connect/workspaces/CreateObligationDialog";
 import { ObligationDetailWorkspace } from "@/components/connect/workspaces/ObligationDetailWorkspace";
 import { ContractAuditWorkspace } from "@/components/connect/workspaces/ContractAuditWorkspace";
-import { PriceSheetWorkspace } from "@/components/connect/workspaces/PriceSheetWorkspace";
 import { contractRecords } from "@/lib/contract-records";
 import { ContractDocument } from "@/components/connect/ContractDocument";
 import { ContractJourney } from "@/components/connect/ContractJourney";
@@ -47,8 +46,6 @@ import {
   addRepositoryFile,
   repositoryMetadataErrors,
   archiveRepository,
-  repositoryAmendmentErrors,
-  saveRepositoryAmendment,
   transitionRepositoryAmendment,
   signaturePacketText,
   simulateAI,
@@ -57,7 +54,6 @@ import {
   type RepositoryRow,
   type RepositoryState,
   type RepositoryFileRevision,
-  type RepositoryAmendment,
   type RepositoryFile,
 } from "@/data/contracts";
 export const Route = createFileRoute("/repository/$id")({
@@ -121,6 +117,9 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
   const packet = signaturePackets.find((p) => p.contractId === row.id && p.status === "Executed");
   const negotiation = negotiations.find((n) => n.id === row.id);
   const approval = approvals.find((a) => a.id === row.id);
+  const supportingDocuments = approval?.supportingDocuments ?? row.draft?.supportingDocuments ?? [];
+  const canAmend = ["Active", "Renewal"].includes(row.stage);
+  const amendmentRecordCount = state.amendments.length + (state.changes?.length ?? 0);
   const obligations = trackedObligations.filter((o) => o.contract.id === row.id);
   const context = useRequests();
   const record = contractRecords(context).contracts.find(r => r.id === row.id);
@@ -141,7 +140,6 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [archive, setArchive] = useState(false);
   const [reason, setReason] = useState("");
-  const [amendment, setAmendment] = useState<RepositoryAmendment | null>(null);
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState("");
   const [profileOpen, setProfileOpen] = useState(false);
@@ -265,7 +263,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
     ...(overdue ? [{ label: `Resolve ${overdue} overdue obligation${overdue > 1 ? "s" : ""}`, run: () => setTab("obligations") }] : []),
     ...(notice && notice.days >= 0 && notice.days <= 90 ? [{ label: notice.days === 0 ? "Decide renewal · due today" : `Decide renewal · ${notice.days} days left`, run: () => setTab("workflow") }] : []),
     ...(c && c.gdpr && !c.dpa ? [{ label: "Attach data processing agreement", run: () => setTab("documents") }] : []),
-    ...(c && c.value > 0 && c.invoiced > c.value ? [{ label: "Review spend over contract value", run: () => setTab("commercial") }] : []),
+    ...(c && c.value > 0 && c.invoiced > c.value ? [{ label: "Review spend over contract value", run: () => setTab("overview") }] : []),
     ...(!lifecycleRecord && !summary ? [{ label: "Get AI summary", run: () => { void review(); } }] : []),
   ];
   return (
@@ -325,7 +323,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
       <Tabs value={tab} onValueChange={setTab}>
         <div className="mb-4 overflow-x-auto">
           <TabsList className="h-auto justify-start gap-2 bg-transparent p-0">
-            {(lifecycleRecord ? [["contract","Contract"],["overview","Details"],["documents","Files"],["commercial","Commercial"],["obligations","Obligations"],["activity","Activity"]] : [["contract","Contract"],["overview","Overview"],["documents","Files"],["commercial","Commercial"],["outline","Outline agreements"],["obligations","Obligations"],["workflow","Workflow"],["activity","Activity"]]).map(([id, label]) => (
+            {(lifecycleRecord ? [["contract","Contract"],["overview","Details"],["documents","Documents"],["amendments","Amendments"],["obligations","Obligations"],["activity","Activity"]] : [["contract","Contract"],["overview","Overview"],["documents","Documents"],["amendments","Amendments"],["outline","Outline agreements"],["obligations","Obligations"],["workflow","Workflow"],["activity","Activity"]]).map(([id, label]) => (
               <TabsTrigger key={id} value={id ?? ""} className="rounded-none border-b-2 border-transparent px-3 py-2 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none">
                 {label}
               </TabsTrigger>
@@ -343,7 +341,6 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
             ))}
           </dl>
         </TabsContent>
-        <TabsContent value="commercial"><div className="mb-3 flex justify-end"><Button asChild variant="outline" size="sm"><Link to="/price-adjustments" search={{ contractId: row.id }}>Request price change</Link></Button></div><PriceSheetWorkspace key={row.id} contractId={row.id} /></TabsContent>
         <TabsContent value="outline"><ContractOutlineAgreements contractId={row.id} value={row.value} /></TabsContent>
         <TabsContent value="documents">
           <div className="mb-4 flex items-center justify-between">
@@ -455,9 +452,13 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
               </tbody>
             </table>
           </div>
+          <section className="mt-8">
+            <div className="mb-3"><h2 className="font-semibold">Supporting documents</h2><p className="mt-1 text-sm text-muted-foreground">Files attached in contract creation · step 6.</p></div>
+            {supportingDocuments.length ? <ul className="divide-y rounded-sm border">{supportingDocuments.map((file) => <li key={file.id} className="flex min-w-0 items-center gap-3 p-3"><span className="grid size-9 shrink-0 place-items-center rounded-sm bg-primary-soft text-primary"><FileText className="size-4" /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{file.name}</span><span className="text-xs text-muted-foreground">{file.category} · {(file.size / 1024 / 1024).toFixed(1)} MB</span></span>{file.file ? <Button type="button" size="sm" variant="outline" onClick={() => { const url = URL.createObjectURL(file.file!); const anchor = window.document.createElement("a"); anchor.href = url; anchor.download = file.name; anchor.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); }}><Download className="size-4" />Download</Button> : <Pill>Attached</Pill>}</li>)}</ul> : <p className="rounded-sm border border-dashed p-5 text-sm text-muted-foreground">No supporting documents were attached to the contract yet.</p>}
+          </section>
         </TabsContent>
         <TabsContent value="documents">
-          <h2 className="mb-4 font-semibold">File & contract version history</h2>
+          <h2 className="mb-4 font-semibold">Document version history</h2>
           {attachedFiles.map((f) => (
             <div key={f.id} className="mb-5 border-b pb-3">
               <h3 className="mb-2 text-sm font-semibold">
@@ -547,35 +548,12 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
             </p>
           )}
         </TabsContent>
-        <TabsContent value="documents">
+        <TabsContent value="amendments">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold">Amendment register</h2>
-            <Button asChild variant="outline"><Link to="/amendments" search={{contractId:row.id}}>Amendments & termination</Link></Button>
-            <Button
-              disabled={state.archived || !["Active", "Renewal"].includes(row.stage)}
-              onClick={() => {
-                setErrors([]);
-                setAmendment({
-                  id: `${row.id}-AMD-${state.amendments.length + 1}`,
-                  title: "",
-                  reason: "",
-                  effectiveDate: row.start,
-                  status: "Draft",
-                  events: [],
-                });
-              }}
-            >
-              <Plus className="size-4" />
-              Draft amendment
-            </Button>
+            <div><h2 className="font-semibold">Amendments</h2><p className="mt-1 text-sm text-muted-foreground">Proposed and executed changes for this agreement.</p></div>
+            {canAmend && <Button asChild disabled={state.archived}><Link to="/amendments" search={{contractId:row.id}}><FilePlus2 className="size-4" />Start an amendment</Link></Button>}
           </div>
-          <p className="mb-4 text-xs text-muted-foreground">
-            Seed amendments: {c?.amendments ?? 0} · Tracked changes remain proposals until
-            separately approved and signed.
-          </p>
-          {!state.amendments.length && (
-            <p className="py-8 text-sm text-muted-foreground">No amendment proposals recorded.</p>
-          )}
+          {amendmentRecordCount === 0 && <div className="grid justify-items-center rounded-sm border border-dashed px-6 py-12 text-center"><span className="mb-4 grid size-11 place-items-center rounded-full bg-muted text-muted-foreground"><FilePlus2 className="size-5" /></span><h3 className="font-semibold">No amendments yet</h3><p className="mt-1 max-w-sm text-sm text-muted-foreground">Changes to this agreement will appear here once an amendment has been started.</p>{canAmend && <Button asChild className="mt-5" disabled={state.archived}><Link to="/amendments" search={{contractId:row.id}}>Start an amendment<FilePlus2 className="size-4" /></Link></Button>}</div>}
           {(state.changes ?? []).map(change => <article key={change.id} className="mb-4 border-b pb-4"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-medium">{change.title}</h3><Pill tone={change.status==='Applied'?'favorable':'primary'}>{change.status}</Pill></div><p className="mt-2 text-sm">{change.reason}</p><p className="mt-1 text-xs text-muted-foreground">{change.id} · {change.kind} · effective {change.effectiveDate} · base v{change.baseVersion}</p><Button asChild variant="link" className="px-0"><Link to="/amendments" search={{contractId:row.id}}>Open change register</Link></Button></article>)}
           {state.amendments.map((a) => (
             <article key={a.id} className="mb-4 border-b pb-4">
@@ -723,13 +701,6 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
             <li>Review contract obligations and activity records.</li>
           </ul>
         </TabsContent>}
-        <TabsContent value="commercial">
-          {c && c.value > 0 && <dl className="mt-6 grid gap-4 rounded-sm border bg-card p-4 sm:grid-cols-3">
-            <div><dt className="text-xs text-muted-foreground">Contracted</dt><dd className="font-semibold">{fmtMoney(c.value)}</dd></div>
-            <div><dt className="text-xs text-muted-foreground">Invoiced</dt><dd className="font-semibold">{fmtMoney(c.invoiced)}</dd></div>
-            <div><dt className="text-xs text-muted-foreground">Utilization</dt><dd className="font-semibold">{Math.round((c.invoiced / c.value) * 100)}%</dd></div>
-          </dl>}
-        </TabsContent>
         <TabsContent value="workflow">
           <div className="grid gap-4 md:grid-cols-2 text-sm">
             <div className="rounded-sm border bg-card p-4"><h3 className="mb-1 font-semibold">Approval</h3><p className="text-muted-foreground">{approval ? `${approval.events.length} decision event(s) recorded` : "No approval round in this session"}</p></div>
@@ -984,56 +955,6 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
           >
             {state.archived ? "Restore record" : "Confirm archive"}
           </Button>
-        </DialogContent>
-      </Dialog>
-      <Dialog
-        open={!!amendment}
-        onOpenChange={(open) => {
-          if (!open) setAmendment(null);
-        }}
-      >
-        <DialogContent>
-          <DialogTitle>Draft amendment</DialogTitle>
-          <DialogDescription>
-            Proposed changes · original agreement remains unchanged.
-          </DialogDescription>
-          {amendment && (
-            <>
-              {(["title", "reason", "effectiveDate"] as const).map((key) => (
-                <label key={key} className="text-sm">
-                  {
-                    {
-                      title: "Amendment title",
-                      reason: "Change summary",
-                      effectiveDate: "Proposed effective date",
-                    }[key]
-                  }
-                  <Input
-                    type={key === "effectiveDate" ? "date" : "text"}
-                    className="mt-1"
-                    value={amendment[key]}
-                    onChange={(e) => setAmendment({ ...amendment, [key]: e.target.value })}
-                  />
-                </label>
-              ))}
-              {errors.map((e) => (
-                <p role="alert" className="text-sm text-unfavorable" key={e}>
-                  {e}
-                </p>
-              ))}
-              <Button
-                onClick={() => {
-                  const issues = repositoryAmendmentErrors(row, amendment);
-                  setErrors(issues);
-                  if (issues.length) return;
-                  saveRepositoryRecord(saveRepositoryAmendment(state, row, amendment));
-                  setAmendment(null);
-                }}
-              >
-                Save amendment draft
-              </Button>
-            </>
-          )}
         </DialogContent>
       </Dialog>
     </>
