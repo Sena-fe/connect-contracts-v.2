@@ -35,6 +35,7 @@ export type TemplateClauseRule = {
   libraryClauseId: string;
   appliesWhen: ApplicabilityCondition;
   priority: number;
+  mandatory?: boolean;
 };
 
 export type PublishedLegalTemplate = {

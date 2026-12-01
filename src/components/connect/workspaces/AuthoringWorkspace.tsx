@@ -265,6 +265,8 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
   useEffect(() => { if (!focusClause) return; docRef.current?.querySelector(`[data-clause="${focusClause}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, [focusClause]);
   const template = TEMPLATES.find(t => t.id === draft.templateId);
   const type = template?.type ?? 'MSA';
+  const mandatoryTemplateClauseIds = new Set(readLegalTemplate(type, draft.category, draft.subcategory, draft.zone, draft.country).clauses.filter(rule => rule.mandatory).map(rule => rule.libraryClauseId));
+  const requiredTemplateClauseCount = new Set([...(REQUIRED_CLAUSE_NAMES[type] ?? []), ...draft.clauses.filter(clause => mandatoryTemplateClauseIds.has(clause.id)).map(clause => clause.name)]).size;
   const selectedEditors = [...new Set(draft.contractEditors ?? [])];
   const legalEntityValues = draft.legalEntities ?? (draft.entity ? [draft.entity] : []);
   useEffect(() => { const published = readLegalTemplate(type, draft.category, draft.subcategory, draft.zone, draft.country); setLegalTemplate(published); setTemplateQuestions(published.questions); setTemplateAnswers({}); }, [type, draft.category, draft.subcategory, draft.zone, draft.country]);
@@ -444,6 +446,7 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
   async function removePendingClause() {
     const clause = pendingClauseRemoval;
     if (!clause) return;
+    if (mandatoryTemplateClauseIds.has(clause.id) || (REQUIRED_CLAUSE_NAMES[type] ?? []).includes(clause.name)) { setPendingClauseRemoval(null); toast.error('This clause is mandatory in the selected template and cannot be removed.'); return; }
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const row = clauseListRef.current?.querySelector<HTMLElement>(`[data-editor-clause-id="${CSS.escape(clause.id)}"]`);
     const nextIndex = draft.clauses.findIndex(item => item.id === clause.id);
@@ -474,7 +477,7 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
         ? value === `group:${draft.category}` || value === `item:${draft.category}:${draft.subcategory}`
         : value === 'group:GLOBAL' || value === `group:${draft.zone}` || value === `item:${draft.zone}:${draft.country}`;
     };
-    const conditionalClauseIds = new Set(published.questions.filter(question => question.effectsEnabled).flatMap(question => question.clauseEffects.map(effect => effect.clauseId)));
+    const conditionalClauseIds = new Set(published.questions.filter(question => question.effectsEnabled).flatMap(question => question.clauseEffects.map(effect => effect.clauseId)).filter(clauseId => !published.clauses.some(rule => rule.libraryClauseId === clauseId && rule.mandatory)));
     const clauses = published.configured && categoriesMatch && zonesMatch
       ? published.clauses.filter(rule => ruleMatches(rule) && !conditionalClauseIds.has(rule.libraryClauseId)).flatMap(rule => {
         const clause = approved.find(item => item.id === rule.libraryClauseId);
@@ -802,11 +805,11 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
           <ClauseInsertion active={focusClause === 'scope'} onClick={() => openClauseLibraryAt(0)} />
           <section aria-labelledby="clauses-heading">
             <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-              <div><h3 id="clauses-heading" className="text-base font-semibold">Contract clauses</h3><p className="mt-1 text-sm text-muted-foreground">{draft.clauses.length} clauses · {REQUIRED_CLAUSE_NAMES[type]?.length ?? 0} required by this template</p></div>
+              <div><h3 id="clauses-heading" className="text-base font-semibold">Contract clauses</h3><p className="mt-1 text-sm text-muted-foreground">{draft.clauses.length} clauses · {requiredTemplateClauseCount} required by this template</p></div>
               <Button type="button" onClick={() => openClauseLibraryAt(draft.clauses.length)}><Plus className="size-4" />Add a New Clause</Button>
             </div>
             <ol ref={clauseListRef} className="space-y-2">{draft.clauses.map((c, i) => {
-              const required = (REQUIRED_CLAUSE_NAMES[type] ?? []).includes(c.name);
+              const required = mandatoryTemplateClauseIds.has(c.id) || (REQUIRED_CLAUSE_NAMES[type] ?? []).includes(c.name);
               const approved = approvedLibrary.find(item => item.id === c.id && item.contractTypes.includes(type));
               const selected = focusClause === c.id;
               return <Fragment key={c.id}><li data-editor-clause-id={c.id} className={`rounded-md border bg-card p-3 ${selected ? 'border-primary/50 shadow-sm' : ''}`}>
@@ -928,7 +931,7 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
               {pageClauses.map((c, localIndex) => {
                 const i = clauseOffset + localIndex;
                 const selected = focusClause === c.id && step === 'clauses';
-                const required = (REQUIRED_CLAUSE_NAMES[type] ?? []).includes(c.name);
+                const required = mandatoryTemplateClauseIds.has(c.id) || (REQUIRED_CLAUSE_NAMES[type] ?? []).includes(c.name);
                 return <section key={c.id} data-clause={c.id} onClick={() => { if (canvasMode) { setFocusClause(c.id); setEditingClause(c.id); } }} className={`group relative -mx-3 mt-2 break-inside-avoid scroll-mt-8 rounded px-3 py-2 transition-all duration-300 ease-out ${selected ? 'bg-primary-soft/50 shadow-sm ring-2 ring-primary/50' : canvasMode ? 'hover:bg-muted/50' : 'cursor-pointer hover:bg-muted/60'}`}>
                   <div className="flex items-start gap-2">
                     <h3 className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm font-bold">{i + 1}. {c.name}{required && canvasMode && <span className="rounded bg-primary-soft px-1.5 py-0.5 font-sans text-[10px] font-medium">Required</span>}{c.position !== 'Standard' && <span className={`rounded px-1.5 font-sans text-[10px] font-medium ${c.position === 'Custom' ? 'bg-unfavorable-soft text-unfavorable' : 'bg-primary-soft'}`}>{c.position === 'Custom' ? 'Edited' : c.position}</span>}{c.comments.length > 0 && <MessageSquare className="size-3 text-muted-foreground" />}</h3>
