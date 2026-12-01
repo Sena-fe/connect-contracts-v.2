@@ -45,7 +45,7 @@ export const SUPPLIERS = [
   "Vandelay Imports",
   "Massive Dynamic",
 ];
-export const TYPES = ["MSA", "SOW", "NDA", "DPA", "SaaS", "Supply", "Amendment"] as const;
+export const TYPES = ["MSA", "SOW", "NDA", "DPA", "Amendment"] as const;
 export const CATEGORIES = ["IT & Software", "Logistics", "Packaging", "Raw Materials", "Facilities", "Professional Services"];
 export const SUBCATEGORIES: Record<string, string[]> = {
   "IT & Software": ["Cloud services", "Enterprise software", "Cybersecurity", "IT consulting"],
@@ -296,8 +296,6 @@ export const TEMPLATES = [
   { id: "T-SOW", name: "Statement of Work", type: "SOW", clauses: 12, uses: 284, updated: "2026-09-02" },
   { id: "T-NDA", name: "Mutual NDA", type: "NDA", clauses: 9, uses: 512, updated: "2026-05-21" },
   { id: "T-DPA", name: "Data Processing Agreement", type: "DPA", clauses: 18, uses: 96, updated: "2026-07-30" },
-  { id: "T-SAAS", name: "SaaS Subscription", type: "SaaS", clauses: 21, uses: 77, updated: "2026-09-18" },
-  { id: "T-SUP", name: "Supply Agreement", type: "Supply", clauses: 27, uses: 58, updated: "2026-06-11" },
   { id: "T-AMENDMENT", name: "Contract Amendment", type: "Amendment", clauses: 7, uses: 0, updated: "2026-11-30" },
 ];
 
@@ -396,11 +394,11 @@ export const REQUESTS = Array.from({ length: 9 }, (_, i) => ({
   title: at(["New WMS SaaS", "Freight lanes 2027", "Consulting SOW", "Packaging resin", "Cloud hosting renewal", "Pilot NDA", "Facilities cleaning", "Data enrichment API", "Spare parts supply"], i),
   requester: at(OWNERS, (i + 2)),
   supplier: at(["Globex Software", "Acme Logistics", "Initech Services", "Wayne Packaging", "Hooli Cloud", "Cyberdyne Systems", "Stark Industrial", "Globex Software", "Tyrell Components"], i),
-  type: at(["SaaS", "Supply", "SOW", "Supply", "SaaS", "NDA", "MSA", "SaaS", "Supply"] as const, i),
+  type: at(["MSA", "SOW", "SOW", "SOW", "MSA", "NDA", "MSA", "MSA", "MSA"] as const, i),
   value: i === 5 ? 0 : Math.round((20 + rnd() * 2000) * 1000),
   submitted: iso(addDays(today, -i * 2)),
   status: at(["New", "Triage", "In authoring", "New", "Triage", "Approved", "New", "Triage", "In authoring"], i),
-  aiTemplate: TEMPLATES.find((t) => t.type === at(["SaaS", "Supply", "SOW", "Supply", "SaaS", "NDA", "MSA", "SaaS", "Supply"], i))?.name ?? "Master Services Agreement",
+  aiTemplate: TEMPLATES.find((t) => t.type === at(["MSA", "SOW", "SOW", "SOW", "MSA", "NDA", "MSA", "MSA", "MSA"], i))?.name ?? "Master Services Agreement",
   aiPath: at(["Standard + privacy review", "Commercial review", "Parent MSA review", "Commercial review", "Renewal + privacy review", "Standard NDA review", "Standard review", "Privacy review", "Commercial review"], i),
 }));
 
@@ -419,7 +417,7 @@ export interface DemoRequest extends RequestForm {
   activity: { message: string; actor: string; at: string }[];
 }
 export const emptyRequest = (): RequestForm => ({
-  title: "", purpose: "", kind: "New contract", type: "SaaS", supplier: "Globex Software",
+  title: "", purpose: "", kind: "New contract", type: "MSA", supplier: "Globex Software",
   category: "IT & Software", value: "250000", entity: LEGAL_ENTITIES[0] ?? "",
   unit: BUSINESS_UNITS[0] ?? "", costCenter: "", neededBy: "2026-12-01", sourcingEvent: "",
   parentId: "", requester: "L. Coelho", supplierPaper: false, data: false, critical: false, attachments: [],
