@@ -52,6 +52,7 @@ import { Route as SourcingPlanRouteImport } from './routes/sourcing-plan'
 import { Route as SupplierCollaborationRouteImport } from './routes/supplier-collaboration'
 import { Route as SupplierPerformanceRouteImport } from './routes/supplier-performance'
 import { Route as SupplierRiskRouteImport } from './routes/supplier-risk'
+import { Route as TemplatesRouteImport } from './routes/templates'
 import { Route as WorkflowConfigRouteImport } from './routes/workflow-config'
 import { Route as ApiLifecycleReviewRouteImport } from './routes/api/lifecycle-review'
 import { Route as CloseOutIdRouteImport } from './routes/close-out.$id'
@@ -279,6 +280,11 @@ const SupplierRiskRoute = SupplierRiskRouteImport.update({
   path: '/supplier-risk',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TemplatesRoute = TemplatesRouteImport.update({
+  id: '/templates',
+  path: '/templates',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WorkflowConfigRoute = WorkflowConfigRouteImport.update({
   id: '/workflow-config',
   path: '/workflow-config',
@@ -379,6 +385,7 @@ export interface FileRoutesByFullPath {
   '/supplier-collaboration': typeof SupplierCollaborationRoute
   '/supplier-performance': typeof SupplierPerformanceRoute
   '/supplier-risk': typeof SupplierRiskRoute
+  '/templates': typeof TemplatesRoute
   '/workflow-config': typeof WorkflowConfigRoute
   '/api/lifecycle-review': typeof ApiLifecycleReviewRoute
   '/close-out/$id': typeof CloseOutIdRoute
@@ -435,6 +442,7 @@ export interface FileRoutesByTo {
   '/supplier-collaboration': typeof SupplierCollaborationRoute
   '/supplier-performance': typeof SupplierPerformanceRoute
   '/supplier-risk': typeof SupplierRiskRoute
+  '/templates': typeof TemplatesRoute
   '/workflow-config': typeof WorkflowConfigRoute
   '/api/lifecycle-review': typeof ApiLifecycleReviewRoute
   '/close-out/$id': typeof CloseOutIdRoute
@@ -492,6 +500,7 @@ export interface FileRoutesById {
   '/supplier-collaboration': typeof SupplierCollaborationRoute
   '/supplier-performance': typeof SupplierPerformanceRoute
   '/supplier-risk': typeof SupplierRiskRoute
+  '/templates': typeof TemplatesRoute
   '/workflow-config': typeof WorkflowConfigRoute
   '/api/lifecycle-review': typeof ApiLifecycleReviewRoute
   '/close-out/$id': typeof CloseOutIdRoute
@@ -550,6 +559,7 @@ export interface FileRouteTypes {
     | '/supplier-collaboration'
     | '/supplier-performance'
     | '/supplier-risk'
+    | '/templates'
     | '/workflow-config'
     | '/api/lifecycle-review'
     | '/close-out/$id'
@@ -606,6 +616,7 @@ export interface FileRouteTypes {
     | '/supplier-collaboration'
     | '/supplier-performance'
     | '/supplier-risk'
+    | '/templates'
     | '/workflow-config'
     | '/api/lifecycle-review'
     | '/close-out/$id'
@@ -662,6 +673,7 @@ export interface FileRouteTypes {
     | '/supplier-collaboration'
     | '/supplier-performance'
     | '/supplier-risk'
+    | '/templates'
     | '/workflow-config'
     | '/api/lifecycle-review'
     | '/close-out/$id'
@@ -719,6 +731,7 @@ export interface RootRouteChildren {
   SupplierCollaborationRoute: typeof SupplierCollaborationRoute
   SupplierPerformanceRoute: typeof SupplierPerformanceRoute
   SupplierRiskRoute: typeof SupplierRiskRoute
+  TemplatesRoute: typeof TemplatesRoute
   WorkflowConfigRoute: typeof WorkflowConfigRoute
   ApiLifecycleReviewRoute: typeof ApiLifecycleReviewRoute
   CloseOutIdRoute: typeof CloseOutIdRoute
@@ -1035,6 +1048,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SupplierRiskRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/templates': {
+      id: '/templates'
+      path: '/templates'
+      fullPath: '/templates'
+      preLoaderRoute: typeof TemplatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/workflow-config': {
       id: '/workflow-config'
       path: '/workflow-config'
@@ -1159,6 +1179,7 @@ const rootRouteChildren: RootRouteChildren = {
   SupplierCollaborationRoute: SupplierCollaborationRoute,
   SupplierPerformanceRoute: SupplierPerformanceRoute,
   SupplierRiskRoute: SupplierRiskRoute,
+  TemplatesRoute: TemplatesRoute,
   WorkflowConfigRoute: WorkflowConfigRoute,
   ApiLifecycleReviewRoute: ApiLifecycleReviewRoute,
   CloseOutIdRoute: CloseOutIdRoute,
