@@ -683,9 +683,10 @@ export function authoringFindings(draft: AuthoringDraft) {
   if (draft.origin === "Supplier paper") findings.push({ title: "Supplier paper", detail: "Source attachment recorded; clause wording must be reviewed by Legal. No automatic document extraction.", clauseId: null });
   return findings;
 }
-export function sendAuthoringDraft(draft: AuthoringDraft): AuthoringDraft {
-  if (authoringErrors(draft).length || !draft.versions.length || !isLegalValidated(draft)) return draft;
-  return { ...draft, status: "Negotiation", sharedAt: DEMO_AS_OF, activity: [`v${draft.versions.length} shared with ${draft.supplier} · simulated supplier review`, ...draft.activity] };
+export function sendAuthoringDraft(draft: AuthoringDraft, options: { legalValidationAcknowledged?: boolean } = {}): AuthoringDraft {
+  if (authoringErrors(draft).length || !draft.versions.length || (!isLegalValidated(draft) && !options.legalValidationAcknowledged)) return draft;
+  const bypassLog = options.legalValidationAcknowledged ? [`Legal validation bypass explicitly acknowledged by ${draft.owner} before supplier review · simulated`] : [];
+  return { ...draft, status: "Negotiation", sharedAt: DEMO_AS_OF, activity: [...bypassLog, `v${draft.versions.length} shared with ${draft.supplier} · simulated supplier review`, ...draft.activity] };
 }
 
 /* ---------- Supplier profiles (fictional demo records) ---------- */
