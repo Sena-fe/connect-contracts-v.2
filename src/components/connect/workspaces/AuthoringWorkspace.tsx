@@ -39,6 +39,7 @@ import { DEFAULT_LEGAL_TEMPLATE, readLegalTemplate, type ClauseEffect, type Extr
 
 const field = 'mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30';
 const AUTHORING_LEGAL_ENTITY_GROUPS: TreeSelectGroup[] = [{ id: 'legal-entities', label: 'Legal entities', items: LEGAL_ENTITIES.map(entity => ({ id: entity, label: entity })) }];
+const EDITOR_TEAMS = ['Raw Materials (RAU) Team', 'Packaging Team', 'Technology / Indirects Team'];
 const STARTER_SCOPE = `The Supplier will provide the services and deliverables described in this section to support [business objective]. Work is limited to the activities, locations, and contract period agreed by the parties.\n\nServices and deliverables\n• [Describe each service, output, or milestone, including quantity and due date.]\n\nAcceptance and performance\n• [Define how the Buyer will review and accept each deliverable, including measurable criteria and response times.]\n\nResponsibilities and exclusions\n• The Buyer will provide [inputs, access, and decisions] by [dates]. Work outside this scope requires written approval and may require a change to the agreement.`;
 type SupplierReviewer = { name: string; role: string; email: string; selected: boolean; saveForFuture?: boolean; replacesProfileEmail?: string };
 
@@ -260,9 +261,7 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
   useEffect(() => { if (!focusClause) return; docRef.current?.querySelector(`[data-clause="${focusClause}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, [focusClause]);
   const template = TEMPLATES.find(t => t.id === draft.templateId);
   const type = template?.type ?? 'MSA';
-  const creator = draft.createdBy ?? me;
-  const selectableEditors = CONTRACT_OWNERS.filter(person => person !== draft.owner && person !== creator);
-  const selectedEditors = [...new Set((draft.contractEditors ?? []).filter(person => selectableEditors.includes(person)))];
+  const selectedEditors = [...new Set((draft.contractEditors ?? []).filter(team => EDITOR_TEAMS.includes(team)))];
   const legalEntityValues = draft.legalEntities ?? (draft.entity ? [draft.entity] : []);
   useEffect(() => { const published = readLegalTemplate(type, draft.category, draft.subcategory, draft.zone, draft.country); setLegalTemplate(published); setTemplateQuestions(published.questions); setTemplateAnswers({}); }, [type, draft.category, draft.subcategory, draft.zone, draft.country]);
   const categoryScopeMatches = !legalTemplate.categories.length || legalTemplate.categories.includes(`group:${draft.category}`) || legalTemplate.categories.includes(`item:${draft.category}:${draft.subcategory}`);
@@ -737,13 +736,8 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
             <h3 className="text-sm font-semibold">Contract ownership</h3>
             <p className="mt-1 text-xs text-muted-foreground">The owner always has edit access. You stay on as an editor if you assign ownership to someone else.</p>
             <div className="mt-3 grid gap-4 sm:grid-cols-2">
-              <div className="text-sm font-medium">Contract owner <span className="text-unfavorable">*</span><SearchSelect ariaLabel="Contract owner" placeholder="Search colleagues…" className={field} value={draft.owner} options={[...new Set([...CONTRACT_OWNERS, draft.owner].filter(Boolean))]} onChange={owner => { update({ owner, contractEditors: (draft.contractEditors ?? []).filter(person => person !== owner) }); toast.success(`${owner} assigned as contract owner · invitation simulated`); }} /></div>
-              <TreeMultiSelect label="Additional editors" emptyLabel="Choose colleagues" groups={[{ id: 'team', label: 'Procurement team', items: selectableEditors.map(person => ({ id: person, label: person })) }]} value={selectedEditors.map(person => `item:team:${person}`)} onApply={selection => { const editors = selection.includes('group:team') ? selectableEditors : selection.filter(item => item.startsWith('item:team:')).map(item => item.slice('item:team:'.length)); update({ contractEditors: editors }); if (editors.length) toast.success('Editor access updated · invitations simulated'); }} />
-              <div className="space-y-2 rounded-md border bg-muted/30 p-3 text-xs sm:col-span-2">
-                <p><span className="font-medium text-foreground">Editor access</span> · {draft.owner} (owner + editor){creator !== draft.owner && ` · ${creator} (you + editor)`}{selectedEditors.length > 0 && ` · ${selectedEditors.join(' · ')}`}</p>
-                <p className="flex items-start gap-2 text-muted-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" /><span><span className="font-medium text-foreground">Legal review access is always included.</span> S. Kim · Viewer and reviewer, with permission to comment and suggest changes.</span></p>
-                <p className="text-muted-foreground">Access is saved with the draft; invitation emails are simulated in this prototype.</p>
-              </div>
+              <div><p className="text-sm font-medium">Contract owner <span className="text-unfavorable">*</span></p><SearchSelect ariaLabel="Contract owner" placeholder="Search colleagues…" className={`${field} h-11`} value={draft.owner} options={[...new Set([...CONTRACT_OWNERS, draft.owner].filter(Boolean))]} onChange={owner => { update({ owner }); toast.success(`${owner} assigned as contract owner`); }} /></div>
+              <div><p className="text-sm font-medium">Additional editors</p><TreeMultiSelect label="Additional editors" showLabelInTrigger={false} triggerClassName="mt-1" emptyLabel="Choose teams" groups={[{ id: 'editor-teams', label: 'Teams', items: EDITOR_TEAMS.map(team => ({ id: team, label: team })) }]} value={selectedEditors.map(team => `item:editor-teams:${team}`)} onApply={selection => { const editors = selection.includes('group:editor-teams') ? EDITOR_TEAMS : selection.filter(item => item.startsWith('item:editor-teams:')).map(item => item.slice('item:editor-teams:'.length)); update({ contractEditors: editors }); if (editors.length) toast.success('Editor teams updated'); }} /></div>
             </div>
           </section>
 

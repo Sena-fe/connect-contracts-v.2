@@ -21,6 +21,8 @@ export function TreeMultiSelect({
   value,
   onApply,
   emptyGroupText,
+  showLabelInTrigger = true,
+  triggerClassName = "",
 }: {
   label: string;
   emptyLabel: string;
@@ -28,6 +30,8 @@ export function TreeMultiSelect({
   value: string[];
   onApply: (value: string[]) => void;
   emptyGroupText?: string;
+  showLabelInTrigger?: boolean;
+  triggerClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string[]>([]);
@@ -122,11 +126,13 @@ export function TreeMultiSelect({
 
   return <Popover open={open} onOpenChange={openPopover}>
     <PopoverTrigger asChild>
-      <Button type="button" variant="outline" className="h-11 w-full min-w-0 justify-between px-3 text-left">
-        <span className="flex min-w-0 flex-col items-start gap-0.5 leading-tight">
-          <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
-          <span className="max-w-full truncate text-sm font-normal text-foreground" title={appliedLabels.join(", ") || emptyLabel}>{displayValue}</span>
-        </span>
+      <Button type="button" variant="outline" className={`h-11 w-full min-w-0 justify-between px-3 text-left ${triggerClassName}`}>
+        {showLabelInTrigger
+          ? <span className="flex min-w-0 flex-col items-start gap-0.5 leading-tight">
+              <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
+              <span className="max-w-full truncate text-sm font-normal text-foreground" title={appliedLabels.join(", ") || emptyLabel}>{displayValue}</span>
+            </span>
+          : <span className="max-w-full truncate text-sm font-normal text-foreground" title={appliedLabels.join(", ") || emptyLabel}>{displayValue}</span>}
         <ChevronDown className="ml-2 size-4 shrink-0 text-muted-foreground" />
       </Button>
     </PopoverTrigger>
