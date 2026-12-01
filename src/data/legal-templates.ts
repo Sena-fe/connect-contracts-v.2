@@ -1,4 +1,4 @@
-export type QuestionType = "Yes / no" | "Single choice" | "Multiple choice" | "Text" | "Number" | "Date";
+export type QuestionType = "Yes / no" | "Single choice" | "Multiple choice";
 export type ClauseWording = "Standard" | "Option A" | "Option B";
 export type ClauseAction = "Include" | "Remove";
 
@@ -9,7 +9,6 @@ export type ClauseEffect = {
   clauseId: string;
   action: ClauseAction;
   wording: ClauseWording;
-  priority: number;
   priority: number;
 };
 
@@ -53,7 +52,7 @@ export const DEFAULT_LEGAL_TEMPLATE: PublishedLegalTemplate = {
   version: 3,
   configured: false,
   categories: [],
-  zones: ["group:GLOBAL"],
+  zones: [],
   questions: [{
     id: "ai-use",
     label: "Will the supplier use AI to deliver this service?",
@@ -70,22 +69,54 @@ const emptyTemplate = (): PublishedLegalTemplate => ({
   version: 1,
   configured: false,
   categories: [],
-  zones: ["group:GLOBAL"],
+  zones: [],
   questions: [],
   clauses: [],
 });
 
-export function readLegalTemplate(type: string): PublishedLegalTemplate {
+export function readLegalTemplates(type: string): PublishedLegalTemplate[] {
   const fallback = type === "MSA" ? DEFAULT_LEGAL_TEMPLATE : emptyTemplate();
-  if (typeof window === "undefined") return fallback;
+  if (typeof window === "undefined") return [fallback];
   try {
-    const value = window.sessionStorage.getItem(storageKey(type));
-    return value ? JSON.parse(value) as PublishedLegalTemplate : fallback;
+    const raw = window.sessionStorage.getItem(storageKey(type));
+    if (!raw) return [fallback];
+    const value = JSON.parse(raw) as PublishedLegalTemplate | PublishedLegalTemplate[];
+    const templates = (Array.isArray(value) ? value : [{ ...value, zones: value.zones.includes("group:GLOBAL") ? [] : value.zones }]).map(template => ({
+      ...template,
+      questions: template.questions.map(question => ["Yes / no", "Single choice", "Multiple choice"].includes(question.type)
+        ? question
+        : { ...question, type: "Yes / no" as const, options: [], effectsEnabled: false, clauseEffects: [] }),
+    }));
+    return templates.length ? templates : [fallback];
   } catch {
-    return fallback;
+    return [fallback];
   }
 }
 
+const scoreScope = (template: PublishedLegalTemplate, category: string, subcategory: string, zone: string, country: string) => {
+  const categoryMatch = !template.categories.length || template.categories.includes(`group:${category}`) || template.categories.includes(`item:${category}:${subcategory}`);
+  const zoneMatch = !template.zones.length || template.zones.includes("group:GLOBAL") || template.zones.includes(`group:${zone}`) || template.zones.includes(`item:${zone}:${country}`);
+  if (!categoryMatch || !zoneMatch) return -1;
+  const zoneSpecific = template.zones.filter(value => value !== "group:GLOBAL");
+  return (template.categories.length ? 1 : 0) + (zoneSpecific.length ? 1 : 0) + (template.categories.some(value => value.startsWith("item:")) ? 1 : 0) + (zoneSpecific.some(value => value.startsWith("item:")) ? 1 : 0);
+};
+
+export function readLegalTemplate(type: string, category = "", subcategory = "", zone = "", country = ""): PublishedLegalTemplate {
+  const templates = readLegalTemplates(type);
+  if (!category && !zone) return templates.find(template => !template.categories.length && (!template.zones.length || template.zones.includes("group:GLOBAL"))) ?? templates[0]!;
+  return [...templates].sort((left, right) => scoreScope(right, category, subcategory, zone, country) - scoreScope(left, category, subcategory, zone, country))[0] ?? templates[0]!;
+}
+
+export function findLegalTemplate(type: string, categories: string[], zones: string[]): PublishedLegalTemplate | undefined {
+  return readLegalTemplates(type).find(template => [...template.categories].sort().join("|") === [...categories].sort().join("|") && [...template.zones].sort().join("|") === [...zones].sort().join("|"));
+}
+
 export function publishLegalTemplate(type: string, template: PublishedLegalTemplate) {
-  if (typeof window !== "undefined") window.sessionStorage.setItem(storageKey(type), JSON.stringify(template));
+  if (typeof window === "undefined") return;
+  const templates = readLegalTemplates(type);
+  const index = templates.findIndex(item => [...item.categories].sort().join("|") === [...template.categories].sort().join("|") && [...item.zones].sort().join("|") === [...template.zones].sort().join("|"));
+  const next = [...templates];
+  if (index < 0) next.push(template);
+  else next[index] = template;
+  window.sessionStorage.setItem(storageKey(type), JSON.stringify(next));
 }
