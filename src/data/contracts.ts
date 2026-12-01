@@ -580,6 +580,10 @@ export interface DraftContent {
 export interface AuthoringDraft extends DraftContent {
   createdAt?: string; sharedAt?: string;
   id: string; requestId: string | null; owner: string; status: "Draft" | "Negotiation";
+  supportingDocuments?: { id: string; name: string; category: 'Negotiation deck' | 'Supplier emails' | 'Legal emails' | 'Email approvals' | 'Other'; type: string; size: number; file?: File }[];
+  noSupportingDocuments?: boolean;
+  supplierReviewSkipped?: boolean;
+  legalPreReviewSkipped?: boolean;
   versions: { version: number; note: string; content: DraftContent }[];
   activity: string[];
   /** Legal review of a specific saved version; stale once a newer version exists. */
@@ -869,6 +873,7 @@ export interface ApprovalRecord {
   id:string; title:string; supplier:string; value:number; entity:string; owner:string;
   source:'Contract'|'Negotiation'; status:ApprovalStatus; reason:string; version:number;
   content?: ContractCopy;
+  supportingDocuments?: NonNullable<AuthoringDraft['supportingDocuments']>;
   document:ApprovalDocumentClause[]; reviewers:ApprovalReviewer[]; events:ApprovalEvent[];
   submissions:{version:number; note:string; document:ApprovalDocumentClause[]; content?:ContractCopy}[];
   signers:{name:string;side:string}[];
