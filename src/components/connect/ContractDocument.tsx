@@ -47,22 +47,10 @@ export function ContractDocument({ row }: { row: RepositoryRow }) {
   ].join('\n');
   function download() { const url = URL.createObjectURL(new Blob([text()], { type: 'text/plain' })); const a = document.createElement('a'); a.href = url; a.download = `${row.id}-contract.txt`; a.click(); URL.revokeObjectURL(url); }
 
-  return <div className="grid min-w-0 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
-    <nav aria-label="Contract sections" className="hidden lg:block">
-      <div className="sticky top-4 space-y-3 text-sm">
-        <div className="rounded-md border bg-card p-3"><p className="text-xs text-muted-foreground">Source</p><p className="mt-0.5 font-medium">{source}</p><div className="mt-2"><Pill tone={executed ? 'favorable' : 'neutral'}>{status}</Pill></div></div>
-        <ol className="space-y-1">
-          <li><a href="#doc-terms" className="text-muted-foreground hover:text-foreground">Key terms</a></li>
-          {clauses.map((cl, i) => <li key={i}><a href={`#doc-clause-${i}`} className="block truncate text-muted-foreground hover:text-foreground">{i + 1}. {cl.name}</a></li>)}
-          {lines.length > 0 && <li><a href="#doc-prices" className="text-muted-foreground hover:text-foreground">Schedule 1 · Prices</a></li>}
-          <li><a href="#doc-signatures" className="text-muted-foreground hover:text-foreground">Signatures</a></li>
-        </ol>
-        <Button variant="outline" size="sm" className="w-full" onClick={download}><Download className="size-4" />Download</Button>
-      </div>
-    </nav>
+  return <div className="min-w-0">
+    <div className="mb-3 flex items-center justify-between gap-3 rounded-sm border bg-card px-3 py-2"><div className="flex min-w-0 items-center gap-2 text-sm"><FileText className="size-4 shrink-0 text-muted-foreground"/><span className="truncate font-medium">{row.id} · {row.type} agreement</span><Pill tone={executed ? 'favorable' : 'neutral'}>{status}</Pill></div><Button variant="outline" size="sm" onClick={download}><Download className="size-4" />Download</Button></div>
 
-    <article aria-label="Contract document" className="mx-auto w-full max-w-[760px] rounded-sm border bg-card px-6 py-10 font-serif text-[15px] leading-relaxed shadow-sm sm:px-12">
-      <div className="mb-6 flex items-center justify-between font-sans text-xs text-muted-foreground lg:hidden"><span className="flex items-center gap-1.5"><FileText className="size-4" />{source}</span><Button variant="ghost" size="sm" onClick={download}><Download className="size-4" />Download</Button></div>
+    <article aria-label="Contract document" className="mx-auto w-full max-w-[820px] rounded-sm border bg-card px-6 py-10 font-serif text-[15px] leading-relaxed sm:px-12">
       <p className="text-center font-sans text-[11px] uppercase tracking-[0.25em] text-muted-foreground">{row.stage === 'Closed' ? 'Closed contract' : executed ? 'Executed agreement' : 'Not executed'} · {row.id}</p>
       <h2 className="mt-3 text-center text-2xl font-semibold">{row.title}</h2>
       <p className="mt-1 text-center text-sm text-muted-foreground">{row.type} agreement</p>
@@ -70,7 +58,7 @@ export function ContractDocument({ row }: { row: RepositoryRow }) {
       <p className="mt-8">This agreement is made between <strong>{entity}</strong> (“Buyer”) and <strong>{row.supplier}</strong> (“Supplier”), each a “party”.</p>
 
       <section id="doc-terms" className="mt-6 scroll-mt-4 rounded-sm border bg-muted/30 p-4 font-sans text-sm">
-        <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Key terms</h3>
+        <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Agreement terms</h3>
         <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
           {[
             ['Effective date', row.start || 'Not set'], ['End date', row.end || 'Not set'],
@@ -110,7 +98,7 @@ export function ContractDocument({ row }: { row: RepositoryRow }) {
           </div>;
         })}</div>
       </section>
-      <p className="mt-10 border-t pt-3 text-center font-sans text-[11px] text-muted-foreground">Connect Contracts demo copy · simulated signatures, not legally binding.</p>
+      <p className="mt-10 border-t pt-3 text-center font-sans text-[11px] text-muted-foreground">Contract preview assembled from recorded contract terms. Use Files to open the uploaded executed document.</p>
     </article>
   </div>;
 }
