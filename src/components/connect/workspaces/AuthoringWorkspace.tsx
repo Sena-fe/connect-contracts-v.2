@@ -39,7 +39,11 @@ import { DEFAULT_LEGAL_TEMPLATE, readLegalTemplate, type ClauseEffect, type Extr
 
 const field = 'mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30';
 const AUTHORING_LEGAL_ENTITY_GROUPS: TreeSelectGroup[] = [{ id: 'legal-entities', label: 'Legal entities', items: LEGAL_ENTITIES.map(entity => ({ id: entity, label: entity })) }];
-const EDITOR_TEAMS = ['Raw Materials (RAU) Team', 'Packaging Team', 'Technology / Indirects Team'];
+const EDITOR_TEAM_GROUPS: TreeSelectGroup[] = [
+  { id: 'raw-materials', label: 'Raw Materials', items: ['A. Martins', 'L. Coelho'].map(person => ({ id: person, label: person })) },
+  { id: 'packaging', label: 'Packaging Team', items: ['L. Coelho', 'J. Patel'].map(person => ({ id: person, label: person })) },
+  { id: 'technology', label: 'Technology', items: ['J. Patel', 'M. Rossi'].map(person => ({ id: person, label: person })) },
+];
 const STARTER_SCOPE = `The Supplier will provide the services and deliverables described in this section to support [business objective]. Work is limited to the activities, locations, and contract period agreed by the parties.\n\nServices and deliverables\n• [Describe each service, output, or milestone, including quantity and due date.]\n\nAcceptance and performance\n• [Define how the Buyer will review and accept each deliverable, including measurable criteria and response times.]\n\nResponsibilities and exclusions\n• The Buyer will provide [inputs, access, and decisions] by [dates]. Work outside this scope requires written approval and may require a change to the agreement.`;
 type SupplierReviewer = { name: string; role: string; email: string; selected: boolean; saveForFuture?: boolean; replacesProfileEmail?: string };
 
@@ -261,7 +265,7 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
   useEffect(() => { if (!focusClause) return; docRef.current?.querySelector(`[data-clause="${focusClause}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, [focusClause]);
   const template = TEMPLATES.find(t => t.id === draft.templateId);
   const type = template?.type ?? 'MSA';
-  const selectedEditors = [...new Set((draft.contractEditors ?? []).filter(team => EDITOR_TEAMS.includes(team)))];
+  const selectedEditors = [...new Set(draft.contractEditors ?? [])];
   const legalEntityValues = draft.legalEntities ?? (draft.entity ? [draft.entity] : []);
   useEffect(() => { const published = readLegalTemplate(type, draft.category, draft.subcategory, draft.zone, draft.country); setLegalTemplate(published); setTemplateQuestions(published.questions); setTemplateAnswers({}); }, [type, draft.category, draft.subcategory, draft.zone, draft.country]);
   const categoryScopeMatches = !legalTemplate.categories.length || legalTemplate.categories.includes(`group:${draft.category}`) || legalTemplate.categories.includes(`item:${draft.category}:${draft.subcategory}`);
@@ -737,7 +741,7 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
             <p className="mt-1 text-xs text-muted-foreground">The owner always has edit access. You stay on as an editor if you assign ownership to someone else.</p>
             <div className="mt-3 grid gap-4 sm:grid-cols-2">
               <div><p className="text-sm font-medium">Contract owner <span className="text-unfavorable">*</span></p><SearchSelect ariaLabel="Contract owner" placeholder="Search colleagues…" className={`${field} h-11`} value={draft.owner} options={[...new Set([...CONTRACT_OWNERS, draft.owner].filter(Boolean))]} onChange={owner => { update({ owner }); toast.success(`${owner} assigned as contract owner`); }} /></div>
-              <div><p className="text-sm font-medium">Additional editors</p><TreeMultiSelect label="Additional editors" showLabelInTrigger={false} triggerClassName="mt-1" emptyLabel="Choose teams" groups={[{ id: 'editor-teams', label: 'Teams', items: EDITOR_TEAMS.map(team => ({ id: team, label: team })) }]} value={selectedEditors.map(team => `item:editor-teams:${team}`)} onApply={selection => { const editors = selection.includes('group:editor-teams') ? EDITOR_TEAMS : selection.filter(item => item.startsWith('item:editor-teams:')).map(item => item.slice('item:editor-teams:'.length)); update({ contractEditors: editors }); if (editors.length) toast.success('Editor teams updated'); }} /></div>
+              <div><p className="text-sm font-medium">Additional editors</p><TreeMultiSelect label="Additional editors" showLabelInTrigger={false} triggerClassName="mt-1" emptyLabel="Choose people" groups={EDITOR_TEAM_GROUPS} value={EDITOR_TEAM_GROUPS.flatMap(group => group.items.filter(person => selectedEditors.includes(person.id)).map(person => `item:${group.id}:${person.id}`))} onApply={selection => { const editors = [...new Set(EDITOR_TEAM_GROUPS.flatMap(group => selection.includes(`group:${group.id}`) ? group.items.map(person => person.id) : group.items.filter(person => selection.includes(`item:${group.id}:${person.id}`)).map(person => person.id)))]; update({ contractEditors: editors }); if (editors.length) toast.success('Editor access updated'); }} /></div>
             </div>
           </section>
 
