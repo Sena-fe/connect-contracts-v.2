@@ -7,7 +7,7 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'r
 import { useNavigate } from '@tanstack/react-router';
 import { flushSync } from 'react-dom';
 import { SearchSelect } from '@/components/connect/SearchSelect';
-import { TreeMultiSelect, type TreeSelectGroup } from '@/components/connect/TreeMultiSelect';
+import { TreeMultiSelect } from '@/components/connect/TreeMultiSelect';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -30,11 +30,12 @@ import { ShieldCheck, Scale } from 'lucide-react';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { LibraryClausePicker } from '@/components/connect/LibraryClausePicker';
 import type { LibraryClause } from '@/data/contracts';
-import { CONTRACTS, CATEGORIES, SUBCATEGORIES, LEGAL_ENTITIES, SUPPLIERS, SUPPLIER_PROFILES, TEMPLATES, REQUIRED_CLAUSE_NAMES, RICH_CLAUSE_PREFIX, clausePlainText, authoringErrors, authoringFindings, draftContent, draftTemplateClauses, isCommercial, newAuthoringDraft, saveDraftVersion, sendAuthoringDraft, sendDraftToLegal, validateDraftByLegal, isLegalValidated, suggestedPaymentDays, CURRENCIES, simulateAI, fmtMoney, type ApprovalRecord, type AuthoringDraft, type DraftClause } from '@/data/contracts';
+import { CONTRACTS, LEGAL_ENTITIES, SUPPLIERS, SUPPLIER_PROFILES, TEMPLATES, REQUIRED_CLAUSE_NAMES, RICH_CLAUSE_PREFIX, clausePlainText, authoringErrors, authoringFindings, draftContent, draftTemplateClauses, isCommercial, newAuthoringDraft, saveDraftVersion, sendAuthoringDraft, sendDraftToLegal, validateDraftByLegal, isLegalValidated, suggestedPaymentDays, CURRENCIES, simulateAI, fmtMoney, type ApprovalRecord, type AuthoringDraft, type DraftClause } from '@/data/contracts';
+import { CONTRACT_CATEGORY_GROUPS, CONTRACT_ZONE_GROUPS } from '@/data/contract-setup-options';
 import { useRequests } from '@/components/connect/RequestContext';
 import { returnDraftToProcurement } from '@/lib/legal-review';
 import abinbevLogo from '@/assets/abinbev-logo.png.asset.json';
-import { DEFAULT_LEGAL_TEMPLATE, readLegalTemplate } from '@/data/legal-templates';
+import { DEFAULT_LEGAL_TEMPLATE, readLegalTemplate, type ClauseEffect, type ExtraQuestion, type PublishedLegalTemplate } from '@/data/legal-templates';
 
 const field = 'mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30';
 const STARTER_SCOPE = `The Supplier will provide the services and deliverables described in this section to support [business objective]. Work is limited to the activities, locations, and contract period agreed by the parties.\n\nServices and deliverables\n• [Describe each service, output, or milestone, including quantity and due date.]\n\nAcceptance and performance\n• [Define how the Buyer will review and accept each deliverable, including measurable criteria and response times.]\n\nResponsibilities and exclusions\n• The Buyer will provide [inputs, access, and decisions] by [dates]. Work outside this scope requires written approval and may require a change to the agreement.`;
@@ -74,17 +75,6 @@ const missingDagDocuments = (documents: AuthoringDraft['supportingDocuments']) =
 const fmtAmount = (raw: string) => { if (!raw) return ''; const [i, d] = raw.split('.'); const int = (i ?? '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ','); return d !== undefined ? `${int}.${d}` : int; };
 const parseAmount = (text: string) => { const clean = text.replace(/[^0-9.]/g, ''); const [i, ...rest] = clean.split('.'); return rest.length ? `${i}.${rest.join('').slice(0, 2)}` : (i ?? ''); };
 const TEMPLATE_BLURB: Record<string, string> = { MSA: 'Long-term services framework', SOW: 'Specific project under an MSA', NDA: 'Protect confidential info', DPA: 'Personal-data processing' };
-const ZONES = ['SAZ', 'NAZ', 'MAZ', 'APAC', 'AFR', 'EUR'];
-const COUNTRIES = ['Brazil', 'Germany', 'United Kingdom', 'United States'];
-const AUTHORING_CATEGORY_GROUPS: TreeSelectGroup[] = CATEGORIES.map(category => ({ id: category, label: category, items: (SUBCATEGORIES[category] ?? []).map(subcategory => ({ id: subcategory, label: subcategory })) }));
-const AUTHORING_ZONE_GROUPS: TreeSelectGroup[] = [
-  { id: 'SAZ', label: 'SAZ', items: [{ id: 'Brazil', label: 'Brazil' }] },
-  { id: 'NAZ', label: 'NAZ', items: [{ id: 'United States', label: 'United States' }] },
-  { id: 'MAZ', label: 'MAZ', items: [] },
-  { id: 'APAC', label: 'APAC', items: [] },
-  { id: 'AFR', label: 'AFR', items: [] },
-  { id: 'EUR', label: 'EUR', items: [{ id: 'Germany', label: 'Germany' }, { id: 'United Kingdom', label: 'United Kingdom' }] },
-];
 const makeContractName = (supplier: string, type: string, start: string, end: string) => {
   const years = [start.slice(0, 4), end.slice(0, 4)].filter(Boolean).join('–');
   return [supplier || 'New supplier', type, years].filter(Boolean).join(' · ');
@@ -170,6 +160,7 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
   const [extracting, setExtracting] = useState(false);
   const [setupErrors, setSetupErrors] = useState<string[]>([]);
   const [templateQuestions, setTemplateQuestions] = useState(() => initialTemplateType === 'MSA' ? DEFAULT_LEGAL_TEMPLATE.questions : []);
+  const [legalTemplate, setLegalTemplate] = useState<PublishedLegalTemplate>(DEFAULT_LEGAL_TEMPLATE);
   const [templateAnswers, setTemplateAnswers] = useState<Record<string, string>>({});
   const [supplierProfileName, setSupplierProfileName] = useState<string | null>(null);
   const [editingSupplierContact, setEditingSupplierContact] = useState<string | null>(null);
@@ -243,7 +234,46 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
   useEffect(() => { if (!focusClause) return; docRef.current?.querySelector(`[data-clause="${focusClause}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, [focusClause]);
   const template = TEMPLATES.find(t => t.id === draft.templateId);
   const type = template?.type ?? 'MSA';
-  useEffect(() => { setTemplateQuestions(readLegalTemplate(type).questions); setTemplateAnswers({}); }, [type]);
+  useEffect(() => { const published = readLegalTemplate(type); setLegalTemplate(published); setTemplateQuestions(published.questions); setTemplateAnswers({}); }, [type]);
+  const categoryScopeMatches = !legalTemplate.categories.length || legalTemplate.categories.includes(`group:${draft.category}`) || legalTemplate.categories.includes(`item:${draft.category}:${draft.subcategory}`);
+  const zoneScopeMatches = !legalTemplate.zones.length || legalTemplate.zones.includes('group:GLOBAL') || legalTemplate.zones.includes(`group:${draft.zone}`) || legalTemplate.zones.includes(`item:${draft.zone}:${draft.country}`);
+  const templateApplies = categoryScopeMatches && zoneScopeMatches;
+  function questionVisible(question: ExtraQuestion, answers = templateAnswers) {
+    if (!templateApplies) return false;
+    if (!question.showWhen) return true;
+    const answer = answers[question.showWhen.questionId] ?? '';
+    if (!answer) return false;
+    return question.showWhen.answer === 'Any answer' ? true : answer.split(', ').includes(question.showWhen.answer);
+  }
+  function applyQuestionEffects(answers: Record<string, string>) {
+    const activeEffects = templateQuestions.flatMap(question => {
+      if (!question.effectsEnabled || !questionVisible(question, answers)) return [];
+      const answer = answers[question.id] ?? '';
+      return question.clauseEffects.filter(effect => effect.answer === 'Any answer' ? Boolean(answer) : answer.split(', ').includes(effect.answer));
+    });
+    const managedClauseIds = new Set(templateQuestions.filter(question => question.effectsEnabled).flatMap(question => question.clauseEffects.map(effect => effect.clauseId)).filter(Boolean));
+    const byClause = new Map<string, ClauseEffect[]>();
+    for (const effect of activeEffects) byClause.set(effect.clauseId, [...(byClause.get(effect.clauseId) ?? []), effect]);
+    let nextClauses = [...draft.clauses];
+    for (const clauseId of managedClauseIds) {
+      const existing = nextClauses.find(clause => clause.id === clauseId);
+      const winningEffect = [...(byClause.get(clauseId) ?? [])].sort((left, right) => right.priority - left.priority)[0];
+      if (winningEffect?.action === 'Include') {
+        const source = library.find(clause => clause.id === clauseId);
+        if (!source) continue;
+        const text = winningEffect.wording === 'Option A' ? source.fallbacks[0] : winningEffect.wording === 'Option B' ? source.fallbacks[1] : source.standard;
+        if (!text) continue;
+        if (!existing) nextClauses = [...nextClauses, { id: source.id, name: source.name, text, position: 'Standard', comments: [] }];
+        else if (existing.position !== 'Custom') nextClauses = nextClauses.map(clause => clause.id === clauseId ? { ...clause, text, position: 'Standard' } : clause);
+      } else if (existing?.position === 'Standard') nextClauses = nextClauses.filter(clause => clause.id !== clauseId);
+    }
+    update({ clauses: nextClauses });
+  }
+  useEffect(() => {
+    if (templateQuestions.some(question => question.effectsEnabled && question.clauseEffects.length > 0)) {
+      applyQuestionEffects(templateAnswers);
+    }
+  }, [templateApplies, draft.category, draft.subcategory, draft.zone, draft.country]);
   const typeLibrary = approvedLibrary.filter(c => c.contractTypes.includes(type));
   const templateBaseline = draftTemplateClauses(type, approvedLibrary);
   const templateChanges = [
@@ -394,7 +424,29 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
     update({ clauses: draft.clauses.filter(item => item.id !== clause.id) });
     setFocusClause(nextFocus); setEditingClause(nextFocus === 'scope' ? 'scope' : nextFocus); setClauseError('');
   }
-  function pickTemplate(id: string) { const t = TEMPLATES.find(t => t.id === id); if (t) update({ templateId: t.id, clauses: draftTemplateClauses(t.type, approvedLibrary.filter(c => c.contractTypes.includes(t.type))), value: isCommercial(t.type) ? draft.value : '0' }); }
+  function pickTemplate(id: string) {
+    const selected = TEMPLATES.find(item => item.id === id);
+    if (!selected) return;
+    const approved = approvedLibrary.filter(clause => clause.contractTypes.includes(selected.type));
+    const published = readLegalTemplate(selected.type);
+    const categoriesMatch = !published.categories.length || published.categories.includes(`group:${draft.category}`) || published.categories.includes(`item:${draft.category}:${draft.subcategory}`);
+    const zonesMatch = !published.zones.length || published.zones.includes('group:GLOBAL') || published.zones.includes(`group:${draft.zone}`) || published.zones.includes(`item:${draft.zone}:${draft.country}`);
+    const ruleMatches = (rule: PublishedLegalTemplate['clauses'][number]) => {
+      if (rule.appliesWhen.field === 'Always') return true;
+      const value = rule.appliesWhen.value ?? '';
+      return rule.appliesWhen.field === 'Category'
+        ? value === `group:${draft.category}` || value === `item:${draft.category}:${draft.subcategory}`
+        : value === 'group:GLOBAL' || value === `group:${draft.zone}` || value === `item:${draft.zone}:${draft.country}`;
+    };
+    const conditionalClauseIds = new Set(published.questions.filter(question => question.effectsEnabled).flatMap(question => question.clauseEffects.map(effect => effect.clauseId)));
+    const clauses = published.configured && categoriesMatch && zonesMatch
+      ? published.clauses.filter(rule => ruleMatches(rule) && !conditionalClauseIds.has(rule.libraryClauseId)).flatMap(rule => {
+        const clause = approved.find(item => item.id === rule.libraryClauseId);
+        return clause ? [{ id: clause.id, name: clause.name, text: clause.standard, position: 'Standard' as const, comments: [] }] : [];
+      })
+      : draftTemplateClauses(selected.type, approved);
+    update({ templateId: selected.id, clauses, value: isCommercial(selected.type) ? draft.value : '0' });
+  }
   function save() { const saved = saveDraftVersion(draft, note); saveDraft(saved); setDraft(saved); setNote(''); toast.success(`Draft v${saved.versions.length} saved`); return saved; }
   function ask(kind: 'legal' | 'supplier') {
     const issues = authoringErrors(draft);
@@ -522,7 +574,7 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
         ...(!draft.zone ? ['Select a zone.'] : []),
         ...(!draft.start || !draft.end || draft.end <= draft.start ? ['Enter an end date later than the effective date.'] : []),
         ...(['SOW', 'Amendment'].includes(type) && !draft.parentId ? ['Select the required parent agreement.'] : []),
-        ...templateQuestions.filter(q => q.required && (!q.showWhen || (() => { const [label, expected] = q.showWhen.split(' = '); const parent = templateQuestions.find(item => item.label === label); return parent ? templateAnswers[parent.id] === expected : true; })()) && !templateAnswers[q.id]?.trim()).map(q => `Answer the required question: ${q.label}.`),
+        ...templateQuestions.filter(q => q.required && questionVisible(q) && !templateAnswers[q.id]?.trim()).map(q => `Answer the required question: ${q.label}.`),
       ];
       setSetupErrors(issues);
       if (issues.length) toast.info('Some required details are still missing. You can continue now, but add them before sending the contract for approval.');
@@ -624,8 +676,8 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
             <h3 className="text-sm font-semibold">Template classification</h3>
             <p className="mt-1 text-xs text-muted-foreground">Category and zone help select the contract template.</p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <TreeMultiSelect label="Category & subcategory" emptyLabel="Select a category" groups={AUTHORING_CATEGORY_GROUPS} value={draft.category ? [draft.subcategory ? `item:${draft.category}:${draft.subcategory}` : `group:${draft.category}`] : []} onApply={selection => { const child = selection.find(item => item.startsWith('item:')); const [category = '', subcategory = ''] = child ? child.slice(5).split(':') : [selection.find(item => item.startsWith('group:'))?.slice(6) ?? '']; update({ category, subcategory }); }} />
-              <TreeMultiSelect label="Zone & country" emptyLabel="Select a zone" groups={AUTHORING_ZONE_GROUPS} value={draft.zone ? [draft.country ? `item:${draft.zone}:${draft.country}` : `group:${draft.zone}`] : []} onApply={selection => { const child = selection.find(item => item.startsWith('item:')); const [zone = '', country = ''] = child ? child.slice(5).split(':') : [selection.find(item => item.startsWith('group:'))?.slice(6) ?? '']; update({ zone, country }); }} />
+              <TreeMultiSelect label="Category & subcategory" emptyLabel="Select a category" groups={CONTRACT_CATEGORY_GROUPS} value={draft.category ? [draft.subcategory ? `item:${draft.category}:${draft.subcategory}` : `group:${draft.category}`] : []} onApply={selection => { const child = selection.find(item => item.startsWith('item:')); const [category = '', subcategory = ''] = child ? child.slice(5).split(':') : [selection.find(item => item.startsWith('group:'))?.slice(6) ?? '']; update({ category, subcategory }); }} />
+              <TreeMultiSelect label="Zone & country" emptyLabel="Select a zone" groups={CONTRACT_ZONE_GROUPS} value={draft.zone ? [draft.country ? `item:${draft.zone}:${draft.country}` : `group:${draft.zone}`] : []} onApply={selection => { const child = selection.find(item => item.startsWith('item:')); const [zone = '', country = ''] = child ? child.slice(5).split(':') : [selection.find(item => item.startsWith('group:'))?.slice(6) ?? '']; update({ zone, country }); }} />
             </div>
           </section>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -668,19 +720,7 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
             <p className="mt-1 text-xs text-muted-foreground">Generated from supplier, type and agreement dates. You can change it at any time.</p>
             <div className="mt-3 flex gap-2"><Input aria-label="Contract name" className="min-w-0" value={draft.title} onChange={e => { setTitleEdited(true); update({ title: e.target.value }); }} /><Button type="button" variant="outline" size="icon" aria-label="Regenerate contract name" title="Regenerate contract name" onClick={() => { setTitleEdited(false); update({ title: makeContractName(draft.supplier, type, draft.start, draft.end) }); }}><RotateCcw className="size-4" /></Button></div>
           </section>
-          {templateQuestions.length > 0 && <section className="border-t pt-6"><h3 className="text-sm font-semibold">Additional contract details</h3><p className="mt-1 text-xs text-muted-foreground">Questions configured by Legal for the {type} template · v{readLegalTemplate(type).version}</p><div className="mt-4 space-y-4">{templateQuestions.filter(q => {
-            if (!q.showWhen) return true;
-            const [label, expected] = q.showWhen.split(' = ');
-            const parent = templateQuestions.find(item => item.label === label);
-            return parent ? templateAnswers[parent.id] === expected : true;
-          }).map(q => <div key={q.id} className="grid gap-2 border-b pb-4 last:border-0"><label className="text-sm font-medium">{q.label}{q.required && <span className="text-unfavorable"> *</span>}</label>{q.type === 'Yes / no' ? <div className="flex gap-2">{['Yes', 'No'].map(answer => <button key={answer} type="button" aria-pressed={templateAnswers[q.id] === answer} onClick={() => {
-              setTemplateAnswers(current => ({ ...current, [q.id]: answer }));
-              const applies = answer === 'Yes' && /AI/i.test(`${q.label} ${q.effect}`);
-              const existing = draft.clauses.some(clause => clause.id === `template-${q.id}`);
-              if (applies && !existing) update({ clauses: [...draft.clauses, { id: `template-${q.id}`, name: 'AI use and safeguards', text: 'The supplier will use AI only as approved by the parties and will apply appropriate safeguards.', position: 'Standard', comments: [] }] });
-              if (!applies && existing) update({ clauses: draft.clauses.filter(clause => clause.id !== `template-${q.id}`) });
-            }} className={`rounded-sm border px-3 py-1.5 text-sm ${templateAnswers[q.id] === answer ? 'border-primary bg-primary-soft' : 'hover:bg-muted'}`}>{answer}</button>)}</div> : ['Single choice', 'Multiple choice'].includes(q.type) ? <div className="flex flex-wrap gap-2">{q.options.filter(Boolean).map(option => <button key={option} type="button" aria-pressed={templateAnswers[q.id] === option} onClick={() => setTemplateAnswers(current => ({ ...current, [q.id]: option }))} className={`rounded-sm border px-3 py-1.5 text-sm ${templateAnswers[q.id] === option ? 'border-primary bg-primary-soft' : 'hover:bg-muted'}`}>{option}</button>)}</div> : <input aria-label={q.label} type={q.type === 'Number' ? 'number' : q.type === 'Date' ? 'date' : 'text'} required={q.required} className={field} value={templateAnswers[q.id] ?? ''} onChange={e => setTemplateAnswers(current => ({ ...current, [q.id]: e.target.value }))} />}</div>)}</div></section>}
-          {setupErrors.length > 0 && <div role="status" className="rounded-md border bg-muted/40 p-3 text-sm"><p className="font-medium">Some required details are still missing</p><p className="mt-1 text-xs text-muted-foreground">You can continue for now. Add these details before sending the contract for approval.</p><ul className="mt-1 list-inside list-disc text-xs text-muted-foreground">{setupErrors.map(e => <li key={e}>{e}</li>)}</ul></div>}
+          {templateQuestions.length > 0 && <section className="border-t pt-6"><h3 className="text-sm font-semibold">Additional contract details</h3><p className="mt-1 text-xs text-muted-foreground">Configured by Legal for the {type} template · v{legalTemplate.version}</p><div className="mt-4 space-y-4">{!templateApplies ? <p className="rounded-sm border border-dashed p-3 text-xs text-muted-foreground">No additional questions apply to the selected category and zone.</p> : templateQuestions.filter(questionVisible).map(question => <div key={question.id} className="grid gap-2 border-b pb-4 last:border-0"><label className="text-sm font-medium">{question.label}{question.required && <span className="text-unfavorable"> *</span>}</label>{question.type === 'Yes / no' ? <div className="flex gap-2">{['Yes', 'No'].map(answer => <button key={answer} type="button" aria-pressed={templateAnswers[question.id] === answer} onClick={() => { const nextAnswers = { ...templateAnswers, [question.id]: answer }; setTemplateAnswers(nextAnswers); applyQuestionEffects(nextAnswers); }} className={`rounded-sm border px-3 py-1.5 text-sm ${templateAnswers[question.id] === answer ? 'border-primary bg-primary-soft' : 'hover:bg-muted'}`}>{answer}</button>)}</div> : ['Single choice', 'Multiple choice'].includes(question.type) ? <div className="flex flex-wrap gap-2">{question.options.filter(Boolean).map(option => { const selected = question.type === 'Multiple choice' ? (templateAnswers[question.id] ?? '').split(', ').includes(option) : templateAnswers[question.id] === option; return <button key={option} type="button" aria-pressed={selected} onClick={() => { const current = (templateAnswers[question.id] ?? '').split(', ').filter(Boolean); const value = question.type === 'Multiple choice' ? (current.includes(option) ? current.filter(item => item !== option) : [...current, option]).join(', ') : option; const nextAnswers = { ...templateAnswers, [question.id]: value }; setTemplateAnswers(nextAnswers); applyQuestionEffects(nextAnswers); }} className={`rounded-sm border px-3 py-1.5 text-sm ${selected ? 'border-primary bg-primary-soft' : 'hover:bg-muted'}`}>{option}</button>; })}</div> : <input aria-label={question.label} type={question.type === 'Number' ? 'number' : question.type === 'Date' ? 'date' : 'text'} required={question.required} className={field} value={templateAnswers[question.id] ?? ''} onChange={event => { const nextAnswers = { ...templateAnswers, [question.id]: event.target.value }; setTemplateAnswers(nextAnswers); applyQuestionEffects(nextAnswers); }} />}</div>)}</div></section>}          {setupErrors.length > 0 && <div role="status" className="rounded-md border bg-muted/40 p-3 text-sm"><p className="font-medium">Some required details are still missing</p><p className="mt-1 text-xs text-muted-foreground">You can continue for now. Add these details before sending the contract for approval.</p><ul className="mt-1 list-inside list-disc text-xs text-muted-foreground">{setupErrors.map(e => <li key={e}>{e}</li>)}</ul></div>}
         </div>}
 
         {step === 'terms' && <div className="space-y-5">

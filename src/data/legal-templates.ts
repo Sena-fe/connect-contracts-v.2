@@ -1,47 +1,82 @@
+export type QuestionType = "Yes / no" | "Single choice" | "Multiple choice" | "Text" | "Number" | "Date";
+export type ClauseWording = "Standard" | "Option A" | "Option B";
+export type ClauseAction = "Include" | "Remove";
+
+export type QuestionVisibility = { questionId: string; answer: string };
+export type ClauseEffect = {
+  id: string;
+  answer: string;
+  clauseId: string;
+  action: ClauseAction;
+  wording: ClauseWording;
+  priority: number;
+  priority: number;
+};
+
 export type ExtraQuestion = {
   id: string;
   label: string;
-  type: "Yes / no" | "Single choice" | "Multiple choice" | "Text" | "Number" | "Date";
+  type: QuestionType;
   required: boolean;
   options: string[];
-  showWhen?: string;
-  effect: string;
+  showWhen?: QuestionVisibility | undefined;
+  effectsEnabled: boolean;
+  clauseEffects: ClauseEffect[];
+};
+
+export type ApplicabilityCondition = {
+  field: "Always" | "Category" | "Zone" | "Question";
+  value?: string;
+  questionId?: string;
+  answer?: string;
+};
+
+export type TemplateClauseRule = {
+  id: string;
+  libraryClauseId: string;
+  appliesWhen: ApplicabilityCondition;
+  priority: number;
 };
 
 export type PublishedLegalTemplate = {
   version: number;
+  configured: boolean;
+  categories: string[];
+  zones: string[];
   questions: ExtraQuestion[];
-  clauses?: TemplateClauseRule[];
+  clauses: TemplateClauseRule[];
 };
 
-export type TemplateClauseRule = { id: string; name: string; appliesWhen: string; standard: string; alternate: string; priority: number };
-
-export const DEFAULT_CLAUSES: TemplateClauseRule[] = [
-  { id: "confidentiality", name: "Confidentiality", appliesWhen: "Always included", standard: "Standard wording", alternate: "", priority: 10 },
-  { id: "data-protection", name: "Data protection", appliesWhen: "Personal data = Yes", standard: "Standard wording", alternate: "Enhanced safeguards wording", priority: 20 },
-  { id: "ai-safeguards", name: "AI use and safeguards", appliesWhen: "AI use = Yes", standard: "Approved AI wording", alternate: "Restricted use wording", priority: 30 },
-  { id: "governing-law", name: "Governing law", appliesWhen: "Zone or selected law", standard: "Standard jurisdiction wording", alternate: "Fallback jurisdiction wording", priority: 10 },
-];
-
-const storageKey = (type: string) => `connect-legal-template-demo-v1:${type}`;
+const storageKey = (type: string) => `connect-legal-template-demo-v2:${type}`;
 
 export const DEFAULT_LEGAL_TEMPLATE: PublishedLegalTemplate = {
   version: 3,
+  configured: false,
+  categories: [],
+  zones: ["group:GLOBAL"],
   questions: [{
     id: "ai-use",
     label: "Will the supplier use AI to deliver this service?",
     type: "Yes / no",
     required: true,
     options: [],
-    effect: "Yes → add AI use and safeguards clauses",
+    effectsEnabled: false,
+    clauseEffects: [],
   }],
-  clauses: DEFAULT_CLAUSES,
+  clauses: [],
 };
 
-const emptyLegalTemplate: PublishedLegalTemplate = { version: 1, questions: [], clauses: DEFAULT_CLAUSES };
+const emptyTemplate = (): PublishedLegalTemplate => ({
+  version: 1,
+  configured: false,
+  categories: [],
+  zones: ["group:GLOBAL"],
+  questions: [],
+  clauses: [],
+});
 
 export function readLegalTemplate(type: string): PublishedLegalTemplate {
-  const fallback = type === "MSA" ? DEFAULT_LEGAL_TEMPLATE : emptyLegalTemplate;
+  const fallback = type === "MSA" ? DEFAULT_LEGAL_TEMPLATE : emptyTemplate();
   if (typeof window === "undefined") return fallback;
   try {
     const value = window.sessionStorage.getItem(storageKey(type));
