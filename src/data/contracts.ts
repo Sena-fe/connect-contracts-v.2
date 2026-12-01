@@ -1010,6 +1010,7 @@ export interface RepositoryFile { id:string; kind:'Agreement'|'Schedule'|'Suppor
 export interface RepositoryAmendment { id:string; title:string; reason:string; effectiveDate:string; status:'Draft'|'In review'|'Reviewed'; events:string[] }
 export interface RepositoryState {
   id:string; owner:string; businessUnit:string; costCenter:string; confidentiality:'Internal'|'Confidential'; tags:string; notes:string;
+  supportingDocuments?: NonNullable<AuthoringDraft['supportingDocuments']>;
   archived:boolean; archiveReason:string; files:RepositoryFile[]; amendments:RepositoryAmendment[]; activity:string[];
   workflowWithdrawal?: { at:string; reason:string };
   withdrawalReview?: { at:string; reason:string };

@@ -1,9 +1,9 @@
 import { HandshakeLoader } from '@/components/connect/HandshakeLoader';
 import { usePersona } from "@/components/connect/PersonaContext";
 import { SUPPLIER_ORG } from "@/lib/personas";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useRef } from "react";
-import { Download, Upload, Plus, Archive, FileText, FilePlus2, Sparkles, ArrowLeft, Building2, MoreHorizontal, Pencil, PenTool, RefreshCw, Signature, Zap } from "lucide-react";
+import { Download, Upload, Plus, Archive, FileText, FilePlus2, Copy, Sparkles, ArrowLeft, Building2, MoreHorizontal, Pencil, PenTool, RefreshCw, Signature, Zap } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,15 +26,13 @@ import {
   RiskPill,
   AgentStrip,
   Bar,
-  td,
-  th,
   EmptyState,
 } from "@/components/connect/primitives";
 import { useRequests } from "@/components/connect/RequestContext";
 import { WaitingOnStrip, waitingForRow } from "@/components/connect/WaitingOn";
 import {
   CONTRACTS,
-  DEMO_AS_OF,
+  TEMPLATES,
   SUPPLIER_PROFILES,
   BUSINESS_UNITS,
   daysUntil,
@@ -42,8 +40,8 @@ import {
   dpaStatus,
   fmtMoney,
   newRepositoryState,
-  repositoryUploadErrors,
-  addRepositoryFile,
+  newAuthoringDraft,
+  draftTemplateClauses,
   repositoryMetadataErrors,
   archiveRepository,
   transitionRepositoryAmendment,
@@ -53,9 +51,8 @@ import {
   type ObligationRecord,
   type RepositoryRow,
   type RepositoryState,
-  type RepositoryFileRevision,
-  type RepositoryFile,
 } from "@/data/contracts";
+import { toast } from "sonner";
 export const Route = createFileRoute("/repository/$id")({
   head: ({ params }) => {
     const title = CONTRACTS.find((c) => c.id === params.id)?.title ?? `Record ${params.id}`;
@@ -101,28 +98,65 @@ function Detail() {
   return <RecordWorkspace key={id} row={row} />;
 }
 function RecordWorkspace({ row }: { row: RepositoryRow }) {
+  const navigate = useNavigate();
   const {
     repositoryRecords,
     saveRepositoryRecord,
+    saveDraft,
     signaturePackets,
     negotiations,
     approvals,
+    saveApproval,
     prices,
     obligations:trackedObligations,
     renewals,
   } = useRequests();
   const state = repositoryRecords.find((r) => r.id === row.id) ?? newRepositoryState(row);
-  const attachedFiles = state.files.filter((file) => !file.revisions.every((version) => version.note === "Illustrative source copy"));
   const c = row.contract;
   const packet = signaturePackets.find((p) => p.contractId === row.id && p.status === "Executed");
   const negotiation = negotiations.find((n) => n.id === row.id);
   const approval = approvals.find((a) => a.id === row.id);
-  const supportingDocuments = approval?.supportingDocuments ?? row.draft?.supportingDocuments ?? [];
+  const supportingDocuments = state.supportingDocuments ?? approval?.supportingDocuments ?? row.draft?.supportingDocuments ?? [];
   const canAmend = ["Active", "Renewal"].includes(row.stage);
   const amendmentRecordCount = state.amendments.length + (state.changes?.length ?? 0);
   const obligations = trackedObligations.filter((o) => o.contract.id === row.id);
   const context = useRequests();
   const record = contractRecords(context).contracts.find(r => r.id === row.id);
+  function duplicateContract() {
+    const id = `D-${Date.now().toString(36).toUpperCase()}`;
+    const base = newAuthoringDraft(id);
+    const templateId = TEMPLATES.find((template) => template.type === row.type)?.id ?? base.templateId;
+    const sourcePacket = signaturePackets.filter((item) => item.contractId === row.id && item.status !== "Voided").at(-1);
+    const clauses = row.draft?.clauses ?? (sourcePacket?.document.length ? sourcePacket.document.map((clause) => ({ id: clause.id, name: clause.name, text: clause.text, position: "Custom" as const, comments: [] })) : draftTemplateClauses(row.type, context.library));
+    const copied = {
+      ...base,
+      title: `${row.title} (Copy)`,
+      templateId,
+      supplier: row.supplier,
+      entity: row.legalEntity,
+      parentId: row.draft?.parentId ?? row.contract?.parentId ?? "",
+      origin: row.draft?.origin ?? row.contract?.documentOrigin ?? "Buyer template",
+      sourceName: "",
+      value: String(row.value),
+      start: row.start,
+      end: row.end,
+      law: row.draft?.law ?? row.contract?.law ?? base.law,
+      paymentDays: String(row.draft?.paymentDays ?? row.contract?.paymentTerms ?? base.paymentDays),
+      scope: row.draft?.scope ?? `New agreement based on ${row.title}. Review and update the scope before saving.`,
+      personalData: row.draft?.personalData ?? row.contract?.gdpr ?? base.personalData,
+      currency: row.draft?.currency ?? row.contract?.currency ?? "USD",
+      clauses: structuredClone(clauses),
+      ...(row.draft?.paymentTiers ? { paymentTiers: structuredClone(row.draft.paymentTiers) } : {}),
+      status: "Draft" as const,
+      requestId: null,
+      owner: row.owner,
+      versions: [],
+      activity: [`Created as a new copy of ${row.id}; approvals, signatures and history reset`],
+    };
+    saveDraft(copied);
+    toast.success("New draft created with contract terms and clauses copied");
+    navigate({ to: "/contract-creation", search: { contractId: id, step: "authoring" } });
+  }
   const supplier = SUPPLIER_PROFILES.find((s) => s.id === record?.supplierId);
   const linked = CONTRACTS.filter((r) => r.id === c?.parentId || r.parentId === row.id);
   const [tab, setTab] = useState("contract");
@@ -130,14 +164,8 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
   const [selectedObligation, setSelectedObligation] = useState<string | null>(null);
   const [edit, setEdit] = useState<RepositoryState | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
-  const [preview, setPreview] = useState<RepositoryFileRevision | null>(null);
-  const [upload, setUpload] = useState(false);
-  const [kind, setKind] = useState<RepositoryFile["kind"]>("Supporting file");
-  const [fileId, setFileId] = useState("");
-  const [note, setNote] = useState("");
-  const [revision, setRevision] = useState<RepositoryFileRevision | null>(null);
-  const [reading, setReading] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
+  const [supportingCategory, setSupportingCategory] = useState<NonNullable<RepositoryState["supportingDocuments"]>[number]["category"]>("Other");
+  const supportingDocumentInput = useRef<HTMLInputElement>(null);
   const [archive, setArchive] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -201,38 +229,20 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
           ["Origin", row.draft?.origin ?? "Buyer template"],
         ] as [string, string][])),
   ];
-  async function readFile(file: File) {
-    setRevision(null);
-    const issues = repositoryUploadErrors(file);
-    setErrors(issues);
-    if (issues.length) return;
-    setReading(true);
-    try {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () =>
-          typeof reader.result === "string"
-            ? resolve(reader.result)
-            : reject(new Error("File read failed"));
-        reader.onerror = () => reject(new Error("File read failed"));
-        reader.readAsDataURL(file);
-      });
-      const text = /\.(txt|csv)$/i.test(file.name) ? await file.text() : "";
-      setRevision({
-        version: 1,
-        name: file.name,
-        mime: file.type || "application/octet-stream",
-        bytes: file.size,
-        dataUrl,
-        text,
-        at: DEMO_AS_OF,
-        note: "",
-      });
-    } catch {
-      setErrors(["Could not read this file. Please choose it again."]);
-    } finally {
-      setReading(false);
-    }
+  function addSupportingDocuments(files: FileList | null) {
+    if (!files?.length || state.archived) return;
+    const additions = Array.from(files).map((file, index) => ({
+      id: `${Date.now()}-${index}-${file.name}`,
+      name: file.name,
+      category: supportingCategory,
+      type: file.type || "Unknown file type",
+      size: file.size,
+      file,
+    }));
+    const next = [...supportingDocuments, ...additions];
+    saveRepositoryRecord({ ...state, supportingDocuments: next, activity: [`Supporting document added · ${additions.length} file${additions.length === 1 ? "" : "s"}`, ...state.activity] });
+    if (approval) saveApproval({ ...approval, supportingDocuments: next });
+    if (row.draft) saveDraft({ ...row.draft, supportingDocuments: next });
   }
   async function review() {
     setBusy(true);
@@ -290,6 +300,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
               <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="More actions"><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 {lifecycleRecord ? <>
+                  <DropdownMenuItem disabled={state.archived} onSelect={duplicateContract}><Copy className="size-4" />Duplicate as a new draft</DropdownMenuItem>
                   {row.stage !== 'Expired' && <DropdownMenuItem asChild disabled={state.archived}><Link to="/amendments" search={{contractId:row.id}}><Pencil className="size-4" />Start an amendment</Link></DropdownMenuItem>}
                   {row.stage === 'Expired' && <DropdownMenuItem asChild disabled={state.archived}><Link to="/renewals" search={{contractId:row.id}}><RefreshCw className="size-4" />Start renewal</Link></DropdownMenuItem>}
                   <DropdownMenuItem asChild disabled={state.archived}><Link to="/amendments" search={{contractId:row.id}}><Archive className="size-4" />Request termination</Link></DropdownMenuItem>
@@ -343,212 +354,69 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
         </TabsContent>
         <TabsContent value="outline"><ContractOutlineAgreements contractId={row.id} value={row.value} /></TabsContent>
         <TabsContent value="documents">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-semibold">Contract files</h2>
-            <Button
-              disabled={state.archived}
-              onClick={() => {
-                setUpload(true);
-                setFileId("");
-                setRevision(null);
-                setNote("");
-                setErrors([]);
-              }}
-            >
-              <Upload className="size-4" />
-              Add file
-            </Button>
-          </div>
-          {packet && (
-            <div className="mb-4 flex flex-wrap items-center gap-3 border-b pb-4">
-              <Pill tone="favorable">Executed · simulated</Pill>
-              <Button
-                variant="outline"
-                onClick={() =>
-                  download(`${row.id}-executed-demo.txt`, signaturePacketText(packet, "document"))
-                }
-              >
-                <Download className="size-4" />
-                Executed demo copy
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() =>
-                  download(
-                    `${row.id}-completion-certificate-demo.txt`,
-                    signaturePacketText(packet, "certificate"),
-                  )
-                }
-              >
-                <Download className="size-4" />
-                Completion certificate
-              </Button>
+          <section className="max-w-4xl">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="font-semibold">Supporting documents</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Documents that provide context for this agreement.</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <label className="sr-only" htmlFor="supporting-document-category">Document category</label>
+                <select
+                  id="supporting-document-category"
+                  className="h-9 rounded-md border bg-background px-3 text-sm"
+                  value={supportingCategory}
+                  onChange={(event) => setSupportingCategory(event.target.value as typeof supportingCategory)}
+                >
+                  <option>Negotiation deck</option>
+                  <option>Supplier emails</option>
+                  <option>Legal emails</option>
+                  <option>Email approvals</option>
+                  <option>Other</option>
+                </select>
+                <input
+                  ref={supportingDocumentInput}
+                  type="file"
+                  multiple
+                  className="sr-only"
+                  aria-label="Choose supporting documents"
+                  onChange={(event) => {
+                    addSupportingDocuments(event.currentTarget.files);
+                    event.currentTarget.value = "";
+                  }}
+                />
+                <Button type="button" disabled={state.archived} onClick={() => supportingDocumentInput.current?.click()}>
+                  <Upload className="size-4" />Add supporting document
+                </Button>
+              </div>
             </div>
-          )}
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr>
-                  {["File", "Category", "Version", "Size", "Actions"].map((h) => (
-                    <th key={h} className={th}>
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {attachedFiles.map((f) => {
-                  const v = f.revisions.at(-1);
-                  if (!v) return null;
-                  return (
-                    <tr key={f.id}>
-                      <td className={td}>
-                        <div className="flex items-center gap-2">
-                          <FileText className="size-4 shrink-0" />
-                          {v.name}
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          {v.at} · {v.note}
-                        </div>
-                      </td>
-                      <td className={td}>{f.kind}</td>
-                      <td className={td}>v{v.version}</td>
-                      <td className={td}>{Math.ceil(v.bytes / 1024)} KB</td>
-                      <td className={td}>
-                        <div className="flex gap-1">
-                          <Button variant="ghost" size="sm" onClick={() => setPreview(v)}>
-                            Preview
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Download ${v.name}`}
-                            title="Download"
-                            onClick={() => download(v.name, v.text, v.dataUrl)}
-                          >
-                            <Download className="size-4" />
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={state.archived}
-                            onClick={() => {
-                              setUpload(true);
-                              setFileId(f.id);
-                              setKind(f.kind);
-                              setRevision(null);
-                              setNote("");
-                              setErrors([]);
-                            }}
-                          >
-                            New version
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-                {attachedFiles.length === 0 && <tr><td colSpan={5} className="p-5 text-sm text-muted-foreground">No files have been uploaded yet. The contract tab shows a preview assembled from recorded terms.</td></tr>}
-              </tbody>
-            </table>
-          </div>
-          <section className="mt-8">
-            <div className="mb-3"><h2 className="font-semibold">Supporting documents</h2><p className="mt-1 text-sm text-muted-foreground">Files attached in contract creation · step 6.</p></div>
-            {supportingDocuments.length ? <ul className="divide-y rounded-sm border">{supportingDocuments.map((file) => <li key={file.id} className="flex min-w-0 items-center gap-3 p-3"><span className="grid size-9 shrink-0 place-items-center rounded-sm bg-primary-soft text-primary"><FileText className="size-4" /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{file.name}</span><span className="text-xs text-muted-foreground">{file.category} · {(file.size / 1024 / 1024).toFixed(1)} MB</span></span>{file.file ? <Button type="button" size="sm" variant="outline" onClick={() => { const url = URL.createObjectURL(file.file!); const anchor = window.document.createElement("a"); anchor.href = url; anchor.download = file.name; anchor.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); }}><Download className="size-4" />Download</Button> : <Pill>Attached</Pill>}</li>)}</ul> : <p className="rounded-sm border border-dashed p-5 text-sm text-muted-foreground">No supporting documents were attached to the contract yet.</p>}
-          </section>
-        </TabsContent>
-        <TabsContent value="documents">
-          <h2 className="mb-4 font-semibold">Document version history</h2>
-          {attachedFiles.map((f) => (
-            <div key={f.id} className="mb-5 border-b pb-3">
-              <h3 className="mb-2 text-sm font-semibold">
-                {f.kind} · {f.revisions.at(-1)?.name}
-              </h3>
-              {f.revisions
-                .slice()
-                .reverse()
-                .map((v) => (
-                  <div
-                    key={v.version}
-                    className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
-                  >
-                    <span>
-                      v{v.version} · {v.at} · {v.note || "File revision"}
+            {supportingDocuments.length ? (
+              <ul className="divide-y rounded-sm border">
+                {supportingDocuments.map((file) => (
+                  <li key={file.id} className="flex min-w-0 items-center gap-3 p-3">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-sm bg-primary-soft text-primary"><FileText className="size-4" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{file.name}</span>
+                      <span className="text-xs text-muted-foreground">{file.category} · {(file.size / 1024 / 1024).toFixed(1)} MB</span>
                     </span>
-                    <div>
-                      <Button size="sm" variant="ghost" onClick={() => setPreview(v)}>
-                        Preview v{v.version}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => download(v.name, v.text, v.dataUrl)}
-                      >
-                        <Download className="size-4" />
-                        Download v{v.version}
-                      </Button>
-                    </div>
-                  </div>
+                    {file.file ? (
+                      <Button type="button" size="sm" variant="outline" onClick={() => {
+                        const url = URL.createObjectURL(file.file!);
+                        const anchor = window.document.createElement("a");
+                        anchor.href = url;
+                        anchor.download = file.name;
+                        anchor.click();
+                        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                      }}><Download className="size-4" />Download</Button>
+                    ) : <Pill>Attached</Pill>}
+                  </li>
                 ))}
-            </div>
-          ))}
-          {attachedFiles.length === 0 && <p className="rounded-sm border border-dashed p-5 text-sm text-muted-foreground">No contract files have been uploaded. The contract tab shows a preview assembled from recorded terms.</p>}
-          {row.draft?.versions.map((v) => (
-            <div
-              key={v.version}
-              className="flex items-center justify-between border-b py-3 text-sm"
-            >
-              <span>
-                Authoring v{v.version} · {v.note}
-              </span>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  download(
-                    `${row.id}-authoring-v${v.version}.txt`,
-                    `${JSON.stringify(v.content, null, 2)}`,
-                  )
-                }
-              >
-                Download copy
-              </Button>
-            </div>
-          ))}
-          {negotiation?.snapshots.map((v, i) => (
-            <div key={i} className="border-b py-3 text-sm">
-              Negotiation round {i + 1} · {v.note}
-            </div>
-          ))}
-          {approval?.submissions.map((v) => (
-            <div
-              key={v.version}
-              className="flex items-center justify-between border-b py-3 text-sm"
-            >
-              <span>
-                Approval v{v.version} · {v.note}
-              </span>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  download(
-                    `${row.id}-approval-v${v.version}.txt`,
-                    v.document.map((c) => `${c.name}\n${c.text}`).join("\n\n"),
-                  )
-                }
-              >
-                Download approved submission
-              </Button>
-            </div>
-          ))}
-          {c && (
-            <p className="mt-4 text-xs text-muted-foreground">
-              Indexed seed version: v{c.version}. Historic signed source files were not supplied.
-            </p>
-          )}
-        </TabsContent>
-        <TabsContent value="amendments">
+              </ul>
+            ) : (
+              <p className="rounded-sm border border-dashed p-6 text-sm text-muted-foreground">No supporting documents have been added to this contract yet.</p>
+            )}
+          </section>
+        </TabsContent>        <TabsContent value="amendments">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div><h2 className="font-semibold">Amendments</h2><p className="mt-1 text-sm text-muted-foreground">Proposed and executed changes for this agreement.</p></div>
             {canAmend && <Button asChild disabled={state.archived}><Link to="/amendments" search={{contractId:row.id}}><FilePlus2 className="size-4" />Start an amendment</Link></Button>}
@@ -825,103 +693,6 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
               </Button>
             </>
           )}
-        </DialogContent>
-      </Dialog>
-      <Dialog open={upload} onOpenChange={setUpload}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto">
-          <DialogTitle>{fileId ? "Add file version" : "Add repository file"}</DialogTitle>
-          <DialogDescription>
-            PDF, DOCX, XLSX, TXT or CSV · up to 5 MB · retained in this session only.
-          </DialogDescription>
-          <label className="text-sm">
-            Category
-            <select
-              className="mt-1 w-full rounded-sm border bg-background p-2"
-              disabled={!!fileId}
-              value={kind}
-              onChange={(e) => setKind(e.target.value as RepositoryFile["kind"])}
-            >
-              <option>Agreement</option>
-              <option>Schedule</option>
-              <option>Supporting file</option>
-            </select>
-          </label>
-          <input
-            ref={fileInput}
-            type="file"
-            className="hidden"
-            accept=".pdf,.docx,.xlsx,.txt,.csv"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void readFile(file);
-            }}
-          />
-          <Button variant="outline" disabled={reading} onClick={() => fileInput.current?.click()}>
-            <Upload className="size-4" />
-            {reading ? "Reading file…" : "Choose file"}
-          </Button>
-          {revision && (
-            <p className="break-all text-sm">
-              {revision.name} · {Math.ceil(revision.bytes / 1024)} KB
-            </p>
-          )}
-          <label className="text-sm">
-            Version note
-            <Input value={note} onChange={(e) => setNote(e.target.value)} />
-          </label>
-          {errors.map((e) => (
-            <p role="alert" className="text-sm text-unfavorable" key={e}>
-              {e}
-            </p>
-          ))}
-          <Button
-            disabled={!revision || reading}
-            onClick={() => {
-              if (!revision) return;
-              saveRepositoryRecord(
-                addRepositoryFile(
-                  state,
-                  { ...revision, note: note.trim() || "Uploaded by L. Coelho" },
-                  kind,
-                  fileId || undefined,
-                ),
-              );
-              setUpload(false);
-            }}
-          >
-            Save file
-          </Button>
-        </DialogContent>
-      </Dialog>
-      <Dialog
-        open={!!preview}
-        onOpenChange={(open) => {
-          if (!open) setPreview(null);
-        }}
-      >
-        <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
-          <DialogTitle className="break-all">{preview?.name}</DialogTitle>
-          <DialogDescription>
-            Version {preview?.version} · {preview?.at} · {preview?.note}
-          </DialogDescription>
-          {preview?.text ? (
-            <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words bg-muted p-4 text-sm">
-              {preview.text}
-            </pre>
-          ) : preview?.mime === "application/pdf" ? (
-            <iframe title="File preview" src={preview.dataUrl} className="h-96 w-full border" />
-          ) : (
-            <p className="text-sm text-muted-foreground">Preview unavailable for this format.</p>
-          )}
-          <Button
-            variant="outline"
-            onClick={() => {
-              if (preview) download(preview.name, preview.text, preview.dataUrl);
-            }}
-          >
-            <Download className="size-4" />
-            Download file
-          </Button>
         </DialogContent>
       </Dialog>
       <Dialog open={archive} onOpenChange={setArchive}>
