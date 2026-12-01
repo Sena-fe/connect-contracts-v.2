@@ -603,6 +603,14 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
 
         {step === 'type' && <div className="space-y-7">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{TEMPLATES.map(t => <button key={t.id} type="button" onClick={() => pickTemplate(t.id)} aria-pressed={draft.templateId === t.id} className={`min-h-16 rounded-md border p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${draft.templateId === t.id ? 'border-primary bg-primary-soft/50' : 'hover:border-foreground/30 hover:bg-muted'}`}><span className="block text-sm font-semibold">{t.type}</span><span className="mt-0.5 block text-xs text-muted-foreground">{TEMPLATE_BLURB[t.type] ?? t.name}</span></button>)}</div>
+          <section className="border-t pt-5">
+            <h3 className="text-sm font-semibold">Template classification</h3>
+            <p className="mt-1 text-xs text-muted-foreground">Category and zone help select the contract template.</p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <TreeMultiSelect label="Category & subcategory" emptyLabel="Select a category" groups={AUTHORING_CATEGORY_GROUPS} value={draft.category ? [draft.subcategory ? `item:${draft.category}:${draft.subcategory}` : `group:${draft.category}`] : []} onApply={selection => { const child = selection.find(item => item.startsWith('item:')); const [category = '', subcategory = ''] = child ? child.slice(5).split(':') : [selection.find(item => item.startsWith('group:'))?.slice(6) ?? '']; update({ category, subcategory }); }} />
+              <TreeMultiSelect label="Zone & country" emptyLabel="Select a zone" groups={AUTHORING_ZONE_GROUPS} value={draft.zone ? [draft.country ? `item:${draft.zone}:${draft.country}` : `group:${draft.zone}`] : []} onApply={selection => { const child = selection.find(item => item.startsWith('item:')); const [zone = '', country = ''] = child ? child.slice(5).split(':') : [selection.find(item => item.startsWith('group:'))?.slice(6) ?? '']; update({ zone, country }); }} />
+            </div>
+          </section>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <div className="text-sm font-medium">Supplier <span className="text-unfavorable">*</span><SearchSelect ariaLabel="Supplier" placeholder="Search suppliers…" className={field} value={draft.supplier} options={SUPPLIERS} onChange={v => update({ supplier: v, parentId: '' })} renderOptionAction={option => {
                 const profile = SUPPLIER_PROFILES.find(s => s.name === option.value);
@@ -613,12 +621,8 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
             </div>
 
           <section className="border-t pt-6">
-            <h3 className="text-sm font-semibold">Classification & ownership</h3>
+            <h3 className="text-sm font-semibold">Ownership</h3>
             <div className="mt-3 grid gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2 grid gap-3 sm:grid-cols-2">
-                <TreeMultiSelect label="Category & subcategory" emptyLabel="Select a category" groups={AUTHORING_CATEGORY_GROUPS} value={draft.category ? [draft.subcategory ? `item:${draft.category}:${draft.subcategory}` : `group:${draft.category}`] : []} onApply={selection => { const child = selection.find(item => item.startsWith('item:')); const [category = '', subcategory = ''] = child ? child.slice(5).split(':') : [selection.find(item => item.startsWith('group:'))?.slice(6) ?? '']; update({ category, subcategory }); }} />
-                <TreeMultiSelect label="Zone & country" emptyLabel="Select a zone" groups={AUTHORING_ZONE_GROUPS} value={draft.zone ? [draft.country ? `item:${draft.zone}:${draft.country}` : `group:${draft.zone}`] : []} onApply={selection => { const child = selection.find(item => item.startsWith('item:')); const [zone = '', country = ''] = child ? child.slice(5).split(':') : [selection.find(item => item.startsWith('group:'))?.slice(6) ?? '']; update({ zone, country }); }} />
-              </div>
               <div className="text-sm font-medium">Business unit<SearchSelect ariaLabel="Business unit" placeholder="Search business units…" className={field} value={draft.businessUnit ?? ''} options={[...new Set(CONTRACTS.map(c => c.businessUnit).filter(Boolean))]} onChange={v => update({ businessUnit: v })} /></div>
               <div className="text-sm font-medium">Cost center<SearchSelect ariaLabel="Cost center" placeholder="Search cost centers…" className={field} value={draft.costCenter ?? ''} options={[...new Set(CONTRACTS.map(c => c.costCenter).filter(Boolean))]} onChange={v => update({ costCenter: v })} /></div>
             </div>
