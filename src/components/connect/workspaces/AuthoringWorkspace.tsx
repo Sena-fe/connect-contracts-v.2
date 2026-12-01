@@ -33,6 +33,7 @@ import type { LibraryClause } from '@/data/contracts';
 import { CONTRACTS, CATEGORIES, SUBCATEGORIES, LEGAL_ENTITIES, SUPPLIERS, SUPPLIER_PROFILES, TEMPLATES, REQUIRED_CLAUSE_NAMES, RICH_CLAUSE_PREFIX, clausePlainText, authoringErrors, authoringFindings, draftContent, draftTemplateClauses, isCommercial, newAuthoringDraft, saveDraftVersion, sendAuthoringDraft, sendDraftToLegal, validateDraftByLegal, isLegalValidated, suggestedPaymentDays, CURRENCIES, simulateAI, fmtMoney, type ApprovalRecord, type AuthoringDraft, type DraftClause } from '@/data/contracts';
 import { useRequests } from '@/components/connect/RequestContext';
 import { returnDraftToProcurement } from '@/lib/legal-review';
+import abinbevLogo from '@/assets/abinbev-logo.png.asset.json';
 
 const field = 'mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30';
 const STARTER_SCOPE = `The Supplier will provide the services and deliverables described in this section to support [business objective]. Work is limited to the activities, locations, and contract period agreed by the parties.\n\nServices and deliverables\n• [Describe each service, output, or milestone, including quantity and due date.]\n\nAcceptance and performance\n• [Define how the Buyer will review and accept each deliverable, including measurable criteria and response times.]\n\nResponsibilities and exclusions\n• The Buyer will provide [inputs, access, and decisions] by [dates]. Work outside this scope requires written approval and may require a change to the agreement.`;
@@ -752,9 +753,13 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
         <div ref={docRef} className="flex-1 overflow-y-auto p-4 sm:p-8">
           {canvasMode && allClausesReviewed && <div role="status" className="mx-auto mb-4 flex max-w-4xl flex-wrap items-center justify-between gap-3 rounded-lg border border-favorable/30 bg-favorable-soft px-4 py-3 font-sans text-sm"><span className="inline-flex items-center gap-2 font-medium"><Check className="size-4 text-favorable" />All clauses reviewed</span><Button type="button" size="sm" onClick={() => goToStep('legal')}>Continue to Legal validation<ChevronRight className="size-4" /></Button></div>}
           <article className="mx-auto max-w-[680px] rounded-sm bg-card px-8 py-10 font-serif text-[13px] leading-relaxed shadow-md sm:px-12">
-            {legalOk && <div className="mx-auto mb-2 flex w-fit items-center gap-1 rounded border border-favorable px-2 py-0.5 font-sans text-[10px] font-semibold uppercase tracking-wide text-favorable"><ShieldCheck className="size-3" />Legal validated · v{draft.legal?.version}</div>}
-            <p role="heading" aria-level={2} className={`mt-3 text-center text-xl font-bold ${hl('type')}`}>{doc.title || 'Untitled agreement'}</p>
-            <p className="mt-1 text-center text-xs text-muted-foreground">{template?.name}</p>
+            <header className="-mx-8 -mt-10 mb-8 bg-[#f4c542] px-8 py-5 font-sans text-[#20242b] sm:-mx-12 sm:-mt-12 sm:px-12">
+              <div className="flex items-center justify-between gap-4">
+                <img src={abinbevLogo.url} alt="AB InBev" className="h-8 w-auto object-contain" />
+                <span className="text-right text-[10px] font-semibold uppercase tracking-[0.12em]">Procurement<br />Contracting</span>
+              </div>
+            </header>
+            <p role="heading" aria-level={2} className={`mt-0 text-center text-2xl font-bold leading-tight ${hl('type')}`}>{doc.title || 'Untitled agreement'}</p>
             <p className={`mt-6 ${hl('type')}`}>This agreement is made between <b>{doc.entity}</b> (“Buyer”) and <b>{doc.supplier}</b> (“Supplier”){doc.parentId && <> under master agreement <b>{doc.parentId}</b></>}.</p>
             <p className={`mt-3 ${hl('terms')}`}>It is effective from <b>{doc.start || '—'}</b> until <b>{doc.end || '—'}</b>{commercial && <>, with a committed value of <b>{fmtAmount(doc.value)} {docCurrency}</b> payable {doc.paymentTiers ? <b>as follows: {paymentTiersText(doc.paymentTiers)}</b> : <>within <b>{doc.paymentDays} days</b></>}</>}, and is governed by the laws of <b>{doc.law}</b>.{doc.personalData && ' The Supplier will process personal data on the Buyer’s behalf.'}</p>
             {doc.pricingVolume && <section className="mt-6 break-inside-avoid">
