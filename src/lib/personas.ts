@@ -13,7 +13,7 @@ export const PERSONA_SPECS: Record<Persona, Spec> = {
   Legal: {
     description: "Propose changes, return to Procurement and validate contracts",
     home: "Contracts sent to Legal, redlines and approvals waiting on you",
-    allowed: ["/", "/contract-creation", "/authoring", "/clauses", "/negotiation", "/approvals-signature", "/approvals", "/signature", "/my-contracts", "/manage", "/repository", "/outline-agreements", "/close-out", "/amendments", "/governance", "/playbooks", "/notifications", "/help"],
+    allowed: ["/", "/contract-creation", "/authoring", "/clauses", "/templates", "/negotiation", "/approvals-signature", "/approvals", "/signature", "/my-contracts", "/manage", "/repository", "/outline-agreements", "/close-out", "/amendments", "/governance", "/playbooks", "/notifications", "/help"],
     notifications: ["Approval", "Signature", "System"],
   },
   Ops: {
@@ -39,7 +39,7 @@ const g = (label: string, description: string, icon: NavGroup["icon"], to: strin
 
 /** Each non-Buyer persona gets a short menu named by its own jobs. */
 const PERSONA_NAV: Record<Exclude<Persona, "Buyer">, NavGroup[]> = {
-  Legal: [g("My work", "Contracts waiting on Legal", Home, "/"), g("Contracts", "All contracts", FileText, "/repository"), g("Clause library", "Approve clause wording", BookOpen, "/clauses")],
+  Legal: [g("My work", "Contracts waiting on Legal", Home, "/"), g("Contracts", "All contracts", FileText, "/repository"), g("Templates", "Configure contract templates", BookOpen, "/templates"), g("Clause library", "Approve clause wording", BookOpen, "/clauses")],
   Ops: [g("My work", "Deadlines waiting on you", Home, "/"), { ...g("Obligations & consumption", "Evidence, due dates and consumption", ListChecks, "/obligations"), tabs: OBLIGATION_TABS }, g("Price sheets", "Upload and maintain prices", Tags, "/price-sheet"), g("Outline agreements", "OLAs, releases and consumption", ScrollText, "/outline-agreements")],
   Supplier: [g("My work", "Waiting on your organisation", Home, "/"), g("Negotiations", "Review shared terms", PenTool, "/negotiation"), g("Signatures", "Your signature requests", CheckSquare, "/signature"), g("My contracts", "Agreements and obligations", FileText, "/my-contracts"), g("Outline agreements", "Your agreements and purchase orders", Tags, "/outline-agreements")],
 };
