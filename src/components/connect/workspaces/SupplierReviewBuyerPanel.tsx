@@ -10,7 +10,7 @@ import { closeSupplierReviewRound, decideSupplierChange, decideSupplierException
 const field='w-full rounded-sm border bg-background px-3 py-2 text-sm';
 export function SupplierReviewBuyerPanel({ session, onSave }: { session: NegotiationSession; onSave: (next: NegotiationSession) => void }) {
   const review=session.supplierReview; const [counter,setCounter]=useState<Record<string,string>>({}); const [legalNote,setLegalNote]=useState<Record<string,string>>({}); const [internal,setInternal]=useState('');
-  if(!review)return <div className="rounded-md border p-5 text-sm text-muted-foreground">No supplier review is attached to this negotiation.</div>;
+  if(!review)return <div className="rounded-md border p-5 text-sm text-muted-foreground">No supplier review activity is available yet.</div>;
   const activeChanges=review.changes.filter(change=>change.round===review.round);
   const exceptions=review.changes.filter(change=>change.status==='Legal review');
   const saveInternal=()=>{if(!internal.trim())return;const next={...review,comments:[...review.comments,{id:`internal-${Date.now()}`,round:review.round,clauseId:'general',clauseName:'Internal review',authorId:'buyer',authorName:'Buyer',audience:'Internal' as const,text:internal.trim()}],activity:['Buyer added an internal note',...review.activity]};onSave(withSupplierReview(session,next));setInternal('');};
