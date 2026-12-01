@@ -195,3 +195,13 @@
   ::view-transition-old(contract-preview) { animation-duration: 90ms; }
   ::view-transition-new(contract-preview) { animation-duration: 120ms; animation-delay: 0ms; }
 }
+
+.clause-editor-enter { animation: clause-editor-enter 180ms cubic-bezier(0.23, 1, 0.32, 1) both; transform-origin: top; }
+@keyframes clause-editor-enter {
+  from { opacity: 0; transform: translateY(-5px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clause-editor-enter { animation-name: clause-editor-fade; animation-duration: 120ms; transform: none; }
+  @keyframes clause-editor-fade { from { opacity: 0; } to { opacity: 1; } }
+}
