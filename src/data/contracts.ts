@@ -789,9 +789,7 @@ export function newLibraryClause(id:string):LibraryClause { return {id,name:'',f
 export function clauseErrors(c:ClauseContent):string[] {
   const errors:string[]=[];
   if(!c.name.trim()||!c.standard.trim())errors.push('Enter a clause name and standard wording.');
-  if(!c.owner.trim()||!c.jurisdiction.trim())errors.push('Enter the clause owner and jurisdiction.');
   if(!c.contractTypes.length)errors.push('Select at least one applicable contract type.');
-  if(!c.neverAccept.trim()||!c.guidance.trim())errors.push('Enter escalation wording and usage guidance.');
   if(c.fallbacks.some(f=>!f.trim()))errors.push('Complete or remove empty fallbacks.');
   return errors;
 }
