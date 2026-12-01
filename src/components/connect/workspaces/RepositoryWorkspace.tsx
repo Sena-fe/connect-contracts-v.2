@@ -526,7 +526,6 @@ export function RepositoryWorkspace() {
         {([["All", "All"], ["Owned", "Owned by me"], ["Approval", "On DAG"], ["Signature", "On Signature"], ["Expired", "Expired"], ["Archived", "Archived"]] as const).map(([k, l]) => (
           <button key={k} type="button" aria-pressed={quick === k} onClick={() => setQuick(k)} className={`rounded-full border px-3 py-1 text-xs font-medium ${quick === k ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}>{l}</button>
         ))}
-        {(quick === "Approval" || quick === "Signature") && persona !== "Supplier" && <Link to="/approvals-signature" className="ml-auto text-xs font-medium text-primary hover:underline">Open approve & sign workspace →</Link>}
         <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="sm" className="ml-auto"><span className="text-muted-foreground">Order:</span> {({ viewed: "Recently viewed", changed: "Recently changed", expiring: "Expiring soon", value: "Highest value", supplier: "Supplier A–Z" } as const)[ordering]}<ChevronDown className="size-3.5" /></Button></PopoverTrigger>
           <PopoverContent align="end" className="w-56 p-1"><p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">Order contracts by</p>{([
             ["viewed", "Recently viewed"], ["changed", "Recently changed · version"], ["expiring", "Expiring soon"], ["value", "Highest value"], ["supplier", "Supplier A–Z"],
