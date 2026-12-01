@@ -34,7 +34,6 @@ import { CONTRACTS, LEGAL_ENTITIES, SUPPLIERS, SUPPLIER_PROFILES, TEMPLATES, REQ
 import { CONTRACT_CATEGORY_GROUPS, CONTRACT_ZONE_GROUPS } from '@/data/contract-setup-options';
 import { useRequests } from '@/components/connect/RequestContext';
 import { returnDraftToProcurement } from '@/lib/legal-review';
-import abinbevLogo from '@/assets/abinbev-logo.png.asset.json';
 import { DEFAULT_LEGAL_TEMPLATE, readLegalTemplate, type ClauseEffect, type ExtraQuestion, type PublishedLegalTemplate } from '@/data/legal-templates';
 
 const field = 'mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30';
@@ -102,6 +101,30 @@ const clauseHtml = (text: string) => text.startsWith(RICH_CLAUSE_PREFIX)
   ? safeRichHtml(text.slice(RICH_CLAUSE_PREFIX.length))
   : escapeHtml(text).replace(/\n/g, '<br>');
 const storeRichClause = (html: string) => `${RICH_CLAUSE_PREFIX}${safeRichHtml(html)}`;
+function paginatePreviewClauses<T extends { name: string; text: string }>(clauses: T[], firstPageCapacity: number, pageCapacity = 2400): T[][] {
+  const pages: T[][] = [[]];
+  let used = 0;
+  let capacity = firstPageCapacity;
+  for (const clause of clauses) {
+    const size = clausePlainText(clause.text).length + clause.name.length + 110;
+    if (pages.at(-1)!.length && used + size > capacity) {
+      pages.push([]);
+      used = 0;
+      capacity = pageCapacity;
+    } else if (!pages.at(-1)!.length && pages.length === 1 && size > capacity) {
+      pages.push([]);
+      used = 0;
+      capacity = pageCapacity;
+    }
+    if (pages.at(-1)!.length && used + size > capacity) {
+      pages.push([]);
+      used = 0;
+    }
+    pages.at(-1)!.push(clause);
+    used += size;
+  }
+  return pages;
+}
 
 function InlineClauseEditor({ title, value, onChange }: { title: string; value: string; onChange: (text: string) => void }) {
   const editorRef = useRef<HTMLDivElement>(null);
@@ -185,6 +208,7 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
   const [clauseError, setClauseError] = useState('');
   const [note, setNote] = useState('');
   const [history, setHistory] = useState(false);
+  const [abinbevLogoUnavailable, setAbinbevLogoUnavailable] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [findings, setFindings] = useState<ReturnType<typeof authoringFindings> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -290,6 +314,9 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
   const pay = suggestedPaymentDays(draft.supplier);
   const doc = draft;
   const docCurrency = currency;
+  const pricingPreviewLength = doc.pricingVolume ? doc.pricingVolume.columns.reduce((total, column) => total + column.label.length, 0) + doc.pricingVolume.rows.flat().reduce((total, cell) => total + cell.length, 0) : 0;
+  const firstPageCapacity = Math.max(450, 2450 - 520 - doc.title.length - doc.entity.length - doc.supplier.length - clausePlainText(doc.scope).length - pricingPreviewLength);
+  const contractPages = paginatePreviewClauses(doc.clauses, firstPageCapacity);
   const parentAgreements = CONTRACTS.filter(c => c.supplier === draft.supplier && (type === 'SOW' ? c.type === 'MSA' && ['Active', 'Renewal'].includes(c.stage) : c.stage !== 'Request' && c.stage !== 'Authoring'));
   const requiresParentAgreement = ['SOW', 'Amendment'].includes(type);
   const parentAgreementField = <div className="text-sm font-medium sm:col-span-2">Parent agreement{requiresParentAgreement ? <span className="text-unfavorable"> *</span> : <span className="text-xs font-normal text-muted-foreground"> · Optional</span>}<SearchSelect ariaLabel="Parent agreement" placeholder="Search agreements…" className={field} value={draft.parentId} emptyLabel="No parent agreement" options={[{ value: '', label: 'None' }, ...parentAgreements.map(c => ({ value: c.id, label: `${c.id} · ${c.title}` }))]} onChange={v => update({ parentId: v })} /></div>;
@@ -644,26 +671,27 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
   }
 
   const canvasMode = step === 'clauses';
-  return <div className="grid gap-6 lg:grid-cols-2">
+  return <div className="space-y-5">
     {finished && <DraftCompletionOverlay draft={draft} templateName={template?.name} legalPending={legalReviewRequired && !legalOk}/>}
-    {/* LEFT · guided builder */}
-    <div className="min-w-0">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-        <div className="flex items-center gap-2"><Pill tone="neutral">CW Number</Pill><span className="font-semibold tabular-nums">{draft.id}</span><Pill tone={draft.status === 'Negotiation' ? 'primary' : 'neutral'}>{draft.status === 'Negotiation' ? 'In review' : 'Draft'}</Pill><span className="text-xs text-muted-foreground">{dirty ? 'Unsaved changes' : `Saved · v${draft.versions.length}`}</span></div>
-        <Button size="sm" variant="ghost" onClick={() => setHistory(true)}><History className="size-4" />History</Button>
-      </div>
-      {!canvasMode && intake && <div className="mb-4 rounded-md border-l-4 border-primary bg-primary-soft/40 p-3 text-sm"><b>From request {intake.id}</b> · {intake.supplier} · needed by {intake.neededBy}<p className="text-xs text-muted-foreground">{intake.purpose}</p></div>}
-      {!canvasMode && unavailable && <div className="mb-4 rounded-md bg-unfavorable-soft p-3 text-sm">This request must finish intake review before drafting.</div>}
-      {!canvasMode && draft.status === 'Negotiation' && <div className="mb-4 flex items-center justify-between border-y py-3 text-sm"><span className="font-medium">Supplier review in progress</span><Button size="sm" variant="outline" onClick={()=>onNegotiate?.(draft.id)}>Open review</Button></div>}
-      {!canvasMode && draft.legal?.status === 'Changes proposed' && <div className="mb-4 border-l-4 border-primary bg-primary-soft/40 p-3 text-sm"><strong>Legal returned v{draft.legal.version} to Procurement</strong><p className="mt-1 whitespace-pre-wrap">{draft.legal.note}</p></div>}
-
-      <ol className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6" aria-label="Builder steps">
-        {STEPS.map((s, i) => <li key={s.id}><button type="button" onClick={() => goToStep(s.id)} className={`w-full rounded-md border px-2 py-2 text-left transition ${step === s.id ? 'border-primary bg-primary-soft/50 shadow-sm' : 'hover:bg-muted'}`}>
-          <span className={`mb-1 flex size-6 items-center justify-center rounded-full text-xs font-bold ${stepDone[s.id] ? 'bg-favorable text-primary-foreground' : step === s.id ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>{stepDone[s.id] ? <Check className="size-3.5" /> : i + 1}</span>
-          <span className="block truncate text-xs font-semibold">{s.title}</span>
+    <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-2"><Pill tone="neutral">CW Number</Pill><span className="font-semibold tabular-nums">{draft.id}</span><Pill tone={draft.status === 'Negotiation' ? 'primary' : 'neutral'}>{draft.status === 'Negotiation' ? 'In review' : 'Draft'}</Pill><span aria-live="polite" className="text-xs text-muted-foreground">{dirty ? 'Unsaved changes' : `Saved · v${draft.versions.length}`}</span></div>
+      <Button size="sm" variant="ghost" onClick={() => setHistory(true)}><History className="size-4" />History</Button>
+    </header>
+    {!canvasMode && intake && <div className="rounded-md border-l-4 border-primary bg-primary-soft/40 p-3 text-sm"><b>From request {intake.id}</b> · {intake.supplier} · needed by {intake.neededBy}<p className="text-xs text-muted-foreground">{intake.purpose}</p></div>}
+    {!canvasMode && unavailable && <div className="rounded-md bg-unfavorable-soft p-3 text-sm">This request must finish intake review before drafting.</div>}
+    {!canvasMode && draft.status === 'Negotiation' && <div className="flex items-center justify-between border-y py-3 text-sm"><span className="font-medium">Supplier review in progress</span><Button size="sm" variant="outline" onClick={()=>onNegotiate?.(draft.id)}>Open review</Button></div>}
+    {!canvasMode && draft.legal?.status === 'Changes proposed' && <div className="border-l-4 border-primary bg-primary-soft/40 p-3 text-sm"><strong>Legal returned v{draft.legal.version} to Procurement</strong><p className="mt-1 whitespace-pre-wrap">{draft.legal.note}</p></div>}
+    <nav aria-label="Contract creation steps">
+      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+        {STEPS.map((s, i) => <li key={s.id} className="min-w-0"><button type="button" aria-current={step === s.id ? 'step' : undefined} onClick={() => goToStep(s.id)} className={`flex min-h-14 w-full items-center gap-2.5 rounded-md border px-3 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${step === s.id ? 'border-primary bg-primary-soft/50 shadow-sm' : 'hover:bg-muted'}`}>
+          <span className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${stepDone[s.id] ? 'bg-favorable text-primary-foreground' : step === s.id ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>{stepDone[s.id] ? <Check className="size-3.5" /> : i + 1}</span>
+          <span className="min-w-0"><span className="block text-[10px] leading-4 text-muted-foreground">Step {i + 1}</span><span className="block truncate text-xs font-semibold">{s.title}</span></span>
         </button></li>)}
       </ol>
-
+    </nav>
+    <div className="grid items-start gap-6 lg:grid-cols-2">
+    {/* LEFT · guided builder */}
+    <div className="min-w-0">
       <section className="rounded-lg border bg-card p-5 shadow-sm">
         <h2 className="text-lg font-semibold">{STEPS[stepIndex]?.title}</h2>
         <p className="mb-5 text-sm text-muted-foreground">{STEPS[stepIndex]?.hint}</p>
@@ -854,50 +882,52 @@ export function AuthoringWorkspace({ requestId, draftId, onNegotiate, initialSte
         </div>
         <div ref={docRef} className="flex-1 overflow-y-auto p-4 sm:p-8">
           {canvasMode && allClausesReviewed && <div role="status" className="mx-auto mb-4 flex max-w-4xl flex-wrap items-center justify-between gap-3 rounded-lg border border-favorable/30 bg-favorable-soft px-4 py-3 font-sans text-sm"><span className="inline-flex items-center gap-2 font-medium"><Check className="size-4 text-favorable" />All clauses reviewed</span><Button type="button" size="sm" onClick={() => goToStep('legal')}>Continue to Legal validation<ChevronRight className="size-4" /></Button></div>}
-          <article className="mx-auto max-w-[680px] rounded-sm bg-card px-8 py-10 font-serif text-[13px] leading-relaxed shadow-md sm:px-12">
-            <header className="-mx-8 -mt-10 mb-8 bg-[#f4c542] px-8 py-5 font-sans text-[#20242b] sm:-mx-12 sm:-mt-12 sm:px-12">
-              <div className="flex items-center justify-between gap-4">
-                <img src={abinbevLogo.url} alt="AB InBev" className="h-8 w-auto object-contain" />
-                <span className="text-right text-[10px] font-semibold uppercase tracking-[0.12em]">Procurement<br />Contracting</span>
-              </div>
-            </header>
-            <p role="heading" aria-level={2} className={`mt-0 text-center text-2xl font-bold leading-tight ${hl('type')}`}>{doc.title || 'Untitled agreement'}</p>
-            <p className={`mt-6 ${hl('type')}`}>This agreement is made between <b>{doc.entity}</b> (“Buyer”) and <b>{doc.supplier}</b> (“Supplier”){doc.parentId && <> under master agreement <b>{doc.parentId}</b></>}.</p>
-            <p className={`mt-3 ${hl('terms')}`}>It is effective from <b>{doc.start || '—'}</b> until <b>{doc.end || '—'}</b>{commercial && <>, with a committed value of <b>{fmtAmount(doc.value)} {docCurrency}</b> payable {doc.paymentTiers ? <b>as follows: {paymentTiersText(doc.paymentTiers)}</b> : <>within <b>{doc.paymentDays} days</b></>}</>}, and is governed by the laws of <b>{doc.law}</b>.{doc.personalData && ' The Supplier will process personal data on the Buyer’s behalf.'}</p>
-            {doc.pricingVolume && <section className="mt-6 break-inside-avoid">
-              <h2 className="mb-2 text-sm font-bold">Pricing & volume</h2>
-              <table className="w-full border-collapse text-left text-[11px] leading-snug">
-                <thead><tr>{doc.pricingVolume.columns.map(column => <th key={column.id} className="border border-foreground/30 bg-muted/60 px-2 py-1.5 font-bold">{column.label || '—'}</th>)}</tr></thead>
-                <tbody>{doc.pricingVolume.rows.length ? doc.pricingVolume.rows.map((row, rowIndex) => <tr key={rowIndex}>{doc.pricingVolume?.columns.map((column, columnIndex) => <td key={column.id} className="border border-foreground/25 px-2 py-1.5">{row[columnIndex] || '—'}</td>)}</tr>) : <tr><td colSpan={doc.pricingVolume.columns.length} className="border border-foreground/25 px-2 py-2 text-muted-foreground">No pricing rows added.</td></tr>}</tbody>
-              </table>
-            </section>}
-            <div className="mt-6 flex items-center justify-between gap-3 font-sans"><h2 className={`text-sm font-bold uppercase tracking-wide ${hl('clauses')}`}>Scope</h2><div className="flex items-center gap-2">{reviewedClauseIds.has('scope') && <span className="inline-flex items-center gap-1 text-xs font-medium text-favorable"><Check className="size-4" />Reviewed</span>}</div></div>
-            <section data-clause="scope" className={`group relative mt-1 rounded px-3 py-2 transition-all ${canvasMode && focusClause === 'scope' ? 'bg-primary-soft/40 ring-1 ring-primary/30' : canvasMode ? 'hover:bg-muted/40' : ''}`} onClick={() => { if (canvasMode) { setFocusClause('scope'); setEditingClause('scope'); } }}>
-
-              <div className={`whitespace-pre-wrap ${hl('clauses')}`} dangerouslySetInnerHTML={{ __html: clauseHtml(doc.scope) || '<span class="text-muted-foreground">Describe the scope…</span>' }} />
-
-            </section>
-
-            {doc.clauses.map((c, i) => {
-              const selected = focusClause === c.id && step === 'clauses';
-              const required = (REQUIRED_CLAUSE_NAMES[type] ?? []).includes(c.name);
-              return <div key={c.id}>
-                <section data-clause={c.id} onClick={() => { if (canvasMode) { setFocusClause(c.id); setEditingClause(c.id); } }} className={`group relative -mx-3 mt-2 scroll-mt-8 rounded px-3 py-2 transition-all duration-300 ease-out ${selected ? 'bg-primary-soft/50 shadow-sm ring-2 ring-primary/50' : canvasMode ? 'hover:bg-muted/50' : 'cursor-pointer hover:bg-muted/60'}`}>
+          {contractPages.map((pageClauses, pageIndex) => {
+            const firstPage = pageIndex === 0;
+            const lastPage = pageIndex === contractPages.length - 1;
+            const clauseOffset = contractPages.slice(0, pageIndex).reduce((total, page) => total + page.length, 0);
+            return <article key={pageIndex} aria-label={`Contract preview page ${pageIndex + 1}`} className="mx-auto mb-6 flex min-h-[842px] w-full max-w-[595px] flex-col rounded-sm border border-border/70 bg-card px-8 py-9 font-serif text-[13px] leading-relaxed shadow-md sm:px-12">
+              <header className="mb-7 flex min-h-12 items-center border-b pb-4 font-sans">
+                {abinbevLogoUnavailable ? <span role="img" aria-label="AB InBev" className="text-lg font-bold tracking-tight text-foreground">AB InBev</span> : <img src="/brand/abinbev-logo.png" alt="AB InBev" className="h-8 max-w-40 object-contain object-left" onError={() => setAbinbevLogoUnavailable(true)} />}
+              </header>
+              {firstPage && <>
+                <p role="heading" aria-level={2} className={`mt-0 text-center text-2xl font-bold leading-tight ${hl('type')}`}>{doc.title || 'Untitled agreement'}</p>
+                <p className={`mt-6 ${hl('type')}`}>This agreement is made between <b>{doc.entity}</b> (“Buyer”) and <b>{doc.supplier}</b> (“Supplier”){doc.parentId && <> under master agreement <b>{doc.parentId}</b></>}.</p>
+                <p className={`mt-3 ${hl('terms')}`}>It is effective from <b>{doc.start || '—'}</b> until <b>{doc.end || '—'}</b>{commercial && <>, with a committed value of <b>{fmtAmount(doc.value)} {docCurrency}</b> payable {doc.paymentTiers ? <b>as follows: {paymentTiersText(doc.paymentTiers)}</b> : <>within <b>{doc.paymentDays} days</b></>}</>}, and is governed by the laws of <b>{doc.law}</b>.{doc.personalData && ' The Supplier will process personal data on the Buyer’s behalf.'}</p>
+                {doc.pricingVolume && <section className="mt-6 break-inside-avoid">
+                  <h2 className="mb-2 text-sm font-bold">Pricing & volume</h2>
+                  <table className="w-full border-collapse text-left text-[11px] leading-snug">
+                    <thead><tr>{doc.pricingVolume.columns.map(column => <th key={column.id} className="border border-foreground/30 bg-muted/60 px-2 py-1.5 font-bold">{column.label || '—'}</th>)}</tr></thead>
+                    <tbody>{doc.pricingVolume.rows.length ? doc.pricingVolume.rows.map((row, rowIndex) => <tr key={rowIndex}>{doc.pricingVolume?.columns.map((column, columnIndex) => <td key={column.id} className="border border-foreground/25 px-2 py-1.5">{row[columnIndex] || '—'}</td>)}</tr>) : <tr><td colSpan={doc.pricingVolume.columns.length} className="border border-foreground/25 px-2 py-2 text-muted-foreground">No pricing rows added.</td></tr>}</tbody>
+                  </table>
+                </section>}
+                <div className="mt-6 flex items-center justify-between gap-3 font-sans"><h2 className={`text-sm font-bold uppercase tracking-wide ${hl('clauses')}`}>Scope</h2>{reviewedClauseIds.has('scope') && <span className="inline-flex items-center gap-1 text-xs font-medium text-favorable"><Check className="size-4" />Reviewed</span>}</div>
+                <section data-clause="scope" className={`group relative mt-1 rounded px-3 py-2 transition-all ${canvasMode && focusClause === 'scope' ? 'bg-primary-soft/40 ring-1 ring-primary/30' : canvasMode ? 'hover:bg-muted/40' : ''}`} onClick={() => { if (canvasMode) { setFocusClause('scope'); setEditingClause('scope'); } }}>
+                  <div className={`whitespace-pre-wrap ${hl('clauses')}`} dangerouslySetInnerHTML={{ __html: clauseHtml(doc.scope) || '<span class="text-muted-foreground">Describe the scope…</span>' }} />
+                </section>
+              </>}
+              {pageClauses.map((c, localIndex) => {
+                const i = clauseOffset + localIndex;
+                const selected = focusClause === c.id && step === 'clauses';
+                const required = (REQUIRED_CLAUSE_NAMES[type] ?? []).includes(c.name);
+                return <section key={c.id} data-clause={c.id} onClick={() => { if (canvasMode) { setFocusClause(c.id); setEditingClause(c.id); } }} className={`group relative -mx-3 mt-2 break-inside-avoid scroll-mt-8 rounded px-3 py-2 transition-all duration-300 ease-out ${selected ? 'bg-primary-soft/50 shadow-sm ring-2 ring-primary/50' : canvasMode ? 'hover:bg-muted/50' : 'cursor-pointer hover:bg-muted/60'}`}>
                   <div className="flex items-start gap-2">
                     <h3 className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm font-bold">{i + 1}. {c.name}{required && canvasMode && <span className="rounded bg-primary-soft px-1.5 py-0.5 font-sans text-[10px] font-medium">Required</span>}{c.position !== 'Standard' && <span className={`rounded px-1.5 font-sans text-[10px] font-medium ${c.position === 'Custom' ? 'bg-unfavorable-soft text-unfavorable' : 'bg-primary-soft'}`}>{c.position === 'Custom' ? 'Edited' : c.position}</span>}{c.comments.length > 0 && <MessageSquare className="size-3 text-muted-foreground" />}</h3>
                     {canvasMode && reviewedClauseIds.has(c.id) && <span className="inline-flex items-center gap-1 font-sans text-[11px] font-medium text-favorable"><Check className="size-4" />Reviewed</span>}
                   </div>
                   <div className="mt-1 whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: clauseHtml(c.text) || '<span class="text-muted-foreground">Write this clause…</span>' }} />
                   {selected && c.comments.map((text, index) => <p key={index} className="mt-2 rounded bg-background/70 p-2 font-sans text-xs"><span className="font-semibold">L. Coelho:</span> {text}</p>)}
-                </section>
-              </div>;
-            })}
-            {canvasMode && <div className="mt-5 flex justify-between border-t pt-4 font-sans"><Button type="button" variant="outline" onClick={() => goToStep('terms')}><ChevronLeft className="size-4" />Previous step</Button><Button type="button" variant="default" onClick={() => goToStep('legal')}>Next step: Legal validation<ChevronRight className="size-4" /></Button></div>}
-            <div className="mt-10 grid grid-cols-2 gap-8 text-xs text-muted-foreground"><div className="border-t pt-2">For {doc.entity}</div><div className="border-t pt-2">For {doc.supplier}</div></div>
-          </article>
+                </section>;
+              })}
+              {lastPage && canvasMode && <div className="mt-5 flex justify-between border-t pt-4 font-sans"><Button type="button" variant="outline" onClick={() => goToStep('terms')}><ChevronLeft className="size-4" />Previous step</Button><Button type="button" variant="default" onClick={() => goToStep('legal')}>Next step: Legal validation<ChevronRight className="size-4" /></Button></div>}
+              {lastPage && <div className="mt-10 grid grid-cols-2 gap-8 text-xs text-muted-foreground"><div className="border-t pt-2">For {doc.entity}</div><div className="border-t pt-2">For {doc.supplier}</div></div>}
+              <footer className="mt-auto flex justify-end border-t pt-3 font-sans text-[10px] text-muted-foreground">Page {pageIndex + 1} of {contractPages.length}</footer>
+            </article>;
+          })}
           <p className="mt-3 text-center text-[11px] text-muted-foreground">Fictional presentation document · edits are made in the clause editor.</p>
         </div>
       </div>
+    </div>
     </div>
 
     <AlertDialog open={!!confirm} onOpenChange={o => !o && setConfirm(null)}><AlertDialogContent className="max-h-[90vh] overflow-y-auto">
