@@ -84,7 +84,7 @@ const RequestContext = createContext<{
   saveClause: (clause: LibraryClause) => void;
   negotiations: NegotiationSession[];
   saveNegotiation: (session: NegotiationSession) => void;
-  submitNegotiation: (id: string) => boolean;
+  submitNegotiation: (id: string, sessionOverride?: NegotiationSession) => boolean;
   approvals: ApprovalRecord[];
   saveApproval: (record: ApprovalRecord) => void;
   signaturePackets: SignaturePacket[];
@@ -182,8 +182,8 @@ export function RequestProvider({ children }: { children: ReactNode }) {
   const [slaTargets, setSlaTargets] = useState<Record<SlaStep, number>>(DEFAULT_SLA);
   const [drafts, setDrafts] = useState<AuthoringDraft[]>([]);
   const [approvalOverrides, setApprovalOverrides] = useState<ApprovalRecord[]>([]);
-  const submitNegotiation = (id: string) => {
-    const session = negotiations.find(s => s.id === id);
+  const submitNegotiation = (id: string, sessionOverride?: NegotiationSession) => {
+    const session = sessionOverride ?? negotiations.find(s => s.id === id);
     if (!session || editions.some(e => e.contractId === id && ['Draft', 'Submitted'].includes(e.status))) return false;
     const next = handoffNegotiation(session);
     if (next === session) return false;

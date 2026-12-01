@@ -24,6 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const current = activeGroup(path);
   const tabs = groups.find((g) => g.label === current)?.tabs;
   const allowed = canSee(persona, path);
+  if (path.startsWith('/supplier-review/')) return <div className="min-h-screen bg-background"><main className="min-w-0 px-4 sm:px-8"><Fragment>{children}</Fragment></main></div>;
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-50 flex h-[76px] items-stretch bg-card">

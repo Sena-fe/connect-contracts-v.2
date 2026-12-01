@@ -7,7 +7,7 @@ import { useRequests } from '@/components/connect/RequestContext';
 import { CreateContractMenu } from '@/components/connect/CreateContractMenu';
 import { repositoryRows, consoleReport } from '@/data/contracts';
 
-type WorkItem = {
+export type WorkItem = {
   id: string; title: string; supplier: string; detail: string; href: string; label: string; tone?: 'warning' | 'neutral'; supplierFirst?: boolean;
   progress?: { summary: string; status: string; statusTone: 'warning' | 'neutral' | 'danger'; steps: { id: string; label: string; state: 'done' | 'waiting' | 'attention' | 'danger' }[] };
 };
@@ -73,7 +73,7 @@ function WorkEmptyState({ icon: Icon, title, body }: { icon: LucideIcon; title: 
   </div>;
 }
 
-function WorkSection({ title, description, icon: Icon, items, empty, emptyState, href, linkLabel }: {
+export function WorkSection({ title, description, icon: Icon, items, empty, emptyState, href, linkLabel }: {
   title: string; description: string; icon: LucideIcon; items: WorkItem[]; empty: string; emptyState?: { icon: LucideIcon; title: string; body: string }; href?: string; linkLabel?: string;
 }) {
   return <section className="min-w-0 rounded-lg border bg-card" aria-label={title}>

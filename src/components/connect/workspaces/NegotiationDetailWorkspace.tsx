@@ -13,28 +13,30 @@ import { decideNegotiation, handoffNegotiation, negotiationErrors, negotiationSn
 import { usePersona } from '@/components/connect/PersonaContext';
 import { SUPPLIER_ORG } from '@/lib/personas';
 import { legalCleared, reviewTurn, sendRoundToLegal, returnRoundToBuyer, supplierResponse, turnOwner } from '@/lib/negotiation-collaboration';
+import { SupplierReviewBuyerPanel } from './SupplierReviewBuyerPanel';
 const field='w-full rounded-sm border bg-background px-3 py-2 text-sm';
-export function NegotiationDetailWorkspace({source,onAuthor}:{source:Contract|AuthoringDraft;onAuthor?:()=>void}) {
+export function NegotiationDetailWorkspace({source,onAuthor,initialView}:{source:Contract|AuthoringDraft;onAuthor?:()=>void;initialView?:string|undefined}) {
   const navigate=useNavigate();
   const {negotiations,saveNegotiation,saveDraft,submitNegotiation,editions}=useRequests();
   const {persona,setPersona,setSupplierOrg}=usePersona(); const [proposals,setProposals]=useState<Record<string,string>>({});
   const session=negotiations.find(s=>s.id===source.id)??newNegotiation(source);
   useEffect(()=>{if(!negotiations.some(s=>s.id===source.id))saveNegotiation(newNegotiation(source));},[source.id]);
-  const [active,setActive]=useState(session.clauses[0]?.id??''); const [view,setView]=useState('Tracked');const [sideTab,setSideTab]=useState('Exchange');
+  const [active,setActive]=useState(session.clauses[0]?.id??''); const [view,setView]=useState(initialView??'Tracked');const [sideTab,setSideTab]=useState('Exchange');
+  useEffect(()=>{if(initialView)setView(initialView);},[initialView,source.id]);
   const [counter,setCounter]=useState('');const [comment,setComment]=useState('');const [note,setNote]=useState('');const [errors,setErrors]=useState<string[]>([]);const [busy,setBusy]=useState(false);const [analysed,setAnalysed]=useState(false);
   const [compareFrom,setCompareFrom]=useState(1);const [compareTo,setCompareTo]=useState(0);
   const clause=session.clauses.find(c=>c.id===active)??session.clauses[0];
   const pending=session.clauses.filter(c=>c.decision==='Pending').length;
   const mutable=reviewTurn(session,persona);
   const supplierTurn=persona==='Supplier'&&session.status==='Awaiting supplier';
-  function persist(next:NegotiationSession){saveNegotiation(next);setErrors([]);}
+  function persist(next:NegotiationSession){saveNegotiation(next);setErrors([]);if(next.supplierReview?.phase==='In DAG'){if('clauses' in source){const terms=next.supplierReview.resolvedTerms;saveDraft(saveDraftVersion({...source,...(terms?.effectiveDate?{start:terms.effectiveDate}:{}),...(terms?.endDate?{end:terms.endDate}:{}),...(terms?.value?{value:terms.value}:{}),...(terms?.law?{law:terms.law}:{}),clauses:next.clauses.map(clause=>{const original=source.clauses.find(item=>item.id===clause.id);return original?{...original,text:clause.resolved,position:clause.resolved===original.text?original.position:'Custom'}:{id:clause.id,name:clause.name,text:clause.resolved,position:'Custom' as const,comments:[]};})},'Supplier agreed copy · submitted for approval'));}if(submitNegotiation(next.id,next))toast.success('Agreed contract submitted to DAG · simulated');else toast.error('Could not submit the agreed version to DAG.');}}
   function send(next:NegotiationSession,msg:string,fail:string){if(next===session){setErrors([fail]);return;}persist(next);setNote('');toast.success(msg);}
   const owner=turnOwner(session);
   const myTurn=mutable||supplierTurn||(owner==='Buyer'&&persona==='Buyer');
   const why=owner==='Legal'?'Legal is reviewing this round · you can act when it returns.':owner==='Supplier'?'With the supplier · you can act when they respond.':owner==='Approvers'?'Submitted for approval · wording is locked.':owner==='Buyer'?'Waiting on the Buyer.':'Negotiation complete.';
   function decision(d:'Accepted'|'Rejected'|'Countered'|'Pending') {if(!clause||!mutable)return;if(d==='Countered'&&!counter.trim()){setErrors(['Enter the counter wording.']);return;}persist(decideNegotiation(session,clause.id,d,counter));}
   function exportDocument(){const text=`${session.title}\n${session.id} · ${session.supplier}\n${session.status} · Round ${session.round}\nDEMO · NOT EXECUTED\n\n${session.clauses.map(c=>`${c.name}\n${c.resolved||c.proposed}\nDecision: ${c.decision}`).join('\n\n')}`;const url=URL.createObjectURL(new Blob([text],{type:'text/plain'}));const a=document.createElement('a');a.href=url;a.download=`${session.id}-negotiated-draft.txt`;a.click();URL.revokeObjectURL(url);}
-  function handoff(){const issues=negotiationErrors(session,'handoff');if(editions.some(e=>e.contractId===session.id&&['Draft','Submitted'].includes(e.status)))issues.push('Approve or discard the open price sheet edition before submitting the contract.');setErrors(issues);if(issues.length||!submitNegotiation(session.id))return;if('clauses' in source){saveDraft(saveDraftVersion({...source,clauses:source.clauses.map(c=>{const n=session.clauses.find(n=>n.id===c.id);return n?{...c,text:n.resolved,position:n.resolved===c.text?c.position:'Custom'}:c;})},'Agreed negotiation copy · submitted for approval'));}toast.success('Complete contract and price schedule locked for approval');}
+  function handoff(){const issues=negotiationErrors(session,'handoff');if(editions.some(e=>e.contractId===session.id&&['Draft','Submitted'].includes(e.status)))issues.push('Approve or discard the open price sheet edition before submitting the contract.');setErrors(issues);if(issues.length||!submitNegotiation(session.id))return;if('clauses' in source){const terms=session.supplierReview?.resolvedTerms;saveDraft(saveDraftVersion({...source,...(terms?.effectiveDate?{start:terms.effectiveDate}:{}),...(terms?.endDate?{end:terms.endDate}:{}),...(terms?.value?{value:terms.value}:{}),...(terms?.law?{law:terms.law}:{}),clauses:source.clauses.map(c=>{const n=session.clauses.find(n=>n.id===c.id);return n?{...c,text:n.resolved,position:n.resolved===c.text?c.position:'Custom'}:c;})},'Agreed negotiation copy · submitted for approval'));}toast.success('Complete contract and price schedule locked for approval');}
   const from=session.snapshots.find(s=>s.version===compareFrom);const to=session.snapshots.find(s=>s.version===compareTo)??session.snapshots.at(-1);
   if(persona==='Supplier'&&session.supplier!==SUPPLIER_ORG)return <div className="py-8 text-sm text-muted-foreground"><p>This negotiation belongs to {session.supplier}; you are acting as {SUPPLIER_ORG}.</p><Button size="sm" className="mt-3" onClick={()=>setSupplierOrg(session.supplier)}>Switch to {session.supplier} · demo</Button></div>;
   return <>
@@ -42,8 +44,9 @@ export function NegotiationDetailWorkspace({source,onAuthor}:{source:Contract|Au
     {!myTurn&&(owner==='Buyer'||owner==='Legal'||owner==='Supplier')&&<div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/40 bg-primary-soft/50 px-4 py-3 text-sm"><span><strong>Waiting on {owner}</strong> · {why}</span><Button size="sm" onClick={async()=>{if(owner==='Supplier'){setSupplierOrg(session.supplier);await navigate({to:'/negotiation/$id',params:{id:session.id}});}setPersona(owner);setSideTab(owner==='Supplier'?'Decision':'Exchange');}}>Switch to {owner} to continue · demo</Button></div>}
     <PageHeader level={2} title={session.title} eyebrow={`Negotiate · ${session.id} · ${session.supplier} · Round ${session.round}`} right={<div className="flex flex-wrap gap-2">{onAuthor&&persona!=='Supplier'&&<Button variant="outline" onClick={onAuthor}><Undo2 className="h-4 w-4"/>Return to authoring</Button>}<Button variant="outline" onClick={exportDocument}><Download className="h-4 w-4"/>Export document</Button></div>}/>
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-y py-3"><div className="flex flex-wrap items-center gap-3 text-sm"><Pill tone={session.status==='Agreed'||session.status==='Approved'?'favorable':'primary'}>{session.status}</Pill><span>{session.supplier}</span><span className="text-muted-foreground">{pending} unresolved · {session.snapshots.length} versions · Session-only</span></div><Button variant="outline" disabled={busy} onClick={async()=>{setBusy(true);await simulateAI(true);setAnalysed(true);setBusy(false);}}>{busy?<HandshakeLoader size="sm" />:<Sparkles className="h-4 w-4"/>}{busy ?'Reviewing…':'Analyse with Connect'}</Button></div>
-    <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Negotiation document views">{['Tracked','Clean','Price sheet','Compare','History'].map(v=><Button key={v} role="tab" aria-selected={view===v} variant={view===v?'default':'outline'} size="sm" onClick={()=>setView(v)}>{v}</Button>)}</div>
+    <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Negotiation document views">{['Tracked','Clean','Price sheet','Compare','History',...(persona==='Buyer'||persona==='Legal'?['Supplier review']:[])].map(v=><Button key={v} role="tab" aria-selected={view===v} variant={view===v?'default':'outline'} size="sm" onClick={()=>setView(v)}>{v}</Button>)}</div>
     {errors.length>0&&<ul role="alert" className="mb-4 border border-unfavorable bg-unfavorable-soft p-3 text-sm text-unfavorable">{errors.map(e=><li key={e}>{e}</li>)}</ul>}
+    {view==='Supplier review' ? <SupplierReviewBuyerPanel session={session} onSave={persist}/> : <>
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
       <section className="min-w-0 border-t pt-4">
         {view==='Price sheet'&&<PriceSheetWorkspace contractId={session.id}/>}
@@ -76,5 +79,6 @@ export function NegotiationDetailWorkspace({source,onAuthor}:{source:Contract|Au
         </div>}
       </section>
     </div>
+    </>}
   </>;
 }

@@ -584,6 +584,7 @@ export interface AuthoringDraft extends DraftContent {
   noSupportingDocuments?: boolean;
   supplierReviewSkipped?: boolean;
   supplierPreReviewApproved?: boolean;
+  supplierReviewers?: SupplierReviewRecipient[];
   legalPreReviewSkipped?: boolean;
   legalPreReviewNotRequired?: boolean;
   versions: { version: number; note: string; content: DraftContent }[];
@@ -815,6 +816,11 @@ export function applyLibraryClause(draft:AuthoringDraft,c:LibraryClause,fallback
 
 /* ---------- Negotiation workspaces · simulated exchange ---------- */
 export type NegotiationDecision = 'Pending' | 'Accepted' | 'Rejected' | 'Countered';
+export type SupplierReviewRecipient = { id: string; name: string; role: string; email: string; status: 'Invited' | 'Reviewing' | 'Submitted' | 'Pending submission' };
+export type SupplierReviewPhase = 'Supplier review' | 'Buyer review' | 'Legal review' | 'Awaiting supplier' | 'Ready for DAG' | 'In DAG';
+export type SupplierReviewChange = { id: string; round: number; clauseId: string; clauseName: string; reviewerId: string; reviewerName: string; kind: 'Edit' | 'Remove' | 'Add'; original: string; proposed: string; comment: string; status: 'Needs buyer' | 'Conflict' | 'Legal review' | 'Legal approved' | 'Accepted' | 'Rejected' | 'Countered' | 'Awaiting supplier' | 'Confirmed' | 'Superseded'; pendingAtClosure?: boolean; buyerReply?: string; legalNote?: string; legalReviewed?: boolean; legalApproved?: boolean; target?: 'Clause' | 'Term'; termKey?: 'effectiveDate' | 'endDate' | 'value' | 'law' };
+export type SupplierReviewComment = { id: string; round: number; clauseId: string; clauseName: string; authorId: string; authorName: string; audience: 'Supplier-visible' | 'Internal'; text: string };
+export type SupplierReviewState = { phase: SupplierReviewPhase; inviteActive: boolean; round: number; closed: boolean; recipients: SupplierReviewRecipient[]; changes: SupplierReviewChange[]; comments: SupplierReviewComment[]; resolvedTerms?: Partial<Record<'effectiveDate'|'endDate'|'value'|'law',string>>; activity: string[] };
 export interface NegotiationClause { id:string; name:string; original:string; proposed:string; resolved:string; decision:NegotiationDecision; risk:Risk|null; guidance:string; comments:{who:string;text:string}[] }
 export interface NegotiationSnapshot { version:number; round:number; actor:string; note:string; clauses:NegotiationClause[] }
 export interface NegotiationSession {
@@ -823,6 +829,7 @@ export interface NegotiationSession {
   collaboration?: { state: 'Needs Legal' | 'With Legal' | 'Returned to Buyer' | 'Validated'; note: string; fingerprint: string; startedAt?: string; completedAt?: string };
   status:'Buyer review'|'Awaiting supplier'|'Agreed'|'In approval'|'Approved'; round:number;
   clauses:NegotiationClause[]; snapshots:NegotiationSnapshot[]; activity:string[]; exceptionNote:string;
+  supplierReview?: SupplierReviewState;
   reviews:{role:string;approved:boolean}[];
 }
 export function negotiationSnapshot(s:NegotiationSession,actor:string,note:string):NegotiationSnapshot {return {version:s.snapshots.length+1,round:s.round,actor,note,clauses:s.clauses.map(c=>({...c,comments:c.comments.map(m=>({...m}))}))};}
@@ -934,7 +941,7 @@ export function approvalLifecycleStage(record:ApprovalRecord):Stage {return reco
 
 /* ---------- Signature demo ---------- */
 export type SignatureStatus='Ready to send'|'Awaiting signatures'|'Declined'|'Voided'|'Executed';
-export interface SignatureSigner { side:'Buyer'|'Supplier';name:string;email:string;status:'Pending'|'Viewed'|'Signed'|'Declined';signedAt:string|null }
+export interface SignatureSigner { id?:string;side:'Buyer'|'Supplier';name:string;email:string;status:'Pending'|'Viewed'|'Signed'|'Declined';signedAt:string|null }
 export interface SignaturePacket {
   id:string;contractId:string;title:string;supplier:string;entity:string;owner:string;value:number;
   version:number;attempt:number;status:SignatureStatus;approvalSource:'Seeded approved packet'|'Approval record';
@@ -950,7 +957,7 @@ export function newSignaturePacket(record:ApprovalRecord,attempt=1):SignaturePac
   if(record.status!=='Ready for signature'||record.reviewers.some(r=>r.status!=='Approved')||!record.reviewers.length||record.signers.length!==2||!record.document.length)return null;
   const signers:SignatureSigner[]=record.signers.map(s=>({side:s.side==='Buyer'?'Buyer':'Supplier',name:s.name,email:'',status:'Pending',signedAt:null}));
   if(!signers.some(s=>s.side==='Buyer')||!signers.some(s=>s.side==='Supplier'))return null;
-  const packet:SignaturePacket={...(record.content?{content:copyContractContent(record.content)}:{}),id:`ENV-${record.id}-${attempt}`,contractId:record.id,title:record.title,supplier:record.supplier,entity:record.entity,owner:record.owner,value:record.value,version:record.version,attempt,status:'Ready to send',approvalSource:'Approval record',document:copyApprovalDocument(record.document),signers,routing:'Parallel',message:'Please review and sign the approved agreement.',sentAt:null,executionDate:null,events:[]};
+  const packet:SignaturePacket={...(record.content?{content:copyContractContent(record.content)}:{}),id:`ENV-${record.id}-${attempt}`,contractId:record.id,title:record.title,supplier:record.supplier,entity:record.entity,owner:record.owner,value:record.value,version:record.version,attempt,status:'Ready to send',approvalSource:'Approval record',document:copyApprovalDocument(record.document),signers,routing:'Supplier first',message:'Please review and sign the approved agreement.',sentAt:null,executionDate:null,events:[]};
   return signatureEvent(packet,record.owner,'Packet prepared',`Approved v${record.version} · simulated e-signature only`);
 }
 export const DEMO_SIGNATURE_PACKETS:SignaturePacket[]=SIGNATURES.map(({contract:c,sent,signers},i)=>{
@@ -963,23 +970,25 @@ export function signatureApprovalValid(packet:SignaturePacket,approval?:Approval
 }
 export function signatureSendErrors(packet:SignaturePacket,approval?:ApprovalRecord):string[] {
   const emails=packet.signers.map(s=>s.email.trim().toLowerCase());
-  return [...(packet.status!=='Ready to send'?['Only a prepared packet can be sent.']:[]),...(!signatureApprovalValid(packet,approval)?['Current document approval is required before sending.']:[]),...(!packet.document.length||packet.document.some(c=>!c.text.trim())?['The approved document cannot be blank.']:[]),...(packet.signers.length!==2||!packet.signers.some(s=>s.side==='Buyer')||!packet.signers.some(s=>s.side==='Supplier')||packet.signers.some(s=>!s.name.trim()||!/^\S+@\S+\.\S+$/.test(s.email.trim()))?['Enter names and valid email addresses for both authorised signers.']:[]),...(new Set(emails).size!==emails.length?['Buyer and supplier must have different email addresses.']:[]),...(!packet.message.trim()?['Add a message to the signers.']:[])];
+  const supplierSigners=packet.signers.filter(s=>s.side==='Supplier');
+  return [...(packet.status!=='Ready to send'?['Only a prepared packet can be sent.']:[]),...(!signatureApprovalValid(packet,approval)?['Current document approval is required before sending.']:[]),...(!packet.document.length||packet.document.some(c=>!c.text.trim())?['The approved document cannot be blank.']:[]),...(packet.signers.filter(s=>s.side==='Buyer').length!==1||!supplierSigners.length||packet.signers.some(s=>!s.name.trim()||!/^\S+@\S+\.\S+$/.test(s.email.trim()))?['Choose one buyer and at least one supplier signatory with valid contact details.']:[]),...(new Set(emails).size!==emails.length?['Each signer must use a different email address.']:[]),...(!packet.message.trim()?['Add a message to the signers.']:[])];
 }
 export function sendSignaturePacket(packet:SignaturePacket,approval?:ApprovalRecord):SignaturePacket {
   if(signatureSendErrors(packet,approval).length)return packet;
   return signatureEvent({...packet,status:'Awaiting signatures',sentAt:DEMO_AS_OF,signers:packet.signers.map(s=>({...s,name:s.name.trim(),email:s.email.trim()}))},packet.owner,'Envelope sent · simulated','No email or external signature service was contacted.');
 }
 export function signatureSignerAvailable(packet:SignaturePacket,side:string):boolean {
-  return packet.status==='Awaiting signatures'&&(packet.routing==='Parallel'||side==='Supplier'||packet.signers.find(s=>s.side==='Supplier')?.status==='Signed');
+  const suppliers=packet.signers.filter(s=>s.side==='Supplier');
+  return packet.status==='Awaiting signatures'&&(packet.routing==='Parallel'||side==='Supplier'||(suppliers.length>0&&suppliers.every(s=>s.status==='Signed')));
 }
 export function simulateSignatureAction(packet:SignaturePacket,side:string,action:'view'|'sign'|'decline',note='',approval?:ApprovalRecord):SignaturePacket {
-  const signer=packet.signers.find(s=>s.side===side);
-  if(!signatureApprovalValid(packet,approval)||!signer||!signatureSignerAvailable(packet,side)||signer.status==='Signed'||signer.status==='Declined'||action==='decline'&&!note.trim()||action==='view'&&signer.status==='Viewed'||action==='sign'&&signer.status!=='Viewed')return packet;
-  const signers=packet.signers.map(s=>s.side===side?{...s,status:action==='view'?'Viewed' as const:action==='sign'?'Signed' as const:'Declined' as const,signedAt:action==='sign'?DEMO_AS_OF:null}:s);
-  const executed=signers.length===2&&signers.every(s=>s.status==='Signed');
+  const signer=packet.signers.find(s=>(s.id??s.side)===side)??packet.signers.find(s=>s.side===side);
+  if(!signatureApprovalValid(packet,approval)||!signer||!signatureSignerAvailable(packet,signer.side)||signer.status==='Signed'||signer.status==='Declined'||action==='decline'&&!note.trim()||action==='view'&&signer.status==='Viewed'||action==='sign'&&signer.status!=='Viewed')return packet;
+  const signers=packet.signers.map(s=>(s.id??s.side)===(signer.id??signer.side)?{...s,status:action==='view'?'Viewed' as const:action==='sign'?'Signed' as const:'Declined' as const,signedAt:action==='sign'?DEMO_AS_OF:null}:s);
+  const executed=signers.length>=2&&signers.every(s=>s.status==='Signed');
   const next:SignaturePacket={...packet,signers,status:action==='decline'?'Declined':executed?'Executed':'Awaiting signatures',executionDate:executed?DEMO_AS_OF:null};
   const recorded=signatureEvent(next,signer.name,action==='view'?'Document viewed · simulated':action==='sign'?'Signature recorded · simulated':'Signature declined · simulated',note.trim());
-  return executed?signatureEvent(recorded,'Connect','Execution complete · demo only','Both authorised signers signed the locked copy. No legally binding signature was created.'):recorded;
+  return executed?signatureEvent(recorded,'Connect','Execution complete · demo only','All selected supplier and buyer signers signed the locked copy. No legally binding signature was created.'):recorded;
 }
 export function voidSignaturePacket(packet:SignaturePacket,reason:string):SignaturePacket {
   if(!['Ready to send','Awaiting signatures','Declined'].includes(packet.status)||packet.signers.some(s=>s.status==='Signed')||!reason.trim())return packet;

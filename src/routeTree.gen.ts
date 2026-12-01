@@ -62,6 +62,7 @@ import { Route as OutlineAgreementsIndexRouteImport } from './routes/outline-agr
 import { Route as OutlineAgreementsIdRouteImport } from './routes/outline-agreements.$id'
 import { Route as RepositoryIndexRouteImport } from './routes/repository.index'
 import { Route as RepositoryIdRouteImport } from './routes/repository.$id'
+import { Route as SupplierReviewIdRouteImport } from './routes/supplier-review.$id'
 import { Route as SuppliersIndexRouteImport } from './routes/suppliers.index'
 import { Route as SuppliersIdRouteImport } from './routes/suppliers.$id'
 
@@ -330,6 +331,11 @@ const RepositoryIdRoute = RepositoryIdRouteImport.update({
   path: '/repository/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SupplierReviewIdRoute = SupplierReviewIdRouteImport.update({
+  id: '/supplier-review/$id',
+  path: '/supplier-review/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SuppliersIndexRoute = SuppliersIndexRouteImport.update({
   id: '/suppliers/',
   path: '/suppliers/',
@@ -392,6 +398,7 @@ export interface FileRoutesByFullPath {
   '/negotiation/$id': typeof NegotiationIdRoute
   '/outline-agreements/$id': typeof OutlineAgreementsIdRoute
   '/repository/$id': typeof RepositoryIdRoute
+  '/supplier-review/$id': typeof SupplierReviewIdRoute
   '/suppliers/$id': typeof SuppliersIdRoute
   '/negotiation/': typeof NegotiationIndexRoute
   '/outline-agreements/': typeof OutlineAgreementsIndexRoute
@@ -449,6 +456,7 @@ export interface FileRoutesByTo {
   '/negotiation/$id': typeof NegotiationIdRoute
   '/outline-agreements/$id': typeof OutlineAgreementsIdRoute
   '/repository/$id': typeof RepositoryIdRoute
+  '/supplier-review/$id': typeof SupplierReviewIdRoute
   '/suppliers/$id': typeof SuppliersIdRoute
   '/negotiation': typeof NegotiationIndexRoute
   '/outline-agreements': typeof OutlineAgreementsIndexRoute
@@ -507,6 +515,7 @@ export interface FileRoutesById {
   '/negotiation/$id': typeof NegotiationIdRoute
   '/outline-agreements/$id': typeof OutlineAgreementsIdRoute
   '/repository/$id': typeof RepositoryIdRoute
+  '/supplier-review/$id': typeof SupplierReviewIdRoute
   '/suppliers/$id': typeof SuppliersIdRoute
   '/negotiation/': typeof NegotiationIndexRoute
   '/outline-agreements/': typeof OutlineAgreementsIndexRoute
@@ -566,6 +575,7 @@ export interface FileRouteTypes {
     | '/negotiation/$id'
     | '/outline-agreements/$id'
     | '/repository/$id'
+    | '/supplier-review/$id'
     | '/suppliers/$id'
     | '/negotiation/'
     | '/outline-agreements/'
@@ -623,6 +633,7 @@ export interface FileRouteTypes {
     | '/negotiation/$id'
     | '/outline-agreements/$id'
     | '/repository/$id'
+    | '/supplier-review/$id'
     | '/suppliers/$id'
     | '/negotiation'
     | '/outline-agreements'
@@ -680,6 +691,7 @@ export interface FileRouteTypes {
     | '/negotiation/$id'
     | '/outline-agreements/$id'
     | '/repository/$id'
+    | '/supplier-review/$id'
     | '/suppliers/$id'
     | '/negotiation/'
     | '/outline-agreements/'
@@ -738,6 +750,7 @@ export interface RootRouteChildren {
   NegotiationIdRoute: typeof NegotiationIdRoute
   OutlineAgreementsIdRoute: typeof OutlineAgreementsIdRoute
   RepositoryIdRoute: typeof RepositoryIdRoute
+  SupplierReviewIdRoute: typeof SupplierReviewIdRoute
   SuppliersIdRoute: typeof SuppliersIdRoute
   NegotiationIndexRoute: typeof NegotiationIndexRoute
   OutlineAgreementsIndexRoute: typeof OutlineAgreementsIndexRoute
@@ -1118,6 +1131,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RepositoryIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/supplier-review/$id': {
+      id: '/supplier-review/$id'
+      path: '/supplier-review/$id'
+      fullPath: '/supplier-review/$id'
+      preLoaderRoute: typeof SupplierReviewIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/suppliers/': {
       id: '/suppliers/'
       path: '/suppliers'
@@ -1186,6 +1206,7 @@ const rootRouteChildren: RootRouteChildren = {
   NegotiationIdRoute: NegotiationIdRoute,
   OutlineAgreementsIdRoute: OutlineAgreementsIdRoute,
   RepositoryIdRoute: RepositoryIdRoute,
+  SupplierReviewIdRoute: SupplierReviewIdRoute,
   SuppliersIdRoute: SuppliersIdRoute,
   NegotiationIndexRoute: NegotiationIndexRoute,
   OutlineAgreementsIndexRoute: OutlineAgreementsIndexRoute,
