@@ -51,7 +51,7 @@ import { canAct as can2, homeForPersona, notificationsForPersona as nfp, SUPPLIE
 describe("persona corrections", () => {
   it('Supplier has one My Contracts destination, not a Repository tab', () => {
     const nav = navForPersona('Supplier');
-    expect(nav.map(g => g.label)).toEqual(['My work', 'Negotiations', 'Signatures', 'My contracts', 'Outline agreements']);
+    expect(nav.map(g => g.label)).toEqual(['My work', 'Supplier reviews', 'Signatures', 'My contracts', 'Outline agreements']);
     expect(nav.some(g => g.entries[0]?.to === '/repository')).toBe(false);
   });
   it('Supplier cannot open draft or approval screens but can negotiate and sign', () => {

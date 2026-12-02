@@ -37,7 +37,7 @@ const ROLE_JOURNEY = {
   ],
   Supplier: [
     { step: "1", title: "My work", note: "Everything waiting on your organisation.", to: "/", label: "Open My work" },
-    { step: "2", title: "Negotiations", note: "Accept or propose wording, then send back to Buyer and Legal.", to: "/negotiation", label: "Open Negotiations" },
+    { step: "2", title: "Supplier reviews", note: "Review the shared contract, add comments and propose wording for the Buyer.", to: "/negotiation", label: "Open supplier review" },
     { step: "3", title: "Signatures", note: "Sign your side once the packet arrives.", to: "/signature", label: "Open Signatures" },
     { step: "4", title: "My contracts", note: "Signed agreements, obligations and prices.", to: "/my-contracts", label: "Open My contracts" },
   ],

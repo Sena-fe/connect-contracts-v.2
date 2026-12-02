@@ -819,7 +819,7 @@ export type NegotiationDecision = 'Pending' | 'Accepted' | 'Rejected' | 'Counter
 export type SupplierReviewRecipient = { id: string; name: string; role: string; email: string; status: 'Invited' | 'Reviewing' | 'Submitted' | 'Pending submission' };
 export type SupplierReviewPhase = 'Supplier review' | 'Buyer review' | 'Legal review' | 'Awaiting supplier' | 'Ready for DAG' | 'In DAG';
 export type SupplierReviewChange = { id: string; round: number; clauseId: string; clauseName: string; reviewerId: string; reviewerName: string; kind: 'Edit' | 'Remove' | 'Add'; original: string; proposed: string; comment: string; status: 'Needs buyer' | 'Conflict' | 'Legal review' | 'Legal approved' | 'Accepted' | 'Rejected' | 'Countered' | 'Awaiting supplier' | 'Confirmed' | 'Superseded'; pendingAtClosure?: boolean; buyerReply?: string; legalNote?: string; legalReviewed?: boolean; legalApproved?: boolean; target?: 'Clause' | 'Term'; termKey?: 'effectiveDate' | 'endDate' | 'value' | 'law' };
-export type SupplierReviewComment = { id: string; round: number; clauseId: string; clauseName: string; authorId: string; authorName: string; audience: 'Supplier-visible' | 'Internal'; text: string };
+export type SupplierReviewComment = { id: string; round: number; clauseId: string; clauseName: string; authorId: string; authorName: string; audience: 'Supplier-visible' | 'Internal'; text: string; replyToId?: string };
 export type SupplierReviewState = { phase: SupplierReviewPhase; inviteActive: boolean; round: number; closed: boolean; recipients: SupplierReviewRecipient[]; changes: SupplierReviewChange[]; comments: SupplierReviewComment[]; resolvedTerms?: Partial<Record<'effectiveDate'|'endDate'|'value'|'law',string>>; activity: string[] };
 export interface NegotiationClause { id:string; name:string; original:string; proposed:string; resolved:string; decision:NegotiationDecision; risk:Risk|null; guidance:string; comments:{who:string;text:string}[] }
 export interface NegotiationSnapshot { version:number; round:number; actor:string; note:string; clauses:NegotiationClause[] }
@@ -946,7 +946,7 @@ export interface SignaturePacket {
   id:string;contractId:string;title:string;supplier:string;entity:string;owner:string;value:number;
   version:number;attempt:number;status:SignatureStatus;approvalSource:'Seeded approved packet'|'Approval record';
   content?: ContractCopy;
-  document:ApprovalDocumentClause[];signers:SignatureSigner[];routing:'Parallel'|'Supplier first';
+  document:ApprovalDocumentClause[];signers:SignatureSigner[];routing:'Parallel'|'Supplier first'|'Sequential';
   message:string;sentAt:string|null;executionDate:string|null;
   events:{sequence:number;at:string;who:string;action:string;note:string}[];
 }
@@ -977,14 +977,25 @@ export function sendSignaturePacket(packet:SignaturePacket,approval?:ApprovalRec
   if(signatureSendErrors(packet,approval).length)return packet;
   return signatureEvent({...packet,status:'Awaiting signatures',sentAt:DEMO_AS_OF,signers:packet.signers.map(s=>({...s,name:s.name.trim(),email:s.email.trim()}))},packet.owner,'Envelope sent · simulated','No email or external signature service was contacted.');
 }
-export function signatureSignerAvailable(packet:SignaturePacket,side:string):boolean {
+export function signatureSignerAvailable(packet:SignaturePacket,signerKey:string):boolean {
+  if(packet.status!=='Awaiting signatures')return false;
+  const signer=packet.signers.find(s=>(s.id??s.side)===signerKey)??packet.signers.find(s=>s.side===signerKey);
+  if(!signer)return false;
+  if(packet.routing==='Parallel')return true;
+  if(packet.routing==='Sequential') {
+    const currentIndex=packet.signers.findIndex(s=>s.status!=='Signed');
+    const signerIndex=packet.signers.findIndex(s=>(s.id??s.side)===(signer.id??signer.side));
+    return currentIndex>=0&&signerIndex===currentIndex;
+  }
   const suppliers=packet.signers.filter(s=>s.side==='Supplier');
-  return packet.status==='Awaiting signatures'&&(packet.routing==='Parallel'||side==='Supplier'||(suppliers.length>0&&suppliers.every(s=>s.status==='Signed')));
+  return signer.side==='Supplier'||(suppliers.length>0&&suppliers.every(s=>s.status==='Signed'));
 }
-export function simulateSignatureAction(packet:SignaturePacket,side:string,action:'view'|'sign'|'decline',note='',approval?:ApprovalRecord):SignaturePacket {
-  const signer=packet.signers.find(s=>(s.id??s.side)===side)??packet.signers.find(s=>s.side===side);
-  if(!signatureApprovalValid(packet,approval)||!signer||!signatureSignerAvailable(packet,signer.side)||signer.status==='Signed'||signer.status==='Declined'||action==='decline'&&!note.trim()||action==='view'&&signer.status==='Viewed'||action==='sign'&&signer.status!=='Viewed')return packet;
-  const signers=packet.signers.map(s=>(s.id??s.side)===(signer.id??signer.side)?{...s,status:action==='view'?'Viewed' as const:action==='sign'?'Signed' as const:'Declined' as const,signedAt:action==='sign'?DEMO_AS_OF:null}:s);
+export function simulateSignatureAction(packet:SignaturePacket,signerKey:string,action:'view'|'sign'|'decline',note='',approval?:ApprovalRecord):SignaturePacket {
+  const signerIndex=packet.signers.findIndex(s=>(s.id??s.side)===signerKey);
+  const resolvedIndex=signerIndex>=0?signerIndex:packet.signers.findIndex(s=>s.side===signerKey);
+  const signer=packet.signers[resolvedIndex];
+  if(!signatureApprovalValid(packet,approval)||!signer||!signatureSignerAvailable(packet,signer.id??signer.side)||signer.status==='Signed'||signer.status==='Declined'||action==='decline'&&!note.trim()||action==='view'&&signer.status==='Viewed'||action==='sign'&&signer.status!=='Viewed')return packet;
+  const signers=packet.signers.map((s,index)=>index===resolvedIndex?{...s,status:action==='view'?'Viewed' as const:action==='sign'?'Signed' as const:'Declined' as const,signedAt:action==='sign'?DEMO_AS_OF:null}:s);
   const executed=signers.length>=2&&signers.every(s=>s.status==='Signed');
   const next:SignaturePacket={...packet,signers,status:action==='decline'?'Declined':executed?'Executed':'Awaiting signatures',executionDate:executed?DEMO_AS_OF:null};
   const recorded=signatureEvent(next,signer.name,action==='view'?'Document viewed · simulated':action==='sign'?'Signature recorded · simulated':'Signature declined · simulated',note.trim());

@@ -762,7 +762,7 @@ export function HomeInsightsWorkspace() {
                   ))}
                 </section>
                 <section className="min-w-0">
-                  <h2 className="mb-4 font-semibold">Negotiation & clause observations</h2>
+                  <h2 className="mb-4 font-semibold">Supplier review & clause observations</h2>
                   <dl className="space-y-4 text-sm">
                     <div className="border-b pb-4">
                       <dt className="text-muted-foreground">

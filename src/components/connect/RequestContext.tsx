@@ -1,6 +1,6 @@
 import { DEFAULT_SLA, slaItems, type SlaStep } from '@/lib/contract-extras';
 import { NOTIFICATION_NOW } from '@/lib/notifications';
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { clausesQuery, persistClause } from "@/lib/clauses-db";
@@ -28,6 +28,15 @@ import {
   DEMO_OBLIGATIONS,
   type ObligationRecord,
 } from "@/data/contracts";
+
+const SUPPLIER_REVIEW_DEMO_KEY = 'connect-contracts:supplier-review-demo';
+function readSupplierReviewDemoSessions(): NegotiationSession[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(SUPPLIER_REVIEW_DEMO_KEY) ?? '[]');
+    return Array.isArray(parsed) ? parsed.filter((item): item is NegotiationSession => Boolean(item && typeof item === 'object' && 'id' in item && 'supplierReview' in item)) : [];
+  } catch { return []; }
+}
 import {
   DEMO_REQUESTS,
   MATERIAL_PRICES,
@@ -149,12 +158,26 @@ export function RequestProvider({ children }: { children: ReactNode }) {
   const saveRepositoryRecord = (record: RepositoryState) =>
     setRepositoryRecords((current) => [record, ...current.filter((r) => r.id !== record.id)]);
   const [negotiations, setNegotiations] = useState(DEMO_NEGOTIATIONS);
-  const saveNegotiation = (session: NegotiationSession) =>
-    setNegotiations((current) =>
-      current.some((s) => s.id === session.id)
-        ? current.map((s) => (s.id === session.id ? session : s))
-        : [session, ...current],
-    );
+  const supplierReviewStorageReady = useRef(false);
+  const saveNegotiation = (session: NegotiationSession) => {
+    setNegotiations(current => current.some(item => item.id === session.id) ? current.map(item => item.id === session.id ? session : item) : [session, ...current]);
+    if (supplierReviewStorageReady.current && session.supplierReview && typeof window !== 'undefined') {
+      const shared = readSupplierReviewDemoSessions().filter(item => item.id !== session.id);
+      window.localStorage.setItem(SUPPLIER_REVIEW_DEMO_KEY, JSON.stringify([...shared, session]));
+    }
+  };
+  useEffect(() => {
+    const stored = readSupplierReviewDemoSessions();
+    if (stored.length) setNegotiations(current => stored.reduce((next, session) => next.some(item => item.id === session.id) ? next.map(item => item.id === session.id ? session : item) : [session, ...next], current));
+    supplierReviewStorageReady.current = true;
+    const syncSupplierReview = (event: StorageEvent) => {
+      if (event.key !== SUPPLIER_REVIEW_DEMO_KEY) return;
+      const shared = readSupplierReviewDemoSessions();
+      setNegotiations(current => shared.reduce((next, session) => next.some(item => item.id === session.id) ? next.map(item => item.id === session.id ? session : item) : [session, ...next], current));
+    };
+    window.addEventListener('storage', syncSupplierReview);
+    return () => window.removeEventListener('storage', syncSupplierReview);
+  }, []);
   const [library, setLibrary] = useState(LIBRARY_CLAUSES);
   const savedClauses = useQuery(clausesQuery);
   useEffect(() => { if (savedClauses.data?.length) setLibrary(savedClauses.data); }, [savedClauses.data]);

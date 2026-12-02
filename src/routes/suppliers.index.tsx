@@ -17,7 +17,7 @@ import { useRequests } from '@/components/connect/RequestContext';
 export const Route = createFileRoute('/suppliers/')({ head: pageHead('Suppliers', 'Supplier directory with configurable columns and linked contract portfolios.'), component: Suppliers });
 const columns = [
   {id:'status',label:'Relationship'}, {id:'criticality',label:'Criticality'}, {id:'category',label:'Category'}, {id:'owner',label:'Owner'}, {id:'active',label:'Active contracts'}, {id:'followups',label:'Open follow-ups'}, {id:'value',label:'Active commitments · USD'},
-  {id:'overdue',label:'Overdue obligations'}, {id:'negotiations',label:'Negotiations'}, {id:'past',label:'Past contracts'}, {id:'headquarters',label:'Headquarters'},
+  {id:'overdue',label:'Overdue obligations'}, {id:'negotiations',label:'Supplier reviews'}, {id:'past',label:'Past contracts'}, {id:'headquarters',label:'Headquarters'},
   {id:'invoiced',label:'Invoiced to date · USD'}, {id:'risk',label:'Avg contract risk · sample'}, {id:'financialHealth',label:'Financial health · sample'}, {id:'cyberExposure',label:'Cyber exposure · sample'}, {id:'esgRating',label:'ESG rating · sample'},
 ] as const;
 type ColumnId = typeof columns[number]['id'];

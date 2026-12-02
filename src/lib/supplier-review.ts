@@ -4,7 +4,7 @@ type Review = SupplierReviewState;
 
 export function saveSupplierChange(session: NegotiationSession, input: Omit<SupplierReviewChange, 'id' | 'round' | 'status' | 'pendingAtClosure'>): NegotiationSession {
   const review = session.supplierReview;
-  if (!review?.inviteActive || review.closed || !['Supplier review', 'Awaiting supplier'].includes(review.phase)) return session;
+  if (!review?.inviteActive || review.closed || review.phase === 'In DAG') return session;
   const id = `${review.round}-${input.reviewerId}-${input.clauseId}`;
   const current = review.changes.find(change => change.id === id);
   const otherChanges = review.changes.filter(change => change.round === review.round && change.clauseId === input.clauseId && change.reviewerId !== input.reviewerId && !['Accepted', 'Rejected', 'Confirmed'].includes(change.status));
@@ -12,14 +12,14 @@ export function saveSupplierChange(session: NegotiationSession, input: Omit<Supp
   const nextChange: SupplierReviewChange = { ...input, id, round: review.round, status: conflict ? 'Conflict' : 'Needs buyer' };
   const changes = current ? review.changes.map(change => change.id === id ? nextChange : conflict && otherChanges.some(other => other.id === change.id) ? { ...change, status: 'Conflict' as const } : change) : [...review.changes.map(change => conflict && otherChanges.some(other => other.id === change.id) ? { ...change, status: 'Conflict' as const } : change), nextChange];
   const recipients = review.recipients.map(person => person.id === input.reviewerId ? { ...person, status: 'Reviewing' as const } : person);
-  return withReview(session, { ...review, phase: 'Supplier review', closed: false, recipients, changes, activity: [`${input.reviewerName} saved a ${input.kind.toLowerCase()} proposal · round ${review.round}`, ...review.activity] });
+  return withReview(session, { ...review, phase: review.phase === 'Legal review' ? 'Legal review' : 'Supplier review', closed: false, recipients, changes, activity: [`${input.reviewerName} saved a ${input.kind.toLowerCase()} proposal · round ${review.round}`, ...review.activity] });
 }
 
 export function addSupplierReviewComment(session: NegotiationSession, comment: Omit<SupplierReviewComment, 'id' | 'round' | 'audience'>): NegotiationSession {
   const review = session.supplierReview;
-  if (!review?.inviteActive || review.closed || review.phase !== 'Supplier review' || !comment.text.trim()) return session;
-  const next: SupplierReviewComment = { ...comment, id: `comment-${Date.now()}`, round: review.round, audience: 'Supplier-visible' };
-  return withReview(session, { ...review, comments: [...review.comments, next], recipients: review.recipients.map(person => person.id === comment.authorId ? { ...person, status: 'Reviewing' as const } : person), activity: [`${comment.authorName} commented on ${comment.clauseName} · round ${review.round}`, ...review.activity] });
+  if (!review?.inviteActive || review.closed || review.phase === 'In DAG' || !comment.text.trim()) return session;
+  const next: SupplierReviewComment = { ...comment, id: `comment-${Date.now()}-${Math.random().toString(36).slice(2,7)}`, round: review.round, audience: 'Supplier-visible' };
+  return withReview(session, { ...review, comments: [...review.comments, next], recipients: review.recipients.map(person => person.id === comment.authorId && person.status !== 'Submitted' ? { ...person, status: 'Reviewing' as const } : person), activity: [`${comment.authorName} commented on ${comment.clauseName} · round ${review.round}`, ...review.activity] });
 }
 
 export function addInternalReviewNote(session: NegotiationSession, authorName: string, text: string, clauseId = 'general', clauseName = 'Internal review'): NegotiationSession {
@@ -31,32 +31,16 @@ export function addInternalReviewNote(session: NegotiationSession, authorName: s
 
 export function submitSupplierContribution(session: NegotiationSession, reviewerId: string): NegotiationSession {
   const review = session.supplierReview;
-  if (!review?.inviteActive || review.closed || review.phase !== 'Supplier review') return session;
+  if (!review?.inviteActive || review.closed || review.phase === 'In DAG') return session;
   const person = review.recipients.find(item => item.id === reviewerId);
   if (!person) return session;
   return withReview(session, { ...review, recipients: review.recipients.map(item => item.id === reviewerId ? { ...item, status: 'Submitted' as const } : item), activity: [`${person.name} submitted their review · round ${review.round}`, ...review.activity] });
 }
 
-export function closeSupplierReviewRound(session: NegotiationSession): NegotiationSession {
-  const review = session.supplierReview;
-  if (!review?.inviteActive || review.closed || review.phase !== 'Supplier review') return session;
-  const submitted = new Set(review.recipients.filter(person => person.status === 'Submitted').map(person => person.id));
-  const changes = review.changes.map(change => change.round === review.round ? { ...change, pendingAtClosure: !submitted.has(change.reviewerId) } : change);
-  const pendingNames = review.recipients.filter(person => !submitted.has(person.id)).map(person => person.name);
-  return withReview(session, { ...review, phase: 'Buyer review', closed: true, changes, recipients: review.recipients.map(person => submitted.has(person.id) ? person : { ...person, status: 'Pending submission' as const }), activity: [`Buyer closed round ${review.round}${pendingNames.length ? ` · saved contributions from ${pendingNames.join(', ')} kept as pending` : ''}`, ...review.activity] });
-}
-
-export function reopenSupplierReviewRound(session: NegotiationSession): NegotiationSession {
-  const review = session.supplierReview;
-  if (!review?.inviteActive || !review.closed || review.phase === 'In DAG') return session;
-  const nextRound = review.round + 1;
-  return withReview(session, { ...review, phase: 'Supplier review', closed: false, round: nextRound, recipients: review.recipients.map(person => ({ ...person, status: 'Invited' as const })), activity: [`Buyer reopened supplier review · round ${nextRound}`, ...review.activity] });
-}
-
 export function sendSupplierChangeToLegal(session: NegotiationSession, changeId: string, note: string): NegotiationSession {
   const review = session.supplierReview;
   const change = review?.changes.find(item => item.id === changeId);
-  if (!review || !review.closed || !['Buyer review', 'Legal review'].includes(review.phase) || !change || !note.trim()) return session;
+  if (!review || !review.inviteActive || review.phase === 'In DAG' || !change || !note.trim()) return session;
   return withReview(session, { ...review, phase: 'Legal review', changes: review.changes.map(item => item.id === changeId ? { ...item, status: 'Legal review', legalNote: note.trim(), legalReviewed: false, legalApproved: false } : item), activity: [`${change.clauseName} sent to Legal for a contract-specific exception review`, ...review.activity] });
 }
 
@@ -66,31 +50,31 @@ export function decideSupplierException(session: NegotiationSession, changeId: s
   if (!review || change?.status !== 'Legal review' || !note.trim()) return session;
   const status: SupplierReviewChange['status'] = approved ? 'Legal approved' : 'Needs buyer';
   const changes = review.changes.map(item => item.id === changeId ? { ...item, status, legalNote: note.trim(), legalReviewed: true, legalApproved: approved, ...(legalWording?.trim() ? { buyerReply: legalWording.trim() } : {}) } : item);
-  const phase = changes.some(item => ['Awaiting supplier', 'Countered'].includes(item.status)) ? 'Awaiting supplier' : changes.some(item => item.status === 'Legal review') ? 'Legal review' : 'Buyer review';
+  const phase = changes.some(item => item.status === 'Legal review') ? 'Legal review' : 'Supplier review';
   return withReview(session, { ...review, phase, changes, activity: [`Legal ${approved ? 'approved an exception for this contract' : 'returned guidance to Buyer'} · ${change.clauseName}`, ...review.activity] });
 }
 
 export function decideSupplierChange(session: NegotiationSession, changeId: string, decision: 'accept' | 'reject' | 'counter', buyerReply = ''): NegotiationSession {
   const review = session.supplierReview;
   const change = review?.changes.find(item => item.id === changeId);
-  if (!review || !review.closed || !['Buyer review', 'Legal review', 'Awaiting supplier'].includes(review.phase) || !change || ['Conflict', 'Legal review'].includes(change.status)) return session;
+  if (!review?.inviteActive || review.phase === 'In DAG' || !change || ['Conflict', 'Legal review'].includes(change.status)) return session;
   if (decision === 'counter' && !buyerReply.trim()) return session;
+  if (decision === 'accept' && legalControlledChange(change) && !change.legalApproved) return session;
   if (decision === 'accept' && change.legalReviewed && !change.legalApproved) return session;
-  if (decision === 'accept' && change.status === 'Legal approved' && !change.legalNote) return session;
   const status = decision === 'accept' ? 'Accepted' : decision === 'reject' ? 'Awaiting supplier' : 'Countered';
   const reply = decision === 'accept' ? change.proposed : decision === 'reject' ? change.original : buyerReply.trim();
-  const remaining = review.changes.filter(item => item.id !== changeId);
-  const phase = decision !== 'accept' ? 'Awaiting supplier' : remaining.some(item => ['Awaiting supplier', 'Countered'].includes(item.status)) ? 'Awaiting supplier' : remaining.some(item => item.status === 'Legal review') ? 'Legal review' : 'Buyer review';
+  const changes = review.changes.map(item => item.id === changeId ? { ...item, status, buyerReply: reply } : item);
+  const phase = changes.some(item => item.status === 'Legal review') ? 'Legal review' : 'Supplier review';
   const acceptedText = decision === 'accept' ? change.proposed : undefined;
   const clauses = acceptedText === undefined ? session.clauses : session.clauses.map(clause => clause.id === change.clauseId && change.kind !== 'Remove' ? { ...clause, resolved: acceptedText } : clause);
   const resolvedTerms = decision === 'accept' && change.target === 'Term' && change.termKey ? { ...review.resolvedTerms, [change.termKey]: change.proposed } : review.resolvedTerms;
-  return { ...session, clauses, supplierReview: { ...review, phase, changes: review.changes.map(item => item.id === changeId ? { ...item, status, buyerReply: reply } : item), ...(resolvedTerms ? { resolvedTerms } : {}), activity: [`Buyer ${decision === 'accept' ? 'accepted' : decision === 'reject' ? 'rejected' : 'countered'} ${change.clauseName}`, ...review.activity] } };
+  return { ...session, clauses, supplierReview: { ...review, phase, changes, ...(resolvedTerms ? { resolvedTerms } : {}), activity: [`Buyer ${decision === 'accept' ? 'accepted' : decision === 'reject' ? 'rejected' : 'countered'} ${change.clauseName}`, ...review.activity] } };
 }
 
 export function selectSupplierConflictProposal(session: NegotiationSession, changeId: string): NegotiationSession {
   const review = session.supplierReview;
   const chosen = review?.changes.find(item => item.id === changeId && item.status === 'Conflict');
-  if (!review || !review.closed || review.phase !== 'Buyer review' || !chosen) return session;
+  if (!review?.inviteActive || review.phase === 'In DAG' || !chosen) return session;
   const changes = review.changes.map(item => item.round === chosen.round && item.clauseId === chosen.clauseId && item.status === 'Conflict'
     ? { ...item, status: item.id === changeId ? 'Needs buyer' as const : 'Superseded' as const, buyerReply: item.id === changeId ? 'Selected by Buyer for triage' : 'Not selected due to conflicting supplier proposals' }
     : item);
@@ -101,22 +85,23 @@ export function confirmBuyerResponse(session: NegotiationSession, reviewerId: st
   const review = session.supplierReview;
   const change = review?.changes.find(item => item.id === changeId);
   const reviewer = review?.recipients.find(item => item.id === reviewerId);
-  if (!review?.inviteActive || review.phase !== 'Awaiting supplier' || !change || !reviewer || !['Awaiting supplier', 'Countered'].includes(change.status)) return session;
-  const allConfirmed = review.changes.filter(item => ['Awaiting supplier', 'Countered'].includes(item.status)).every(item => item.id === changeId || item.status === 'Confirmed');
-  const status = allConfirmed ? 'Ready for DAG' : 'Awaiting supplier';
+  if (!review?.inviteActive || review.phase === 'In DAG' || !change || !reviewer || !['Awaiting supplier', 'Countered'].includes(change.status)) return session;
   const agreedText = change.status === 'Countered' ? (change.buyerReply ?? change.original) : change.original;
   const clauses = change.target === 'Term' ? session.clauses : session.clauses.map(clause => clause.id === change.clauseId ? { ...clause, resolved: agreedText } : clause);
   const resolvedTerms = change.target === 'Term' && change.termKey ? { ...review.resolvedTerms, [change.termKey]: agreedText } : review.resolvedTerms;
   const changes = review.changes.map(item => item.id === changeId ? { ...item, status: 'Confirmed' as const } : item);
-  const phase = status === 'Ready for DAG' ? (changes.some(item => item.status === 'Legal review') ? 'Legal review' : 'Buyer review') : status;
+  const phase = changes.some(item => item.status === 'Legal review') ? 'Legal review' : 'Supplier review';
   return { ...session, clauses, supplierReview: { ...review, phase, changes, ...(resolvedTerms ? { resolvedTerms } : {}), activity: [`${reviewer.name} confirmed the Buyer response for ${change.clauseName}`, ...review.activity] } };
 }
 
 export function legalControlledChange(change: SupplierReviewChange): boolean {
   if (change.target === 'Term' && change.termKey !== 'law') return false;
   if (change.kind === 'Add') return true;
-  const clause = LIBRARY_CLAUSES.find(item => item.id === change.clauseId || item.name.toLowerCase() === change.clauseName.toLowerCase());
+  const normalize = (value: string) => value.replace(/^\s*\d+\.\s*/, '').trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ');
+  const clauseName = normalize(change.clauseName);
+  const clause = LIBRARY_CLAUSES.find(item => item.id === change.clauseId || normalize(item.name) === clauseName);
   if (!clause) return true;
+  if (clause.family === 'Commercial') return false;
   if (change.kind === 'Remove') return true;
   const approved = [clause.standard, ...clause.fallbacks].map(text => text.trim());
   if (change.target === 'Term' && change.termKey === 'law') return !approved.some(wording => wording.toLowerCase().includes(change.proposed.trim().toLowerCase()));
@@ -125,7 +110,8 @@ export function legalControlledChange(change: SupplierReviewChange): boolean {
 
 export function supplierReviewCanGoToDag(session: NegotiationSession): boolean {
   const review = session.supplierReview;
-  if (!review?.inviteActive || !review.closed || !['Buyer review', 'Ready for DAG'].includes(review.phase)) return false;
+  if (!review?.inviteActive || review.phase === 'In DAG') return false;
+  if (!review.recipients.length || !review.recipients.every(person => person.status === 'Submitted')) return false;
   return review.changes.every(change => ['Accepted', 'Confirmed', 'Superseded'].includes(change.status));
 }
 

@@ -23,9 +23,9 @@ export const PERSONA_SPECS: Record<Persona, Spec> = {
     notifications: ["Obligation", "Renewal", "Price sheet", "Outline agreement", "Request", "System"],
   },
   Supplier: {
-    description: "External supplier view: redlines, signatures, obligations",
-    home: "Your open redlines, signature requests and obligations to evidence",
-    allowed: ["/", "/negotiation", "/signature", "/my-contracts", "/manage", "/repository", "/close-out", "/price-sheet", "/outline-agreements", "/obligations", "/consumption", "/notifications", "/help"],
+    description: "External supplier view: contract reviews, signatures and obligations",
+    home: "Your contract reviews, signature requests and obligations to evidence",
+    allowed: ["/", "/supplier-review", "/negotiation", "/signature", "/my-contracts", "/manage", "/repository", "/close-out", "/price-sheet", "/outline-agreements", "/obligations", "/consumption", "/notifications", "/help"],
     notifications: ["Signature", "Obligation", "Price sheet"],
   },
 };
@@ -41,7 +41,7 @@ const g = (label: string, description: string, icon: NavGroup["icon"], to: strin
 const PERSONA_NAV: Record<Exclude<Persona, "Buyer">, NavGroup[]> = {
   Legal: [g("My work", "Contracts waiting on Legal", Home, "/"), g("Contracts", "All contracts", FileText, "/repository"), g("Templates", "Configure contract templates", BookOpen, "/templates"), g("Clause library", "Approve clause wording", BookOpen, "/clauses")],
   Ops: [g("My work", "Deadlines waiting on you", Home, "/"), { ...g("Obligations & consumption", "Evidence, due dates and consumption", ListChecks, "/obligations"), tabs: OBLIGATION_TABS }, g("Price sheets", "Upload and maintain prices", Tags, "/price-sheet"), g("Outline agreements", "OLAs, releases and consumption", ScrollText, "/outline-agreements")],
-  Supplier: [g("My work", "Waiting on your organisation", Home, "/"), g("Negotiations", "Review shared terms", PenTool, "/negotiation"), g("Signatures", "Your signature requests", CheckSquare, "/signature"), g("My contracts", "Agreements and obligations", FileText, "/my-contracts"), g("Outline agreements", "Your agreements and purchase orders", Tags, "/outline-agreements")],
+  Supplier: [g("My work", "Waiting on your organisation", Home, "/"), g("Supplier reviews", "Review shared contracts and comment", FileText, "/supplier-review/C-1001"), g("Signatures", "Your signature requests", CheckSquare, "/signature"), g("My contracts", "Agreements and obligations", FileText, "/my-contracts"), g("Outline agreements", "Your agreements and purchase orders", Tags, "/outline-agreements")],
 };
 
 /** Menu for the persona: Buyer gets the full journey, others a job-named menu. */
@@ -100,7 +100,7 @@ export function supplierSharedContracts<T extends { supplier: string; stage: str
 const perspectives = (): Record<Exclude<Persona, "Buyer">, [string, string][]> => ({
   Legal: [["/contract-creation", "Propose changes, return to Procurement or validate the submitted version."], ["/authoring", "Propose changes, return to Procurement or validate the submitted version."], ["/approvals", "Record the Legal review decision; signature setup stays with the Buyer."], ["/signature", "Sign as the company signatory when the packet reaches you."], ["/approvals-signature", "Record Legal decisions and company signatures."], ["/", "Contracts waiting on Legal."]],
   Ops: [["/requests", "Raise new requests; triage and approvals stay with the Buyer."], ["/suppliers", "Keep supplier details current and follow performance."], ["/obligations", "Track obligations, evidence and due dates."], ["/renewals", "Watch notice dates and flag renewals."], ["/price-sheet", "Upload price sheets and follow validity and due dates."], ["/", "Operational deadlines across the portfolio."]],
-  Supplier: [["/negotiation", `Respond to redlines as ${SUPPLIER_ORG}.`], ["/signature", `Sign as ${SUPPLIER_ORG} — company-side actions are hidden.`], ["/", `Your work as ${SUPPLIER_ORG}.`], ["", `You only see ${SUPPLIER_ORG} contracts and records.`]],
+  Supplier: [["/supplier-review", `Review shared contracts as ${SUPPLIER_ORG}.`], ["/signature", `Sign as ${SUPPLIER_ORG} — company-side actions are hidden.`], ["/", `Your work as ${SUPPLIER_ORG}.`], ["", `You only see ${SUPPLIER_ORG} contracts and records.`]],
 });
 
 export function perspectiveFor(persona: Persona, path: string) {

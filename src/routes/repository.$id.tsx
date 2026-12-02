@@ -279,7 +279,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
   return (
     <>
       <Link to="/my-contracts" className="mb-3 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft className="size-3.5" />Contracts / {row.id}</Link>
-      {!lifecycleRecord && <WaitingOnStrip waiting={waitingForRow(row, context)} onAction={() => { const w = waitingForRow(row, context); window.location.assign(w.party === "Legal" || row.stage === "Authoring" ? `/contract-creation?contractId=${row.id}` : w.next === "Review obligations" ? "/obligations" : ["Approval", "Signature"].includes(row.stage) ? "/approvals-signature" : `/contract-creation?step=negotiation&contractId=${row.id}`); }} />}
+      {!lifecycleRecord && <WaitingOnStrip waiting={waitingForRow(row, context)} onAction={() => { const w = waitingForRow(row, context); window.location.assign(w.party === "Legal" || row.stage === "Authoring" ? `/contract-creation?contractId=${row.id}` : w.next === "Review obligations" ? "/obligations" : ["Approval", "Signature"].includes(row.stage) ? "/approvals-signature" : `/contract-creation?step=supplier-review&contractId=${row.id}`); }} />}
       <section className="mb-5 overflow-hidden rounded-md border bg-card">
         <div className="flex flex-wrap items-start justify-between gap-4 p-5 pb-4">
           <div className="min-w-0">
@@ -295,7 +295,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {!lifecycleRecord && <Button disabled={busy} onClick={review}>{busy?<HandshakeLoader size="sm" />:<Sparkles className="size-4"/>}{busy ? "Reviewing…" : "Review with Connect"}</Button>}
-            {["Authoring", "Negotiation", "Approval"].includes(row.stage) && <Button asChild variant="outline"><Link to="/contract-creation" search={{ contractId: row.id, step: row.draft && row.stage === "Authoring" ? "authoring" : "negotiation" }}><PenTool className="size-4" />Continue in Create</Link></Button>}
+            {["Authoring", "Negotiation", "Approval"].includes(row.stage) && <Button asChild variant="outline"><Link to="/contract-creation" search={{ contractId: row.id, step: row.draft && row.stage === "Authoring" ? "authoring" : "supplier-review" }}><PenTool className="size-4" />Continue in Create</Link></Button>}
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="More actions"><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -573,7 +573,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
           <div className="grid gap-4 md:grid-cols-2 text-sm">
             <div className="rounded-sm border bg-card p-4"><h3 className="mb-1 font-semibold">Approval</h3><p className="text-muted-foreground">{approval ? `${approval.events.length} decision event(s) recorded` : "No approval round in this session"}</p></div>
             <div className="rounded-sm border bg-card p-4"><h3 className="mb-1 font-semibold">Signature</h3><p className="text-muted-foreground">{packet ? `Executed ${packet.executionDate ?? ""}` : (c?.executionDate ? `Executed ${c.executionDate}` : "Not executed")}</p></div>
-            <div className="rounded-sm border bg-card p-4"><h3 className="mb-1 font-semibold">Negotiation</h3><p className="text-muted-foreground">{negotiation ? "Negotiation workspace available" : "No open negotiation"}</p></div>
+            <div className="rounded-sm border bg-card p-4"><h3 className="mb-1 font-semibold">Supplier review</h3><p className="text-muted-foreground">{negotiation?.supplierReview ? "Supplier review is available" : "No supplier review activity yet"}</p></div>
           </div>
         </TabsContent>
         <TabsContent value="activity">
