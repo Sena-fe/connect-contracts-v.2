@@ -48,6 +48,8 @@ import {
   newApprovalRecord,
   negotiationSnapshot,
   handoffNegotiation,
+  approvalEvent,
+  releaseLegalStage,
   type RepositoryState,
   type SignaturePacket,
   type ApprovalRecord,
@@ -211,7 +213,41 @@ export function RequestProvider({ children }: { children: ReactNode }) {
     const next = handoffNegotiation(session);
     if (next === session) return false;
     const draft = drafts.find(d => d.id === id);
-    const approval = newApprovalRecord(next, draft, prices);
+    const generated = newApprovalRecord(next, draft, prices);
+    const earlyApproval = approvalOverrides.find(record => record.id === id && record.phase === 'Request');
+    let approval = generated;
+    if (earlyApproval) {
+      const basis = draft ? { origin:draft.origin, supplier:draft.supplier, value:draft.value, start:draft.start, end:draft.end, category:draft.category ?? '', subcategory:draft.subcategory ?? '', zone:draft.zone ?? '', paymentDays:draft.paymentDays } : undefined;
+      const fields = ['origin','supplier','value','start','end','category','subcategory','zone','paymentDays'] as const;
+      const materialChange = Boolean(basis && earlyApproval.approvalBasis && fields.some(field => basis[field] !== earlyApproval.approvalBasis?.[field]));
+      const priorReviewers = earlyApproval.reviewers.filter(reviewer => !reviewer.role.startsWith('Legal'));
+      const finalReviewers = generated.reviewers.filter(reviewer => !reviewer.role.startsWith('Legal')).map(reviewer => {
+        const prior = priorReviewers.find(item => item.role === reviewer.role);
+        return { ...reviewer, ...(prior ? { who:prior.who, status:materialChange?'Pending':prior.status, note:materialChange?'':prior.note } : {}) };
+      });
+      const legalReviewer = generated.reviewers.find(reviewer => reviewer.role.startsWith('Legal'));
+      const version = earlyApproval.version + 1;
+      const resetNote = materialChange ? 'Mandatory request fields changed; earlier approvals were reset.' : 'Earlier approvals retained for the supplier-reviewed version.';
+      approval = releaseLegalStage({
+        ...generated,
+        source:'Contract',
+        phase:'Contract',
+        requestSummary:earlyApproval.requestSummary,
+        ...(basis ? { approvalBasis:basis } : {}),
+        version,
+        legalReleaseReady:generated.legalReleaseReady,
+        status:'In review',
+        reason:`Supplier-reviewed contract submitted. Legal is released after all earlier approvals. ${resetNote}`,
+        reviewers:[...finalReviewers, ...(legalReviewer ? [{ ...legalReviewer, status:'Waiting' as const }] : [])],
+        submissions:[...earlyApproval.submissions,{version,note:`Supplier-reviewed final contract · ${resetNote}`,phase:'Contract',document:generated.document,...(generated.content?{content:generated.content}:{})}],
+        events:earlyApproval.events,
+        supportingDocuments:draft?.supportingDocuments ?? [],
+        signers:[],
+      });
+      approval = approvalEvent(approval, earlyApproval.owner, materialChange ? 'Supplier-reviewed contract submitted · prior approvals reset' : 'Supplier-reviewed contract submitted · request approvals retained', resetNote);
+    } else {
+      approval = releaseLegalStage({ ...generated, supportingDocuments:draft?.supportingDocuments ?? [] });
+    }
     saveNegotiation(next);
     setApprovalOverrides(current => [approval, ...current.filter(a => a.id !== id)]);
     return true;

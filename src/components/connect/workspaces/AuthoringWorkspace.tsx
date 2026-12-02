@@ -13,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import { Switch } from '@/components/ui/switch';
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group';
 import { PricingVolumeEditor } from '@/components/connect/PricingVolumeEditor';
@@ -22,7 +23,7 @@ import { docxText } from '@/lib/docx-text';
 import { extractTerms } from '@/lib/lifecycle-gaps';
 import { consumeContractCreation } from '@/lib/contract-creation-start';
 import { toast } from 'sonner';
-import { Pencil, Plus, X, Save, Download, Sparkles, ArrowUp, ArrowDown, RotateCcw, Send, Check, ChevronLeft, ChevronRight, History, Lightbulb, FileText, ExternalLink, MessageSquare, Mail, Clock3, Paperclip, Bold, Italic, Underline, List, ListOrdered, Copy, Users } from 'lucide-react';
+import { Pencil, Plus, X, Save, Download, Sparkles, ArrowUp, ArrowDown, RotateCcw, Send, Check, ChevronLeft, ChevronRight, History, Lightbulb, FileText, ExternalLink, MessageSquare, Mail, Clock3, Paperclip, Bold, Italic, Underline, List, ListOrdered, Copy, Users, TriangleAlert } from 'lucide-react';
 import { Pill } from '@/components/connect/primitives';
 import { Button } from '@/components/ui/button';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -30,7 +31,7 @@ import { ShieldCheck, Scale } from 'lucide-react';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { LibraryClausePicker } from '@/components/connect/LibraryClausePicker';
 import type { LibraryClause } from '@/data/contracts';
-import { CONTRACTS, LEGAL_ENTITIES, CONTRACT_OWNERS, SUPPLIERS, SUPPLIER_PROFILES, TEMPLATES, REQUIRED_CLAUSE_NAMES, RICH_CLAUSE_PREFIX, clausePlainText, authoringErrors, authoringFindings, draftContent, draftTemplateClauses, isCommercial, newAuthoringDraft, newNegotiation, saveDraftVersion, sendAuthoringDraft, sendDraftToLegal, validateDraftByLegal, isLegalValidated, suggestedPaymentDays, CURRENCIES, simulateAI, fmtMoney, type ApprovalRecord, type AuthoringDraft, type DraftClause, type NegotiationSession, type SupplierReviewState } from '@/data/contracts';
+import { CONTRACTS, LEGAL_ENTITIES, CONTRACT_OWNERS, SUPPLIERS, SUPPLIER_PROFILES, TEMPLATES, REQUIRED_CLAUSE_NAMES, RICH_CLAUSE_PREFIX, approvalRoute, approvalEvent, clausePlainText, authoringErrors, authoringFindings, draftContent, draftTemplateClauses, isCommercial, newAuthoringDraft, newNegotiation, saveDraftVersion, sendAuthoringDraft, sendDraftToLegal, validateDraftByLegal, isLegalValidated, suggestedPaymentDays, CURRENCIES, simulateAI, fmtMoney, type ApprovalRecord, type ApprovalRequestField, type ApprovalRequestSummary, type AuthoringDraft, type DraftClause, type NegotiationSession, type SupplierReviewState } from '@/data/contracts';
 import { CONTRACT_CATEGORY_GROUPS, CONTRACT_ZONE_GROUPS } from '@/data/contract-setup-options';
 import { useRequests } from '@/components/connect/RequestContext';
 import { returnDraftToProcurement } from '@/lib/legal-review';
@@ -51,6 +52,28 @@ type SupplierReviewer = { name: string; role: string; email: string; selected: b
 function ClauseInsertion({ onClick, active = false, affordance = 'Add a New Clause' }: { onClick: () => void; active?: boolean; affordance?: string }) {
   const reveal = active ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0 group-hover/add:translate-y-0 group-hover/add:opacity-100';
   return <div className="group/add relative z-10 -my-1 flex h-3 items-center justify-center"><div className={`absolute inset-x-0 top-1/2 border-t border-primary/50 transition-opacity ${active ? 'opacity-100' : 'opacity-0 group-hover/add:opacity-100 group-focus-within/add:opacity-100'}`} /><button type="button" onClick={onClick} className={`relative inline-flex items-center gap-1 rounded-full border border-primary/40 bg-background px-3 py-1 font-sans text-[11px] font-medium text-primary shadow-sm transition-[transform,opacity,background-color] duration-150 hover:bg-primary-soft focus-visible:translate-y-0 focus-visible:opacity-100 ${reveal}`}><Plus className="size-3" />{affordance}</button></div>;
+}
+function SupportingDocumentsSection({ documents, onAdd, onRemove, highlightMissing }: {
+  documents:NonNullable<AuthoringDraft['supportingDocuments']>;
+  onAdd:(category:NonNullable<AuthoringDraft['supportingDocuments']>[number]['category'],files:FileList|null)=>void;
+  onRemove:(id:string)=>void;
+  highlightMissing:boolean;
+}) {
+  const optionalCategories=['Supplier emails','Legal emails','Email approvals','Other'] as const;
+  const deckCount=documents.filter(file=>file.category==='Negotiation deck').length;
+  return <section data-dag-field="negotiation-deck" className={`border-t pt-6 ${highlightMissing&&!deckCount?'rounded-sm bg-unfavorable-soft/30 outline outline-1 outline-unfavorable/70 outline-offset-2':''}`}>
+    <h3 className="text-sm font-semibold">Negotiation deck <span className="text-unfavorable">*</span></h3>
+    <p className="mt-1 text-xs text-muted-foreground">Required to start early DAG approvals. You can add it during Contract setup.</p>
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
+      <div><p className="text-sm font-medium">Negotiation Deck</p><p className="text-xs text-muted-foreground">{deckCount?`${deckCount} file${deckCount===1?'':'s'} attached`:'Attach the deck used to align stakeholders.'}</p></div>
+      <label className="cursor-pointer rounded-md border px-3 py-2 text-xs font-medium hover:bg-muted focus-within:ring-2 focus-within:ring-ring">{deckCount?'Add another':'Add deck'}<input className="sr-only" type="file" multiple aria-label="Add Negotiation Deck" onChange={event=>{onAdd('Negotiation deck',event.currentTarget.files);event.currentTarget.value='';}}/></label>
+    </div>
+    <details className="mt-3 rounded-md border px-3 py-2">
+      <summary className="cursor-pointer text-sm font-medium">Add other supporting documents <span className="font-normal text-muted-foreground">(optional)</span></summary>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">{optionalCategories.map(category=>{const count=documents.filter(file=>file.category===category).length;return <label key={category} className="flex cursor-pointer items-center justify-between gap-3 rounded-md bg-muted/30 px-3 py-2 text-xs"><span>{category}{count>0&&<span className="ml-2 text-muted-foreground">{count} attached</span>}</span><span className="shrink-0 rounded border bg-background px-2 py-1">Add<input className="sr-only" type="file" multiple aria-label={`Add ${category.toLowerCase()}`} onChange={event=>{onAdd(category,event.currentTarget.files);event.currentTarget.value='';}}/></span></label>;})}</div>
+    </details>
+    {documents.length>0&&<ul aria-label="Attached supporting documents" className="mt-3 divide-y rounded-md border">{documents.map(file=><li key={file.id} className="flex min-w-0 items-center gap-3 p-2.5"><FileText className="size-4 shrink-0 text-primary"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium">{file.name}</span><span className="text-[11px] text-muted-foreground">{file.category} · {(file.size/1024/1024).toFixed(1)} MB</span></span><Button type="button" size="icon" variant="ghost" className="size-7" aria-label={`Remove ${file.name}`} onClick={()=>onRemove(file.id)}><X className="size-3.5"/></Button></li>)}</ul>}
+  </section>;
 }
 function DraftCompletionOverlay({ draft, templateName, legalPending }: { draft: AuthoringDraft; templateName?: string; legalPending: boolean }) {
   return <div className="fixed inset-0 z-[80] grid place-items-center overflow-hidden bg-background/90 p-3 backdrop-blur-sm animate-in fade-in duration-300 sm:p-6">
@@ -74,11 +97,9 @@ const STEPS = [
   { id: 'clauses', title: 'Scope & clauses', hint: 'Describe the work, tune the clauses.' },
   { id: 'legal', title: 'Legal validation', hint: 'Legal checks the saved version before it leaves the company.' },
   { id: 'review', title: 'Supplier pre-review', hint: 'Share the current draft with your supplier or confirm you are ready to proceed.' },
-  { id: 'supporting', title: 'Supporting documents', hint: 'Add the evidence the DAG reviewers need before approval starts.' },
 ] as const;
-type StepId = (typeof STEPS)[number]['id'];
-const REQUIRED_DAG_DOCUMENTS = ['Negotiation deck', 'Supplier emails'] as const;
-const missingDagDocuments = (documents: AuthoringDraft['supportingDocuments']) => REQUIRED_DAG_DOCUMENTS.filter(category => !documents?.some(document => document.category === category));
+type StepId = (typeof STEPS)[number]['id'] | 'supporting';
+const REQUIRED_DAG_DOCUMENTS = ['Negotiation deck'] as const;
 const fmtAmount = (raw: string) => { if (!raw) return ''; const [i, d] = raw.split('.'); const int = (i ?? '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ','); return d !== undefined ? `${int}.${d}` : int; };
 const parseAmount = (text: string) => { const clean = text.replace(/[^0-9.]/g, ''); const [i, ...rest] = clean.split('.'); return rest.length ? `${i}.${rest.join('').slice(0, 2)}` : (i ?? ''); };
 const TEMPLATE_BLURB: Record<string, string> = { MSA: 'Long-term services framework', SOW: 'Specific project under an MSA', NDA: 'Protect confidential info', DPA: 'Personal-data processing' };
@@ -171,7 +192,7 @@ function InlineClauseEditor({ title, value, onChange }: { title: string; value: 
 
 export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, initialStep = 'type', initialClause = '' }: { requestId?: string | undefined; draftId?: string | undefined; onOpenSupplierReview?: (id: string) => void; initialStep?: StepId; initialClause?: string | undefined }) {
   const reactId = useId();
-  const { requests, drafts, saveDraft, library, saveClause, saveApproval, negotiations, saveNegotiation } = useRequests(); const { persona } = usePersona();
+  const { requests, drafts, saveDraft, library, saveClause, saveApproval, approvals, negotiations, saveNegotiation } = useRequests(); const { persona } = usePersona();
   const navigate = useNavigate();
   const me = PERSONA_OWNER[persona] ?? persona;
   const myClauses = library.filter(c => c.owner === me && ['Personal', 'Proposed', 'Rejected', 'Approved'].includes(c.status) && c.activity.some(a => a.startsWith('Saved to my clauses')));
@@ -183,7 +204,7 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, i
     const existing = drafts.find(d => d.id === draftId || (requestId && d.requestId === requestId));
     if (existing) return existing;
     const fresh = newAuthoringDraft(requestId ? `D-${requestId}` : `CW-${reactId.replace(/[^a-z0-9]/gi, '').toUpperCase()}`, intake, approvedLibrary);
-    return { ...fresh, owner: me, createdBy: me, contractEditors: [], scope: fresh.scope || STARTER_SCOPE, ...(requestId ? {} : { title: 'New contract', supplier: '', entity: '', legalEntities: [], value: '', start: '', end: '', businessNeed: '', category: '', subcategory: '', zone: '', country: '', parentSupplier: '', businessUnit: '', costCenter: '', requiredSignatureDate: '', sourcingEvent: '', parentId: '' }) };
+    return { ...fresh, owner: me, createdBy: me, contractEditors: [], scope: fresh.scope || STARTER_SCOPE, ...(requestId ? {} : { title: 'New Contract', supplier: '', entity: '', legalEntities: [], value: '', start: '', end: '', businessNeed: '', category: '', subcategory: '', zone: '', country: '', parentSupplier: '', businessUnit: '', costCenter: '', requiredSignatureDate: '', sourcingEvent: '', parentId: '' }) };
   });
   const initialTemplateType = TEMPLATES.find(t => t.id === draft.templateId)?.type ?? 'MSA';
   const [step, setStep] = useState<StepId>(persona === 'Legal' ? 'legal' : initialStep);
@@ -203,6 +224,9 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, i
   const [addReviewerOpen, setAddReviewerOpen] = useState(false);
   const [rememberReviewer, setRememberReviewer] = useState(true);
   const [supplierLegalAcknowledged, setSupplierLegalAcknowledged] = useState(false);
+  const [dagPopoverOpen, setDagPopoverOpen] = useState(false);
+  const [dagValidationAttempted, setDagValidationAttempted] = useState(false);
+  const [dagNudgeOpen, setDagNudgeOpen] = useState(false);
   const [dagLegalAcknowledged, setDagLegalAcknowledged] = useState(false);
   const [dagSupplierAcknowledged, setDagSupplierAcknowledged] = useState(false);
   const [legalSkipped, setLegalSkipped] = useState(false);
@@ -235,7 +259,7 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, i
   const clauseRectsBefore = useRef<Map<string, DOMRect> | null>(null);
   const pendingClauseScrollId = useRef<string | null>(null);
   const supplierContactsRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (!requestId || !intake) return; const existing = drafts.find(d => d.requestId === requestId); setDraft(existing ?? { ...newAuthoringDraft(`D-${requestId}`, intake, approvedLibrary), owner: me, createdBy: me }); }, [requestId, intake?.id]);
+  useEffect(() => { if (!requestId || !intake) return; const existing = drafts.find(d => d.requestId === requestId); const next=existing ?? { ...newAuthoringDraft(`D-${requestId}`, intake, approvedLibrary), owner: me, createdBy: me }; setDraft(next); if(!existing)saveDraft(next); }, [requestId, intake?.id]);
   useEffect(() => { if (step === 'clauses' && !draft.scope.trim()) { update({ scope: STARTER_SCOPE }); setScopeEditorRevision(current => current + 1); } }, [step, draft.scope]);
   useLayoutEffect(() => {
     const before = clauseRectsBefore.current;
@@ -328,7 +352,7 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, i
   const docCurrency = currency;
   const pricingPreviewLength = doc.pricingVolume ? doc.pricingVolume.columns.reduce((total, column) => total + column.label.length, 0) + doc.pricingVolume.rows.flat().reduce((total, cell) => total + cell.length, 0) : 0;
   const firstPageCapacity = Math.max(450, 2450 - 520 - doc.title.length - doc.entity.length - doc.supplier.length - clausePlainText(doc.scope).length - pricingPreviewLength);
-  const contractPages = paginatePreviewClauses(doc.clauses, firstPageCapacity);
+  const contractPages = step === 'type' || step === 'terms' ? [[]] : paginatePreviewClauses(doc.clauses, firstPageCapacity);
   const parentAgreements = CONTRACTS.filter(c => c.supplier === draft.supplier && (type === 'SOW' ? c.type === 'MSA' && ['Active', 'Renewal'].includes(c.stage) : c.stage !== 'Request' && c.stage !== 'Authoring'));
   const requiresParentAgreement = ['SOW', 'Amendment'].includes(type);
   const parentAgreementField = <div className="text-sm font-medium sm:col-span-2">Parent agreement{requiresParentAgreement ? <span className="text-unfavorable"> *</span> : <span className="text-xs font-normal text-muted-foreground"> · Optional</span>}<SearchSelect ariaLabel="Parent agreement" placeholder="Search agreements…" className={field} value={draft.parentId} emptyLabel="No parent agreement" options={[{ value: '', label: 'None' }, ...parentAgreements.map(c => ({ value: c.id, label: `${c.id} · ${c.title}` }))]} onChange={v => update({ parentId: v })} /></div>;
@@ -342,8 +366,62 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, i
     clauses: !!clausePlainText(draft.scope).trim() && draft.clauses.length > 0 && draft.clauses.every(c => clausePlainText(c.text).trim()),
     legal: !legalReviewRequired || legalOk || draft.status === 'Negotiation' || Boolean(draft.legalPreReviewSkipped),
     review: draft.status === 'Negotiation' || supplierReviewSkipped || Boolean(draft.supplierReviewSkipped),
-    supporting: missingDagDocuments(draft.supportingDocuments).length === 0,
+    supporting: Boolean(draft.supportingDocuments?.some(document=>document.category==='Negotiation deck')),
   };
+  const currentApproval = approvals.find(record => record.id === draft.id);
+  const requestApprovalRequirements = [
+    { id:'name', label:'Contract name', step:'type' as StepId, missing:!draft.title.trim()||draft.title.trim().toLowerCase()==='new contract' },
+    { id:'supplier', label:'Supplier', step:'type' as StepId, missing:!draft.supplier },
+    { id:'category', label:'Category and subcategory', step:'type' as StepId, missing:!draft.category||!draft.subcategory },
+    { id:'zone', label:'Zone', step:'type' as StepId, missing:!draft.zone },
+    { id:'entity', label:'Buyer legal entity', step:'type' as StepId, missing:!(draft.legalEntities?.length ?? (draft.entity?1:0)) },
+    { id:'term', label:'Effective and end dates', step:'type' as StepId, missing:!draft.start||!draft.end||draft.end<=draft.start },
+    ...(['SOW','Amendment'].includes(type)?[{id:'parent',label:'Parent agreement',step:'type' as StepId,missing:!draft.parentId}]:[]),
+    ...templateQuestions.filter(q=>q.required&&questionVisible(q)).map(q=>({id:`question-${q.id}`,label:q.label,step:'type' as StepId,missing:!templateAnswers[q.id]?.trim()})),
+    ...(commercial?[
+      {id:'value',label:'Committed value',step:'terms' as StepId,missing:!Number(draft.value)||Number(draft.value)<=0},
+      {id:'payment',label:'Payment terms',step:'terms' as StepId,missing:!draft.paymentDays||Number(draft.paymentDays)<=0},
+    ]:[]),
+    { id:'negotiation-deck', label:'Negotiation Deck', step:'type' as StepId, missing:!draft.supportingDocuments?.some(document=>document.category==='Negotiation deck') },
+  ].filter(requirement=>requirement.missing);
+  const dagFieldError = (id:string) => dagValidationAttempted&&requestApprovalRequirements.some(requirement=>requirement.id===id) ? 'rounded-sm bg-unfavorable-soft/40 outline outline-1 outline-unfavorable/70 outline-offset-2' : '';
+  const notProvidedYet = 'Not provided yet';
+  const requestFieldValue = (value:string|number|null|undefined, empty=notProvidedYet) => String(value??'').trim() || empty;
+  const requestPricingRows = draft.pricingVolume?.rows.map(row=>row.map((cell,index)=>`${draft.pricingVolume?.columns[index]?.label??`Column ${index+1}`}: ${requestFieldValue(cell)}`).join(' · ')).filter(row=>row.split(' · ').some(cell=>!cell.endsWith(`: ${notProvidedYet}`))) ?? [];
+  const requestPricingTable = !draft.pricingVolume ? 'Not added yet' : requestPricingRows.length ? `Added · ${requestPricingRows.join(' | ')}` : 'Added · no line items provided yet';
+  const requestSupportingFiles = draft.supportingDocuments?.filter(file=>file.category!=='Negotiation deck').map(file=>`${file.category}: ${file.name}`).join(' · ') || notProvidedYet;
+  const requestPreviewFields:ApprovalRequestField[] = [
+    {section:'Step 1 · Contract Setup',label:'Agreement type',value:requestFieldValue(template?.name??type)},
+    {section:'Step 1 · Contract Setup',label:'Contract name',value:requestFieldValue(draft.title==='New contract'?'':draft.title)},
+    {section:'Step 1 · Contract Setup',label:'Supplier',value:requestFieldValue(draft.supplier)},
+    {section:'Step 1 · Contract Setup',label:'Category',value:requestFieldValue(draft.category)},
+    {section:'Step 1 · Contract Setup',label:'Subcategory',value:requestFieldValue(draft.subcategory)},
+    {section:'Step 1 · Contract Setup',label:'Zone',value:requestFieldValue(draft.zone)},
+    {section:'Step 1 · Contract Setup',label:'Country (optional)',value:requestFieldValue(draft.country)},
+    {section:'Step 1 · Contract Setup',label:'Buyer legal entities',value:requestFieldValue(draft.legalEntities?.join(', ')||draft.entity)},
+    {section:'Step 1 · Contract Setup',label:'Contract owner',value:requestFieldValue(draft.owner)},
+    {section:'Step 1 · Contract Setup',label:'Additional editors (optional)',value:requestFieldValue(draft.contractEditors?.join(', '))},
+    {section:'Step 1 · Contract Setup',label:'Business unit',value:requestFieldValue(draft.businessUnit)},
+    {section:'Step 1 · Contract Setup',label:'Cost center',value:requestFieldValue(draft.costCenter)},
+    {section:'Step 1 · Contract Setup',label:'Parent agreement',value:requiresParentAgreement?requestFieldValue(draft.parentId):'Not applicable'},
+    {section:'Step 1 · Contract Setup',label:'Parent supplier / group (optional)',value:requestFieldValue(draft.parentSupplier)},
+    {section:'Step 1 · Contract Setup',label:'Effective date',value:requestFieldValue(draft.start)},
+    {section:'Step 1 · Contract Setup',label:'End date',value:requestFieldValue(draft.end)},
+    {section:'Step 1 · Contract Setup',label:'Required signature date (optional)',value:requestFieldValue(draft.requiredSignatureDate)},
+    {section:'Step 1 · Contract Setup',label:'Source event reference (optional)',value:requestFieldValue(draft.sourcingEvent)},
+    {section:'Step 1 · Contract Setup',label:'Document source',value:draft.origin==='Supplier paper'?'Supplier paper':'Our paper'},
+    {section:'Step 1 · Contract Setup',label:'Business need (optional)',value:requestFieldValue(draft.businessNeed)},
+    {section:'Step 1 · Contract Setup',label:'Negotiation Deck',value:requestFieldValue(draft.supportingDocuments?.filter(file=>file.category==='Negotiation deck').map(file=>file.name).join(', '))},
+    {section:'Step 1 · Contract Setup',label:'Other supporting documents',value:requestSupportingFiles},
+    ...(templateApplies?templateQuestions.filter(questionVisible).map(question=>({section:'Step 1 · Contract Setup',label:question.label,value:requestFieldValue(templateAnswers[question.id])})):[]),
+    {section:'Step 2 · Commercial Terms',label:'Committed value',value:commercial?(Number(draft.value)>0?`${currency} ${fmtAmount(draft.value)}`:notProvidedYet):'Not applicable'},
+    {section:'Step 2 · Commercial Terms',label:'Currency',value:commercial?requestFieldValue(currency):'Not applicable'},
+    {section:'Step 2 · Commercial Terms',label:'Payment structure',value:commercial?(draft.paymentTiers?.mode==='installments'?'Instalments':draft.paymentTiers?.mode==='early-payment'?'Early-payment discount':'Single term'):'Not applicable'},
+    {section:'Step 2 · Commercial Terms',label:'Payment terms',value:commercial?requestFieldValue(draft.paymentTiers?paymentTiersText(draft.paymentTiers):draft.paymentDays?`${draft.paymentDays} days`:''): 'Not applicable'},
+    {section:'Step 2 · Commercial Terms',label:'Pricing table',value:requestPricingTable},
+    {section:'Step 2 · Commercial Terms',label:'Governing law',value:requestFieldValue(draft.law)},
+    {section:'Step 2 · Commercial Terms',label:'Supplier processes personal data',value:draft.personalData?'Yes':'No'},
+  ];
   const custom = draft.clauses.filter(c => c.position === 'Custom').length;
   const hints: string[] = [
     ...(Number(draft.value) >= 1_000_000 && commercial ? ['Above $1M — Finance approval will be added automatically.'] : []),
@@ -355,25 +433,24 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, i
   const validationDestination: StepId = errors.some(error => /scope|clause/i.test(error)) ? 'clauses' : errors.some(error => /date|value|payment|committed/i.test(error)) ? 'terms' : 'type';
   const validationDestinationTitle = STEPS.find(item => item.id === validationDestination)?.title ?? 'Contract setup';
   const validationSummary = (audience: 'Legal' | 'supplier' | 'DAG') => errors.length > 0 && <div role="alert" aria-live="assertive" className="space-y-3 rounded-md border border-unfavorable/30 bg-unfavorable-soft p-4 text-sm">
-    <div><p className="font-semibold">{audience === 'Legal' ? 'This draft is not ready to send to Legal.' : audience === 'supplier' ? 'This draft is not ready to send to the supplier.' : 'The DAG packet is not ready to submit.'}</p><p className="mt-1 text-muted-foreground">{audience === 'Legal' ? 'Review the items below, then send the email again.' : audience === 'supplier' ? 'Fix these details or choose a supplier contact, then try again.' : 'Add the required negotiation deck and supplier emails before submitting.'}</p></div>
+    <div><p className="font-semibold">{audience === 'Legal' ? 'This draft is not ready to send to Legal.' : audience === 'supplier' ? 'This draft is not ready to send to the supplier.' : 'The DAG packet is not ready to submit.'}</p><p className="mt-1 text-muted-foreground">{audience === 'Legal' ? 'Review the items below, then send the email again.' : audience === 'supplier' ? 'Fix these details or choose a supplier contact, then try again.' : 'Add the required Negotiation Deck before submitting.'}</p></div>
     <ul className="list-disc space-y-1 pl-5">{errors.map(error => <li key={error}>{error}</li>)}</ul>
     {audience !== 'DAG' && <Button type="button" size="sm" variant="outline" onClick={() => { if (audience === 'supplier' && errors.some(error => /contact|email/i.test(error))) supplierContactsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); else goToStep(validationDestination); setErrors([]); }}>{audience === 'supplier' && errors.some(error => /contact|email/i.test(error)) ? 'Review supplier contacts' : `Review ${validationDestinationTitle.toLowerCase()}`}</Button>}
   </div>;
   function update(patch: Partial<AuthoringDraft>) {
-    setDraft(d => {
-      const next = { ...d, ...patch, status: 'Draft' as const };
-      if (Object.hasOwn(patch, 'clauses') || Object.hasOwn(patch, 'templateId') || Object.hasOwn(patch, 'origin')) next.legalPreReviewNotRequired = false;
-      if (Object.hasOwn(patch, 'entity') && !Object.hasOwn(patch, 'country')) {
-        const country = /Brasil/i.test(next.entity) ? 'Brazil' : /Europe/i.test(next.entity) ? 'Germany' : /\(US\)/i.test(next.entity) ? 'United States' : '';
-        next.country = country;
-        next.zone = country === 'Brazil' ? 'SAZ' : country === 'United States' ? 'NAZ' : country ? 'EUR' : '';
-      }
-      if (Object.hasOwn(patch, 'category') && !Object.hasOwn(patch, 'subcategory')) next.subcategory = '';
-      if (!titleEdited && !Object.hasOwn(patch, 'title') && ['supplier', 'templateId', 'start', 'end'].some(key => Object.hasOwn(patch, key))) {
-        next.title = makeContractName(next.supplier, TEMPLATES.find(t => t.id === next.templateId)?.type ?? 'MSA', next.start, next.end);
-      }
-      return next;
-    });
+    const next = { ...draft, ...patch, status: 'Draft' as const };
+    if (Object.hasOwn(patch, 'clauses') || Object.hasOwn(patch, 'templateId') || Object.hasOwn(patch, 'origin')) next.legalPreReviewNotRequired = false;
+    if (Object.hasOwn(patch, 'entity') && !Object.hasOwn(patch, 'country')) {
+      const country = /Brasil/i.test(next.entity) ? 'Brazil' : /Europe/i.test(next.entity) ? 'Germany' : /\(US\)/i.test(next.entity) ? 'United States' : '';
+      next.country = country;
+      next.zone = country === 'Brazil' ? 'SAZ' : country === 'United States' ? 'NAZ' : country ? 'EUR' : '';
+    }
+    if (Object.hasOwn(patch, 'category') && !Object.hasOwn(patch, 'subcategory')) next.subcategory = '';
+    if (!titleEdited && !Object.hasOwn(patch, 'title') && ['supplier', 'templateId', 'start', 'end'].some(key => Object.hasOwn(patch, key))) {
+      next.title = makeContractName(next.supplier, TEMPLATES.find(t => t.id === next.templateId)?.type ?? 'MSA', next.start, next.end);
+    }
+    setDraft(next);
+    saveDraft(next);
     setFindings(null); setErrors([]); setSetupErrors([]);
   }
   function copyAgreement(id: string) {
@@ -395,11 +472,9 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, i
       const terms = extractTerms(file.name, body);
       const template = TEMPLATES.find(t => t.type.toLowerCase() === terms.type.toLowerCase());
       const supplier = SUPPLIERS.find(name => name.toLowerCase() === terms.supplier.toLowerCase()) ?? '';
-      setDraft(current => {
-        const next = { ...current, sourceName: file.name, supplier: supplier || current.supplier, templateId: template?.id ?? current.templateId, value: terms.value || current.value, start: terms.start || current.start, end: terms.end || current.end, law: terms.law || current.law, paymentDays: terms.paymentDays || current.paymentDays, clauses: template ? draftTemplateClauses(template.type, approvedLibrary) : current.clauses, status: 'Draft' as const };
-        next.title = titleEdited && terms.title ? terms.title : makeContractName(next.supplier, TEMPLATES.find(t => t.id === next.templateId)?.type ?? 'MSA', next.start, next.end);
-        return next;
-      });
+      const next = { ...draft, sourceName: file.name, supplier: supplier || draft.supplier, templateId: template?.id ?? draft.templateId, value: terms.value || draft.value, start: terms.start || draft.start, end: terms.end || draft.end, law: terms.law || draft.law, paymentDays: terms.paymentDays || draft.paymentDays, clauses: template ? draftTemplateClauses(template.type, approvedLibrary) : draft.clauses, status: 'Draft' as const };
+      next.title = titleEdited && terms.title ? terms.title : makeContractName(next.supplier, TEMPLATES.find(t => t.id === next.templateId)?.type ?? 'MSA', next.start, next.end);
+      setDraft(next);saveDraft(next);
       setTitleEdited(false);
       setSetupErrors([]);
       setErrors([]);
@@ -580,20 +655,46 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, i
   function addSupportingFiles(category: NonNullable<AuthoringDraft['supportingDocuments']>[number]['category'], files: FileList | null) {
     if (!files?.length) return;
     const additions = Array.from(files).map((file, index) => ({ id: `${Date.now()}-${index}-${file.name}`, name: file.name, category, type: file.type || 'Unknown file type', size: file.size, file }));
-    setDraft(current => {
-      const next = { ...current, supportingDocuments: [...(current.supportingDocuments ?? []), ...additions], noSupportingDocuments: false };
-      saveDraft(next);
-      return next;
-    });
+    const next = { ...draft, supportingDocuments: [...(draft.supportingDocuments ?? []), ...additions], noSupportingDocuments: false };
+    setDraft(next);saveDraft(next);
     setErrors([]);
     toast.success(`${additions.length} supporting document${additions.length === 1 ? '' : 's'} added`);
   }
   function removeSupportingDocument(id: string) {
-    setDraft(current => {
-      const next = { ...current, supportingDocuments: (current.supportingDocuments ?? []).filter(document => document.id !== id) };
-      saveDraft(next);
-      return next;
-    });
+    const next = { ...draft, supportingDocuments: (draft.supportingDocuments ?? []).filter(document => document.id !== id) };
+    setDraft(next);saveDraft(next);
+  }
+  function openDagDetails() {
+    saveDraft(draft);
+    if(currentApproval)saveApproval(currentApproval);
+    void navigate({to:'/approvals-signature',search:{contractId:draft.id,step:'approvals'}});
+  }
+  function startRequestApprovals() {
+    setDagValidationAttempted(true);
+    if(requestApprovalRequirements.length){setDagPopoverOpen(true);return;}
+    if(currentApproval){setDagPopoverOpen(false);return;}
+    const roles=approvalRoute({value:Number(draft.value)||0,data:draft.personalData,critical:draft.category==='IT & Software',supplierPaper:draft.origin==='Supplier paper'}).filter(role=>!role.startsWith('Legal'));
+    const reviewers=[
+      ...roles.map(role=>({role,who:role==='Business owner'?draft.owner:role==='Procurement'?'L. Coelho':role==='Finance'?'J. Patel':role==='Privacy'?'Privacy counsel':'IT Risk',status:'Pending' as const,note:''})),
+      {role:'Legal · final review',who:'S. Kim',status:'Waiting' as const,note:'Released after all earlier approvals and the supplier-reviewed final contract.'},
+    ];
+    const requestSummary:ApprovalRequestSummary={
+      contractType:template?.name??type,
+      supplier:draft.supplier,
+      legalEntities:(draft.legalEntities?.length?draft.legalEntities:[draft.entity]).join(', '),
+      category:[draft.category,draft.subcategory].filter(Boolean).join(' · ')||notProvidedYet,
+      zone:[draft.zone,draft.country].filter(Boolean).join(' · ')||notProvidedYet,
+      value:commercial?(Number(draft.value)>0?`${currency} ${fmtAmount(draft.value)}`:notProvidedYet):'Not applicable',
+      term:`${draft.start} to ${draft.end}`,
+      paymentTerms:commercial?requestFieldValue(draft.paymentTiers?paymentTiersText(draft.paymentTiers):draft.paymentDays?`${draft.paymentDays} days`:''):'Not applicable',
+      paperType:draft.origin==='Supplier paper'?'Supplier paper':'Our paper',
+      negotiationDeck:requestFieldValue(draft.supportingDocuments?.filter(file=>file.category==='Negotiation deck').map(file=>file.name).join(', ')),
+      fields:requestPreviewFields,
+    };
+    const basis={origin:draft.origin,supplier:draft.supplier,value:draft.value,start:draft.start,end:draft.end,category:draft.category??'',subcategory:draft.subcategory??'',zone:draft.zone??'',paymentDays:draft.paymentDays};
+    const base:ApprovalRecord={id:draft.id,title:draft.title,supplier:draft.supplier,value:Number(draft.value)||0,entity:requestSummary.legalEntities,owner:draft.owner,source:'Contract',status:'In review',reason:'Early approvals started from a contract request. The final contract will be added after supplier review.',version:1,phase:'Request',requestSummary,approvalBasis:basis,legalReleaseReady:false,document:[],reviewers,events:[],submissions:[{version:1,note:'Contract request · early DAG approvals',phase:'Request',requestSummary,document:[]}],supportingDocuments:draft.supportingDocuments??[],signers:[]};
+    const record=approvalEvent(base,draft.owner,'Contract request submitted for early DAG approvals','The final contract will follow after supplier review. Legal is held until the final copy is ready.');
+    saveDraft(draft);saveApproval(record);setDagPopoverOpen(false);toast.success('Early DAG approvals started · Legal will follow the supplier-reviewed contract');
   }
   function finishDraft() {
     const saved = dirty ? saveDraftVersion(draft, 'Ready for DAG approval') : draft;
@@ -622,15 +723,7 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, i
   }
   const hl = (s: StepId) => (step === s ? 'rounded bg-primary-soft/70 px-1 -mx-1 transition-colors' : 'transition-colors');
   function continueStep() {
-    if (step === 'supporting') {
-      const missing=missingDagDocuments(draft.supportingDocuments);
-      if (missing.length) {
-        setErrors(missing.map(category=>`Add the required ${category.toLowerCase()}.`));
-        return;
-      }
-      setDagLegalAcknowledged(false); setDagSupplierAcknowledged(false); setConfirm('dag');
-      return;
-    }
+    if (step === 'supporting') return;
     if (step === 'type') {
       const issues = [
         ...(!draft.supplier ? ['Select a supplier.'] : []),
@@ -646,7 +739,9 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, i
       setSetupErrors(issues);
       if (issues.length) toast.info('Some required details are still missing. You can continue now, but add them before sending the contract for approval.');
     }
-    goToStep(STEPS[stepIndex + 1]?.id ?? 'review');
+    const nextStep = STEPS[stepIndex + 1]?.id ?? 'review';
+    if(step==='terms'&&!currentApproval){setDagNudgeOpen(true);return;}
+    goToStep(nextStep);
   }
 
   function goToStep(next: StepId, clauseId?: string, editSelected = false) {
@@ -656,12 +751,8 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, i
       setLegalSkipped(false); setErrors([]); setStep('review');
       return;
     }
-    if ((next === 'review' || next === 'supporting') && legalReviewRequired && !legalOk && !legalSkipped && !draft.legalPreReviewSkipped) {
+    if (next === 'review' && legalReviewRequired && !legalOk && !legalSkipped && !draft.legalPreReviewSkipped) {
       requestLegalSkip();
-      return;
-    }
-    if (next === 'supporting' && draft.status !== 'Negotiation' && !supplierReviewSkipped && !draft.supplierReviewSkipped) {
-      setConfirm('skipSupplier');
       return;
     }
     const apply = () => {
@@ -670,8 +761,6 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, i
         const target = clauseId ?? 'scope';
         setFocusClause(target);
         setEditingClause(editSelected || target === 'scope' ? target : '');
-        setClauseTourIndex(0);
-        setClauseTourOpen(true);
       } else {
         setFocusClause('');
         setEditingClause('');
@@ -711,18 +800,22 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, i
   }
 
   const canvasMode = step === 'clauses';
+  const requestPreview = step === 'type' || step === 'terms';
   return <div className="space-y-5">
     {finished && <DraftCompletionOverlay draft={draft} templateName={template?.name} legalPending={legalReviewRequired && !legalOk}/>}
     <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-      <div className="flex min-w-0 flex-wrap items-center gap-2"><Pill tone="neutral">CW Number</Pill><span className="font-semibold tabular-nums">{draft.id}</span><Pill tone={draft.status === 'Negotiation' ? 'primary' : 'neutral'}>{draft.status === 'Negotiation' ? 'In review' : 'Draft'}</Pill><span aria-live="polite" className="text-xs text-muted-foreground">{dirty ? 'Unsaved changes' : `Saved · v${draft.versions.length}`}</span></div>
-      <Button size="sm" variant="ghost" onClick={() => setHistory(true)}><History className="size-4" />History</Button>
+      <div className="flex min-w-0 flex-wrap items-center gap-2"><Pill tone="neutral">CW Number</Pill><span className="font-semibold tabular-nums">{draft.id}</span><Pill tone={currentApproval?.phase==='Request'||draft.status === 'Negotiation' ? 'primary' : 'neutral'}>{currentApproval?.phase==='Request'?'Request in DAG':draft.status === 'Negotiation' ? 'Supplier review' : 'Draft'}</Pill><span aria-live="polite" className="text-xs text-muted-foreground">{dirty ? 'Unsaved changes' : `Saved · v${draft.versions.length}`}</span></div>
+      <div className="flex items-center gap-2">
+        {currentApproval ? <><div aria-label="DAG reviewer status; select a status to open the full DAG" className="flex items-center gap-1.5">{currentApproval.reviewers.map(reviewer=>{const description=`${reviewer.role} · ${reviewer.status.toLowerCase()}`;const dotClass=`grid size-6 place-items-center rounded-full text-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${reviewer.status==='Approved'?'bg-favorable':reviewer.status==='Changes requested'?'bg-unfavorable':'bg-primary text-primary-foreground'}`;const dotIcon=reviewer.status==='Approved'?<Check className="size-3.5"/>:reviewer.status==='Changes requested'?<X className="size-3.5"/>:<Clock3 className="size-3.5"/>;return reviewer.status==='Waiting'&&reviewer.role.startsWith('Legal')?<HoverCard key={reviewer.role} openDelay={120} closeDelay={120}><HoverCardTrigger asChild><button type="button" aria-label={`Open ${description} in DAG details`} title={`${description} · open the full DAG`} onClick={openDagDetails} className="grid size-6 place-items-center rounded-sm text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><TriangleAlert className="size-4"/></button></HoverCardTrigger><HoverCardContent align="end" className="w-80 space-y-2"><p className="text-sm font-semibold">Legal is waiting for the final draft</p><p className="text-xs leading-5 text-muted-foreground">Legal will receive this stage after the supplier has reviewed the final draft and Legal has completed its pre-review. Complete the final draft in Step 3, then return it for approval.</p><Button type="button" size="sm" variant="outline" className="w-full" onClick={()=>goToStep('clauses')}>Go to Step 3 · finalize draft<ChevronRight className="size-4"/></Button></HoverCardContent></HoverCard>:<button key={reviewer.role} type="button" aria-label={`Open ${description} in DAG details`} title={`${description} · open the full DAG`} onClick={openDagDetails} className={dotClass}>{dotIcon}</button>;})}</div><Button type="button" size="sm" variant="outline" onClick={openDagDetails}>View DAG details<ExternalLink className="size-3.5"/></Button></> : <Popover open={dagPopoverOpen} onOpenChange={open=>{setDagPopoverOpen(open);if(open)setDagValidationAttempted(true);}}><PopoverTrigger asChild><Button size="sm" className="bg-[#f4c542] text-[#20242b] hover:bg-[#e7b934]"><Send className="size-4"/>Start DAG approval</Button></PopoverTrigger><PopoverContent align="end" className="w-[min(24rem,calc(100vw-2rem))] space-y-3 p-4"><div><h3 className="text-sm font-semibold">Start approvals before the contract is complete</h3><p className="mt-1 text-xs text-muted-foreground">Procurement, Business and any required Finance or risk reviewers can start now. Legal waits for the supplier-reviewed final contract.</p></div>{requestApprovalRequirements.length?<><p className="text-sm font-medium text-unfavorable">Complete these required fields first:</p><ul className="space-y-1.5">{requestApprovalRequirements.map(requirement=><li key={requirement.id}><button type="button" className="text-left text-sm text-unfavorable underline decoration-dotted underline-offset-2" onClick={()=>{setDagPopoverOpen(false);goToStep(requirement.step);window.setTimeout(()=>{const target=document.querySelector<HTMLElement>(`[data-dag-field="${requirement.id}"]`);target?.scrollIntoView({behavior:'smooth',block:'center'});target?.querySelector<HTMLElement>('input,button,textarea,[role="combobox"]')?.focus();},80);}}>{requirement.label}</button></li>)}</ul><Button type="button" size="sm" className="w-full" disabled>Start approvals</Button></>:<><p className="text-sm text-favorable">Required request details and the Negotiation Deck are ready.</p><Button type="button" size="sm" className="w-full bg-[#f4c542] text-[#20242b] hover:bg-[#e7b934]" onClick={startRequestApprovals}>Start approvals</Button></>}</PopoverContent></Popover>}
+        <Button size="sm" variant="ghost" onClick={() => setHistory(true)}><History className="size-4" />History</Button>
+      </div>
     </header>
     {!canvasMode && intake && <div className="rounded-md border-l-4 border-primary bg-primary-soft/40 p-3 text-sm"><b>From request {intake.id}</b> · {intake.supplier} · needed by {intake.neededBy}<p className="text-xs text-muted-foreground">{intake.purpose}</p></div>}
     {!canvasMode && unavailable && <div className="rounded-md bg-unfavorable-soft p-3 text-sm">This request must finish intake review before drafting.</div>}
     {!canvasMode && draft.status === 'Negotiation' && <div className="flex items-center justify-between border-y py-3 text-sm"><span className="font-medium">Supplier review in progress</span><Button size="sm" variant="outline" onClick={()=>onOpenSupplierReview?.(draft.id)}>Open supplier review</Button></div>}
     {!canvasMode && draft.legal?.status === 'Changes proposed' && <div className="border-l-4 border-primary bg-primary-soft/40 p-3 text-sm"><strong>Legal returned v{draft.legal.version} to Procurement</strong><p className="mt-1 whitespace-pre-wrap">{draft.legal.note}</p></div>}
     <nav aria-label="Contract creation steps">
-      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
         {STEPS.map((s, i) => <li key={s.id} className="min-w-0"><button type="button" aria-current={step === s.id ? 'step' : undefined} onClick={() => goToStep(s.id)} className={`flex min-h-14 w-full items-center gap-2.5 rounded-md border px-3 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${step === s.id ? 'border-primary bg-primary-soft/50 shadow-sm' : 'hover:bg-muted'}`}>
           <span className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${stepDone[s.id] ? 'bg-favorable text-primary-foreground' : step === s.id ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>{stepDone[s.id] ? <Check className="size-3.5" /> : i + 1}</span>
           <span className="min-w-0"><span className="block text-[10px] leading-4 text-muted-foreground">Step {i + 1}</span><span className="block truncate text-xs font-semibold">{s.title}</span></span>
@@ -742,20 +835,20 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, i
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{TEMPLATES.map(t => <button key={t.id} type="button" onClick={() => pickTemplate(t.id)} aria-pressed={draft.templateId === t.id} className={`min-h-16 rounded-md border p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${draft.templateId === t.id ? 'border-primary bg-primary-soft/50' : 'hover:border-foreground/30 hover:bg-muted'}`}><span className="block text-sm font-semibold">{t.type}</span><span className="mt-0.5 block text-xs text-muted-foreground">{TEMPLATE_BLURB[t.type] ?? t.name}</span></button>)}</div>
           <section className="border-t pt-5">
             <h3 className="text-sm font-semibold">Template classification</h3>
-            <p className="mt-1 text-xs text-muted-foreground">Category and zone help select the contract template.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Select one subcategory and a zone. Country is optional.</p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <TreeMultiSelect label="Category & subcategory" emptyLabel="Select a category" groups={CONTRACT_CATEGORY_GROUPS} value={draft.category ? [draft.subcategory ? `item:${draft.category}:${draft.subcategory}` : `group:${draft.category}`] : []} onApply={selection => { const child = selection.find(item => item.startsWith('item:')); const [category = '', subcategory = ''] = child ? child.slice(5).split(':') : [selection.find(item => item.startsWith('group:'))?.slice(6) ?? '']; update({ category, subcategory }); }} />
-              <TreeMultiSelect label="Zone & country" emptyLabel="Select a zone" groups={CONTRACT_ZONE_GROUPS} value={draft.zone ? [draft.country ? `item:${draft.zone}:${draft.country}` : `group:${draft.zone}`] : []} onApply={selection => { const child = selection.find(item => item.startsWith('item:')); const [zone = '', country = ''] = child ? child.slice(5).split(':') : [selection.find(item => item.startsWith('group:'))?.slice(6) ?? '']; update({ zone, country }); }} />
+              <div data-dag-field="category" className={dagFieldError('category')}><TreeMultiSelect label="Category & subcategory" emptyLabel="Select a subcategory" groups={CONTRACT_CATEGORY_GROUPS} value={draft.category && draft.subcategory ? [`item:${draft.category}:${draft.subcategory}`] : []} singleItemSelection allowGroupSelection={false} onApply={selection => { const child = selection.find(item => item.startsWith('item:')); const [category = '', subcategory = ''] = child ? child.slice(5).split(':') : ['', '']; update({ category, subcategory }); }} /></div>
+              <div data-dag-field="zone" className={dagFieldError('zone')}><TreeMultiSelect label="Zone & country" emptyLabel="Select a zone" groups={CONTRACT_ZONE_GROUPS} value={draft.zone ? [draft.country ? `item:${draft.zone}:${draft.country}` : `group:${draft.zone}`] : []} onApply={selection => { const child = selection.find(item => item.startsWith('item:')); const [zone = '', country = ''] = child ? child.slice(5).split(':') : [selection.find(item => item.startsWith('group:'))?.slice(6) ?? '']; update({ zone, country }); }} /></div>
             </div>
           </section>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <div className="text-sm font-medium">Supplier <span className="text-unfavorable">*</span><SearchSelect ariaLabel="Supplier" placeholder="Search suppliers…" className={field} value={draft.supplier} options={SUPPLIERS} onChange={v => update({ supplier: v, parentId: '' })} renderOptionAction={option => {
+              <div data-dag-field="supplier" className={`text-sm font-medium ${dagFieldError('supplier')}`}>Supplier <span className="text-unfavorable">*</span><SearchSelect ariaLabel="Supplier" placeholder="Search suppliers…" className={field} value={draft.supplier} options={SUPPLIERS} onChange={v => update({ supplier: v, parentId: '' })} renderOptionAction={option => {
                 const profile = SUPPLIER_PROFILES.find(s => s.name === option.value);
                 return profile ? <button type="button" onClick={() => setSupplierProfileName(profile.name)} className="shrink-0 rounded px-2 py-1.5 text-xs font-medium text-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">View profile<ExternalLink className="ml-1 inline size-3" /></button> : null;
               }} /></div>
-              {requiresParentAgreement && parentAgreementField}
+              {requiresParentAgreement && <div data-dag-field="parent" className={dagFieldError('parent')}>{parentAgreementField}</div>}
               <div className="text-sm font-medium">Parent supplier / group<SearchSelect ariaLabel="Parent supplier group" placeholder="Search supplier groups…" className={field} value={draft.parentSupplier ?? ''} emptyLabel="No parent supplier" options={SUPPLIERS} onChange={v => update({ parentSupplier: v })} /></div>
-              <div className="text-sm font-medium">Our legal entities <span className="text-unfavorable">*</span><TreeMultiSelect label="Legal entities" emptyLabel="Select legal entities" groups={AUTHORING_LEGAL_ENTITY_GROUPS} value={legalEntityValues.map(entity => `item:legal-entities:${entity}`)} onApply={selection => { const entities = selection.includes('group:legal-entities') ? [...LEGAL_ENTITIES] : selection.filter(item => item.startsWith('item:legal-entities:')).map(item => item.slice('item:legal-entities:'.length)); update({ entity: entities[0] ?? '', legalEntities: entities, country: draft.country, zone: draft.zone }); }} /></div>
+              <div data-dag-field="entity" className={`text-sm font-medium ${dagFieldError('entity')}`}>Our legal entities <span className="text-unfavorable">*</span><TreeMultiSelect label="Legal entities" emptyLabel="Select legal entities" groups={AUTHORING_LEGAL_ENTITY_GROUPS} value={legalEntityValues.map(entity => `item:legal-entities:${entity}`)} onApply={selection => { const entities = selection.includes('group:legal-entities') ? [...LEGAL_ENTITIES] : selection.filter(item => item.startsWith('item:legal-entities:')).map(item => item.slice('item:legal-entities:'.length)); update({ entity: entities[0] ?? '', legalEntities: entities, country: draft.country, zone: draft.zone }); }} /></div>
             </div>
 
           <section className="border-t pt-6">
@@ -778,8 +871,8 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, i
           <section className="border-t pt-6">
             <h3 className="text-sm font-semibold">Agreement period & references</h3>
             <div className="mt-3 grid gap-4 sm:grid-cols-2">
-              <label className="text-sm font-medium">Effective date <span className="text-unfavorable">*</span><input type="date" className={field} value={draft.start} onChange={e => update({ start: e.target.value })} /></label>
-              <div className="min-w-0 text-sm font-medium"><label htmlFor="contract-end-date">End date <span className="text-unfavorable">*</span></label><div className="mt-1 flex min-w-0 items-center gap-2"><input id="contract-end-date" type="date" className={`${field} mt-0 min-w-0 flex-1`} value={draft.end} onChange={e => update({ end: e.target.value })} /><div className="flex shrink-0 gap-1" role="group" aria-label="Set contract duration">{[12, 24, 36].map(months => <button key={months} type="button" disabled={!draft.start} aria-pressed={draft.end === endDateAfterMonths(draft.start, months)} onClick={() => update({ end: endDateAfterMonths(draft.start, months) })} className={`h-11 rounded-md border px-2 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${draft.end === endDateAfterMonths(draft.start, months) ? 'border-primary bg-primary-soft text-foreground' : 'text-muted-foreground hover:bg-muted'}`}>{months} mo</button>)}</div></div></div>
+              <label data-dag-field="term" className={`text-sm font-medium ${dagFieldError('term')}`}>Effective date <span className="text-unfavorable">*</span><input type="date" className={field} value={draft.start} onChange={e => update({ start: e.target.value })} /></label>
+              <div data-dag-field="term" className={`min-w-0 text-sm font-medium ${dagFieldError('term')}`}><label htmlFor="contract-end-date">End date <span className="text-unfavorable">*</span></label><div className="mt-1 flex min-w-0 items-center gap-2"><input id="contract-end-date" type="date" className={`${field} mt-0 min-w-0 flex-1`} value={draft.end} onChange={e => update({ end: e.target.value })} /><div className="flex shrink-0 gap-1" role="group" aria-label="Set contract duration">{[12, 24, 36].map(months => <button key={months} type="button" disabled={!draft.start} aria-pressed={draft.end === endDateAfterMonths(draft.start, months)} onClick={() => update({ end: endDateAfterMonths(draft.start, months) })} className={`h-11 rounded-md border px-2 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${draft.end === endDateAfterMonths(draft.start, months) ? 'border-primary bg-primary-soft text-foreground' : 'text-muted-foreground hover:bg-muted'}`}>{months} mo</button>)}</div></div></div>
               <label className="text-sm font-medium">Required signature date <span className="text-xs font-normal text-muted-foreground">Optional</span><input type="date" className={field} value={draft.requiredSignatureDate ?? ''} onChange={e => update({ requiredSignatureDate: e.target.value })} /></label>
               <label className="text-sm font-medium">Source event reference <span className="text-xs font-normal text-muted-foreground">Optional</span><Input className="mt-1" value={draft.sourcingEvent ?? ''} onChange={e => update({ sourcingEvent: e.target.value })} placeholder="e.g. sourcing event ID" /></label>
               {type !== 'MSA' && !requiresParentAgreement && parentAgreementField}
@@ -795,15 +888,16 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, i
           <section className="border-t pt-6">
             <h3 className="text-sm font-semibold">Contract name</h3>
             <p className="mt-1 text-xs text-muted-foreground">Generated from supplier, type and agreement dates. You can change it at any time.</p>
-            <div className="mt-3 flex gap-2"><Input aria-label="Contract name" className="min-w-0" value={draft.title} onChange={e => { setTitleEdited(true); update({ title: e.target.value }); }} /><Button type="button" variant="outline" size="icon" aria-label="Regenerate contract name" title="Regenerate contract name" onClick={() => { setTitleEdited(false); update({ title: makeContractName(draft.supplier, type, draft.start, draft.end) }); }}><RotateCcw className="size-4" /></Button></div>
+            <div data-dag-field="name" className={`mt-3 flex gap-2 ${dagFieldError('name')}`}><Input aria-label="Contract name" className="min-w-0" value={draft.title} onChange={e => { setTitleEdited(true); update({ title: e.target.value }); }} /><Button type="button" variant="outline" size="icon" aria-label="Regenerate contract name" title="Regenerate contract name" onClick={() => { setTitleEdited(false); update({ title: makeContractName(draft.supplier, type, draft.start, draft.end) }); }}><RotateCcw className="size-4" /></Button></div>
           </section>
-          {templateQuestions.length > 0 && <section className="border-t pt-6"><h3 className="text-sm font-semibold">Additional contract details</h3><div className="mt-4 space-y-4">{!templateApplies ? <p className="rounded-sm border border-dashed p-3 text-xs text-muted-foreground">No additional questions apply to the selected category and zone.</p> : templateQuestions.filter(questionVisible).map(question => <div key={question.id} className="grid gap-2 border-b pb-4 last:border-0"><label className="text-sm font-medium">{question.label}{question.required && <span className="text-unfavorable"> *</span>}</label>{question.type === 'Yes / no' ? <div className="flex gap-2">{['Yes', 'No'].map(answer => <button key={answer} type="button" aria-pressed={templateAnswers[question.id] === answer} onClick={() => { const nextAnswers = { ...templateAnswers, [question.id]: answer }; setTemplateAnswers(nextAnswers); applyQuestionEffects(nextAnswers); }} className={`rounded-sm border px-3 py-1.5 text-sm ${templateAnswers[question.id] === answer ? 'border-primary bg-primary-soft' : 'hover:bg-muted'}`}>{answer}</button>)}</div> : ['Single choice', 'Multiple choice'].includes(question.type) ? <div className="flex flex-wrap gap-2">{question.options.filter(Boolean).map(option => { const selected = question.type === 'Multiple choice' ? (templateAnswers[question.id] ?? '').split(', ').includes(option) : templateAnswers[question.id] === option; return <button key={option} type="button" aria-pressed={selected} onClick={() => { const current = (templateAnswers[question.id] ?? '').split(', ').filter(Boolean); const value = question.type === 'Multiple choice' ? (current.includes(option) ? current.filter(item => item !== option) : [...current, option]).join(', ') : option; const nextAnswers = { ...templateAnswers, [question.id]: value }; setTemplateAnswers(nextAnswers); applyQuestionEffects(nextAnswers); }} className={`rounded-sm border px-3 py-1.5 text-sm ${selected ? 'border-primary bg-primary-soft' : 'hover:bg-muted'}`}>{option}</button>; })}</div> : null}</div>)}</div></section>}          {setupErrors.length > 0 && <div role="status" className="rounded-md border bg-muted/40 p-3 text-sm"><p className="font-medium">Some required details are still missing</p><p className="mt-1 text-xs text-muted-foreground">You can continue for now. Add these details before sending the contract for approval.</p><ul className="mt-1 list-inside list-disc text-xs text-muted-foreground">{setupErrors.map(e => <li key={e}>{e}</li>)}</ul></div>}
+          <SupportingDocumentsSection documents={draft.supportingDocuments??[]} onAdd={addSupportingFiles} onRemove={removeSupportingDocument} highlightMissing={dagValidationAttempted}/>
+          {templateQuestions.length > 0 && <section className="border-t pt-6"><h3 className="text-sm font-semibold">Additional contract details</h3><div className="mt-4 space-y-4">{!templateApplies ? <p className="rounded-sm border border-dashed p-3 text-xs text-muted-foreground">No additional questions apply to the selected category and zone.</p> : templateQuestions.filter(questionVisible).map(question => <div key={question.id} data-dag-field={`question-${question.id}`} className={`grid gap-2 border-b pb-4 last:border-0 ${dagFieldError(`question-${question.id}`)}`}><label className="text-sm font-medium">{question.label}{question.required && <span className="text-unfavorable"> *</span>}</label>{question.type === 'Yes / no' ? <div className="flex gap-2">{['Yes', 'No'].map(answer => <button key={answer} type="button" aria-pressed={templateAnswers[question.id] === answer} onClick={() => { const nextAnswers = { ...templateAnswers, [question.id]: answer }; setTemplateAnswers(nextAnswers); applyQuestionEffects(nextAnswers); }} className={`rounded-sm border px-3 py-1.5 text-sm ${templateAnswers[question.id] === answer ? 'border-primary bg-primary-soft' : 'hover:bg-muted'}`}>{answer}</button>)}</div> : ['Single choice', 'Multiple choice'].includes(question.type) ? <div className="flex flex-wrap gap-2">{question.options.filter(Boolean).map(option => { const selected = question.type === 'Multiple choice' ? (templateAnswers[question.id] ?? '').split(', ').includes(option) : templateAnswers[question.id] === option; return <button key={option} type="button" aria-pressed={selected} onClick={() => { const current = (templateAnswers[question.id] ?? '').split(', ').filter(Boolean); const value = question.type === 'Multiple choice' ? (current.includes(option) ? current.filter(item => item !== option) : [...current, option]).join(', ') : option; const nextAnswers = { ...templateAnswers, [question.id]: value }; setTemplateAnswers(nextAnswers); applyQuestionEffects(nextAnswers); }} className={`rounded-sm border px-3 py-1.5 text-sm ${selected ? 'border-primary bg-primary-soft' : 'hover:bg-muted'}`}>{option}</button>; })}</div> : null}</div>)}</div></section>}          {setupErrors.length > 0 && <div role="status" className="rounded-md border bg-muted/40 p-3 text-sm"><p className="font-medium">Some required details are still missing</p><p className="mt-1 text-xs text-muted-foreground">You can continue for now. Add these details before sending the contract for approval.</p><ul className="mt-1 list-inside list-disc text-xs text-muted-foreground">{setupErrors.map(e => <li key={e}>{e}</li>)}</ul></div>}
         </div>}
 
         {step === 'terms' && <div className="space-y-5">
           {commercial ? <div className="grid gap-4 sm:grid-cols-2">
-            <div className="text-sm font-medium">Committed value<div className="mt-1"><InputGroup className="h-10"><InputGroupAddon className="border-r"><label className="sr-only" htmlFor="contract-currency">Currency</label><select id="contract-currency" aria-label="Currency" className="bg-transparent text-sm outline-none" value={currency} onChange={e => update({ currency: e.target.value })}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select></InputGroupAddon><InputGroupInput aria-label="Committed value" inputMode="decimal" value={fmtAmount(draft.value)} onChange={e => update({ value: parseAmount(e.target.value) })} placeholder="0.00" className="text-right tabular-nums" /></InputGroup></div><span className="mt-1 block text-xs text-muted-foreground">{fmtMoney(Number(draft.value) || 0)} {currency}</span></div>
-            <div className="text-sm font-medium">Payment terms<div className="mt-1"><InputGroup className="h-10"><InputGroupInput aria-label="Payment terms in days" inputMode="numeric" value={draft.paymentDays} onChange={e => update({ paymentDays: e.target.value.replace(/[^0-9]/g, '') })} placeholder="Number of days"/><InputGroupAddon align="inline-end"><InputGroupText>days</InputGroupText></InputGroupAddon></InputGroup></div>{draft.paymentDays !== String(pay.days) ? <button type="button" onClick={() => update({ paymentDays: String(pay.days) })} className="mt-1 inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-xs font-normal hover:underline"><Lightbulb className="size-3" />Suggested for {pay.category}: {pay.days} days</button> : <span className="mt-1 block text-xs font-normal text-favorable">Matches {pay.category} suggestion</span>}</div>
+            <div data-dag-field="value" className={`text-sm font-medium ${dagFieldError('value')}`}>Committed value<div className="mt-1"><InputGroup className="h-10"><InputGroupAddon className="border-r"><label className="sr-only" htmlFor="contract-currency">Currency</label><select id="contract-currency" aria-label="Currency" className="bg-transparent text-sm outline-none" value={currency} onChange={e => update({ currency: e.target.value })}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select></InputGroupAddon><InputGroupInput aria-label="Committed value" inputMode="decimal" value={fmtAmount(draft.value)} onChange={e => update({ value: parseAmount(e.target.value) })} placeholder="0.00" className="text-right tabular-nums" /></InputGroup></div><span className="mt-1 block text-xs text-muted-foreground">{fmtMoney(Number(draft.value) || 0)} {currency}</span></div>
+            <div data-dag-field="payment" className={`text-sm font-medium ${dagFieldError('payment')}`}>Payment terms<div className="mt-1"><InputGroup className="h-10"><InputGroupInput aria-label="Payment terms in days" inputMode="numeric" value={draft.paymentDays} onChange={e => update({ paymentDays: e.target.value.replace(/[^0-9]/g, '') })} placeholder="Number of days"/><InputGroupAddon align="inline-end"><InputGroupText>days</InputGroupText></InputGroupAddon></InputGroup></div>{draft.paymentDays !== String(pay.days) ? <button type="button" onClick={() => update({ paymentDays: String(pay.days) })} className="mt-1 inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-xs font-normal hover:underline"><Lightbulb className="size-3" />Suggested for {pay.category}: {pay.days} days</button> : <span className="mt-1 block text-xs font-normal text-favorable">Matches {pay.category} suggestion</span>}</div>
           </div> : <p className="rounded-md bg-muted p-3 text-sm">A {type} has no committed value — just dates and law.</p>}
           {commercial && <PaymentTiersEditor value={draft.paymentTiers} onChange={v => update({ paymentTiers: v })} />}
           {commercial && <div className="space-y-4 rounded-md border p-4">
@@ -906,7 +1000,7 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, i
           </section>; })()}
           {legalReviewRequired && !legalOk && <div className="flex items-start gap-3 rounded-md border border-primary/40 bg-primary-soft/50 p-3 text-sm"><Clock3 className="mt-0.5 size-4 shrink-0 text-primary"/><div><p className="font-semibold">Legal has not validated this version.</p><p className="mt-0.5 text-xs text-muted-foreground">We are waiting for Legal review. You can still send the draft to the supplier after acknowledging this in the email step.</p></div></div>}
           {validationSummary('supplier')}
-          <div className="flex justify-end gap-2">{draft.status === 'Negotiation' ? <Button onClick={() => setStep('supporting')}>Continue to supporting documents<ChevronRight className="size-4"/></Button> : <><Button onClick={()=>ask('supplier')}><Send className="size-4"/>Send to Supplier</Button><Button variant="outline" onClick={()=>setConfirm('skipSupplier')}>Skip supplier pre-review</Button></>}</div>
+          <div className="flex justify-end gap-2">{draft.status === 'Negotiation' ? <p className="text-xs text-muted-foreground">Legal joins DAG after the supplier-reviewed final contract is handed off.</p> : <><Button onClick={()=>ask('supplier')}><Send className="size-4"/>Send to Supplier</Button><Button variant="outline" onClick={()=>setConfirm('skipSupplier')}>Skip supplier pre-review</Button></>}</div>
         </div>}
 
         {step === 'supporting' && <div className="space-y-5">
@@ -922,14 +1016,14 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, i
         </div>
       </section>
 
-      {!canvasMode && hints.length > 0 && <aside className="mt-4 rounded-lg border bg-card p-4"><div className="mb-2 flex items-center gap-2 text-sm font-semibold"><Lightbulb className="size-4 text-primary" />Connect suggests</div><ul className="space-y-1 text-sm text-muted-foreground">{hints.map(h => <li key={h}>• {h}</li>)}</ul></aside>}
+      {!requestPreview && !canvasMode && hints.length > 0 && <aside className="mt-4 rounded-lg border bg-card p-4"><div className="mb-2 flex items-center gap-2 text-sm font-semibold"><Lightbulb className="size-4 text-primary" />Connect suggests</div><ul className="space-y-1 text-sm text-muted-foreground">{hints.map(h => <li key={h}>• {h}</li>)}</ul></aside>}
     </div>
 
     {/* RIGHT · live contract */}
     <div className="min-w-0 lg:sticky lg:top-[92px] lg:h-[calc(100vh-110px)]">
       <div style={{ viewTransitionName: 'contract-preview' }} className="flex h-full flex-col overflow-hidden rounded-lg border bg-muted/40">
         <div className="flex items-center gap-2 border-b bg-card px-4 py-2 text-xs">
-          <FileText className="size-4" /><span className="font-semibold">Live contract</span>
+          <FileText className="size-4" /><span className="font-semibold">{requestPreview ? 'Approval Request' : 'Live contract'}</span>
           {canvasMode && <div className="ml-auto flex items-center gap-2"><Button type="button" size="sm" variant="outline" onClick={() => goToStep('terms')}><ChevronLeft className="size-4" />Previous step</Button><Button type="button" size="sm" variant="default" onClick={() => goToStep('legal')}>Next step<ChevronRight className="size-4" /></Button></div>}
           {legalOk && <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-favorable-soft px-2 py-0.5 font-medium text-favorable"><ShieldCheck className="size-3" />Legal validated</span>}
         </div>
@@ -943,7 +1037,11 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, i
               <header className="mb-7 flex min-h-12 items-center border-b pb-4 font-sans">
                 {abinbevLogoUnavailable ? <span role="img" aria-label="AB InBev" className="text-lg font-bold tracking-tight text-[#20242b]">AB InBev</span> : <img src={abinbevLogo} alt="AB InBev" className="h-8 max-w-40 object-contain object-left" onError={() => setAbinbevLogoUnavailable(true)} />}
               </header>
-              {firstPage && <>
+              {firstPage && (requestPreview ? <section className="space-y-5 font-sans">
+                <div className="rounded-md border-2 border-dashed border-[#d9aa22] bg-[#fff8df] p-4"><p className="text-xs font-bold uppercase tracking-wider text-[#705400]">Approval request</p><h2 className="mt-2 font-serif text-2xl font-bold">{doc.title || 'Approval request'}</h2><p className="mt-2 text-sm leading-6">Request to engage <b>{draft.supplier || notProvidedYet}</b>. Relevant business, procurement, finance and other applicable reviewers can start now.</p></div>
+                {['Step 1 · Contract Setup','Step 2 · Commercial Terms'].map(section=><section key={section} className="rounded-sm border px-4 py-3"><h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">{section}</h3><dl className="grid grid-cols-2 gap-x-5 text-sm">{requestPreviewFields.filter(item=>item.section===section).map(item=><div key={item.label} className="border-t py-2"><dt className="text-xs text-muted-foreground">{item.label}</dt><dd className="mt-1 whitespace-pre-wrap break-words font-medium">{item.value}</dd></div>)}</dl></section>)}
+                <p className="border-t pt-3 text-[11px] leading-5 text-muted-foreground">The final contract draft will be attached after supplier review for Legal approval and final signature.</p>
+              </section> : <>
                 <p role="heading" aria-level={2} className={`mt-0 text-center text-2xl font-bold leading-tight ${hl('type')}`}>{doc.title || 'Untitled agreement'}</p>
                 <p className={`mt-6 ${hl('type')}`}>This agreement is made between <b>{(doc.legalEntities?.length ? doc.legalEntities : [doc.entity]).join(', ')}</b> (“Buyer”) and <b>{doc.supplier}</b> (“Supplier”){doc.parentId && <> under master agreement <b>{doc.parentId}</b></>}.</p>
                 <p className={`mt-3 ${hl('terms')}`}>It is effective from <b>{doc.start || '—'}</b> until <b>{doc.end || '—'}</b>{commercial && <>, with a committed value of <b>{fmtAmount(doc.value)} {docCurrency}</b> payable {doc.paymentTiers ? <b>as follows: {paymentTiersText(doc.paymentTiers)}</b> : <>within <b>{doc.paymentDays} days</b></>}</>}, and is governed by the laws of <b>{doc.law}</b>.{doc.personalData && ' The Supplier will process personal data on the Buyer’s behalf.'}</p>
@@ -958,8 +1056,8 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, i
                 <section data-clause="scope" className={`group relative mt-1 rounded px-3 py-2 transition-all ${canvasMode && focusClause === 'scope' ? 'bg-primary-soft/40 ring-1 ring-primary/30' : canvasMode ? 'hover:bg-muted/40' : ''}`} onClick={() => { if (canvasMode) { setFocusClause('scope'); setEditingClause('scope'); } }}>
                   <div className={`whitespace-pre-wrap ${hl('clauses')}`} dangerouslySetInnerHTML={{ __html: clauseHtml(doc.scope) || '<span class="text-muted-foreground">Describe the scope…</span>' }} />
                 </section>
-              </>}
-              {pageClauses.map((c, localIndex) => {
+              </>)}
+              {!requestPreview && pageClauses.map((c, localIndex) => {
                 const i = clauseOffset + localIndex;
                 const selected = focusClause === c.id && step === 'clauses';
                 const required = mandatoryTemplateClauseIds.has(c.id) || (REQUIRED_CLAUSE_NAMES[type] ?? []).includes(c.name);
@@ -973,19 +1071,23 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, i
                 </section>;
               })}
               {lastPage && canvasMode && <div className="mt-5 flex justify-between border-t pt-4 font-sans"><Button type="button" variant="outline" onClick={() => goToStep('terms')}><ChevronLeft className="size-4" />Previous step</Button><Button type="button" variant="default" onClick={() => goToStep('legal')}>Next step: Legal validation<ChevronRight className="size-4" /></Button></div>}
-              {lastPage && <div className="mt-10 grid grid-cols-2 gap-8 text-xs text-muted-foreground"><div className="border-t pt-2">For {(doc.legalEntities?.length ? doc.legalEntities : [doc.entity]).join(', ')}</div><div className="border-t pt-2">For {doc.supplier}</div></div>}
+              {lastPage && !requestPreview && <div className="mt-10 grid grid-cols-2 gap-8 text-xs text-muted-foreground"><div className="border-t pt-2">For {(doc.legalEntities?.length ? doc.legalEntities : [doc.entity]).join(', ')}</div><div className="border-t pt-2">For {doc.supplier}</div></div>}
               <footer className="mt-auto flex justify-end border-t pt-3 font-sans text-[10px] text-muted-foreground">Page {pageIndex + 1} of {contractPages.length}</footer>
             </article>;
           })}
-          <p className="mt-3 text-center text-[11px] text-muted-foreground">Fictional presentation document · edits are made in the clause editor.</p>
+          <p className="mt-3 text-center text-[11px] text-muted-foreground">{requestPreview?'Request details reflect the information available so far; open fields are marked “Not provided yet”.':'Fictional presentation document · edits are made in the clause editor.'}</p>
         </div>
       </div>
     </div>
     </div>
 
+    <AlertDialog open={dagNudgeOpen} onOpenChange={setDagNudgeOpen}><AlertDialogContent>
+      <AlertDialogHeader><AlertDialogTitle>You can start DAG approvals now</AlertDialogTitle><AlertDialogDescription>Procurement, Finance, Business and other applicable reviewers can begin with the request details you have entered. Legal joins only after the supplier has reviewed the final contract and that final draft is added for Legal approval and signature.</AlertDialogDescription></AlertDialogHeader>
+      <AlertDialogFooter><Button type="button" variant="outline" onClick={()=>{setDagNudgeOpen(false);goToStep('clauses');}}>Continue to Step 3</Button><Button type="button" className="bg-[#f4c542] text-[#20242b] hover:bg-[#e7b934]" onClick={()=>{setDagNudgeOpen(false);setDagValidationAttempted(true);setDagPopoverOpen(true);}}>Start DAG approval</Button></AlertDialogFooter>
+    </AlertDialogContent></AlertDialog>
     <AlertDialog open={!!confirm} onOpenChange={o => !o && setConfirm(null)}><AlertDialogContent className="max-h-[90vh] overflow-y-auto">
       <AlertDialogHeader><AlertDialogTitle>{confirm === 'dag' ? 'Submit this contract to DAG?' : confirm === 'procurement' ? 'Return proposal to Procurement?' : confirm === 'legal' ? 'Send Legal review email?' : confirm === 'skipLegal' ? 'Skip Legal pre-review?' : confirm === 'skipSupplier' ? 'Proceed without supplier pre-review?' : `Send to ${draft.supplier}?`}</AlertDialogTitle>
-      <AlertDialogDescription>{confirm === 'dag' ? 'Review the outstanding pre-reviews and acknowledge each one before the DAG approval workflow starts.' : confirm === 'procurement' ? 'Your proposed changes and note will be saved for Procurement. This does not validate the contract or send a message outside this demo.' : confirm === 'legal' ? `${dirty ? 'A new version will be saved and' : `Version ${draft.versions.length} will be`} added to the Legal review queue. Review the email preview before confirming. Sending is simulated in this prototype.` : confirm === 'skipLegal' ? 'Continue without waiting for a pre-DAG Legal response. Legal can still assess the contract during DAG approval and request changes. Coordinate with Legal if an early review is needed.' : confirm === 'skipSupplier' ? `Continue only if ${draft.supplier} is aligned with the terms in this draft. You will add supporting documents before the DAG approval process starts. ${!legalOk ? 'Legal can still assess the contract during DAG.' : ''}` : `The current contract draft will be shared with ${draft.supplier}. Sending is simulated in this prototype.`}</AlertDialogDescription></AlertDialogHeader>
+      <AlertDialogDescription>{confirm === 'dag' ? 'Legal remains on hold until the supplier-reviewed final contract is ready.' : confirm === 'procurement' ? 'Your proposed changes and note will be saved for Procurement. This does not validate the contract or send a message outside this demo.' : confirm === 'legal' ? `${dirty ? 'A new version will be saved and' : `Version ${draft.versions.length} will be`} added to the Legal review queue. Review the email preview before confirming. Sending is simulated in this prototype.` : confirm === 'skipLegal' ? 'Continue without waiting for a pre-DAG Legal response. Legal can still assess the contract during DAG approval and request changes. Coordinate with Legal if an early review is needed.' : confirm === 'skipSupplier' ? `Continue only if ${draft.supplier} is aligned with the terms in this draft. Legal will stay on hold until the final contract has completed supplier review.` : `The current contract draft will be shared with ${draft.supplier}. Sending is simulated in this prototype.`}</AlertDialogDescription></AlertDialogHeader>
       {confirm === 'legal' && <div className="mt-3 overflow-hidden rounded-lg border bg-background shadow-sm">
         <div className="bg-[#f4c542] px-5 py-4 text-[#20242b]"><div className="flex items-center justify-between gap-3"><span className="text-sm font-extrabold tracking-tight">ONE CONNECT</span><span className="text-[10px] font-semibold tracking-wide">AB INBEV · CONTRACTS</span></div><h3 className="mt-4 text-lg font-bold">Legal review requested</h3><p className="mt-1 text-sm">A contract draft is ready for your review.</p></div>
         <div className="space-y-3 p-5 text-sm"><div className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-2"><p><span className="font-medium text-foreground">To</span> · Legal Reviewer · legal.reviewer@example.com</p><p><span className="font-medium text-foreground">From</span> · {draft.owner}</p></div><div className="border-t pt-3"><p className="text-xs font-medium text-muted-foreground">Subject</p><p className="mt-1 font-semibold">Legal review · {draft.id} · {draft.title}</p></div><div className="rounded-md bg-muted/40 p-3"><p>Hello Legal Reviewer,</p><p className="mt-2">Please review this draft for {draft.supplier} before it moves to supplier review.</p><p className="mt-2">Contract: <span className="font-medium">{draft.title}</span><br/>CW Number: <span className="font-medium">{draft.id}</span><br/>Supplier: <span className="font-medium">{draft.supplier}</span></p><p className="mt-2">{templateChanges.length ? 'Template changes included for review:' : 'No changes from the approved Legal template were detected.'}</p>{templateChanges.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5 text-xs">{templateChanges.map(change => <li key={`${change.label}-${change.detail}`}><span className="font-medium">{change.label}</span> · {change.detail}</li>)}</ul>}{legalNote.trim() && <p className="mt-3 border-t pt-3"><span className="font-medium">Message from {draft.owner}:</span><br/>{legalNote}</p>}</div><div className="flex items-center gap-3 rounded-md border bg-background p-3"><span className="grid size-9 shrink-0 place-items-center rounded-md bg-primary-soft text-primary"><FileText className="size-4"/></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{draft.title}.pdf</span><span className="text-xs text-muted-foreground">Contract draft · CW {draft.id} · attached to this email</span></span><Paperclip className="size-4 text-muted-foreground"/></div><label className="block text-sm font-medium">Add a message for Legal <span className="font-normal text-muted-foreground">(optional)</span><textarea autoFocus className={`${field} min-h-20 resize-y`} rows={3} value={legalNote} onChange={e=>setLegalNote(e.target.value)} placeholder="Add context for the Legal review…"/></label><p className="text-[11px] text-muted-foreground">Email preview · sending is simulated in this prototype</p></div>
@@ -1007,7 +1109,7 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSupplierReview, i
         {legalReviewRequired && !isLegalValidated(draft) && <div className="space-y-3 rounded-lg border border-primary/40 bg-primary-soft/50 p-4"><div className="flex items-start gap-2 text-sm"><Clock3 className="mt-0.5 size-4 shrink-0 text-primary"/><p><span className="font-semibold">{draft.legal?.status === 'In review' ? 'Legal is still reviewing this version.' : 'Legal has not validated this version.'}</span> You can submit to DAG while Legal review remains outstanding.</p></div><label className="flex cursor-pointer items-start gap-2 border-t border-primary/20 pt-3 text-xs"><Checkbox checked={dagLegalAcknowledged} onCheckedChange={checked=>setDagLegalAcknowledged(checked===true)} className="mt-0.5"/><span>I acknowledge that Legal has not completed its review and want to continue to DAG.</span></label></div>}
         {!draft.supplierPreReviewApproved && <div className="space-y-3 rounded-lg border border-primary/40 bg-primary-soft/50 p-4"><div className="flex items-start gap-2 text-sm"><Clock3 className="mt-0.5 size-4 shrink-0 text-primary"/><p><span className="font-semibold">Supplier approval is still pending.</span> The supplier has not approved this draft. You can submit to DAG while their response is outstanding.</p></div><label className="flex cursor-pointer items-start gap-2 border-t border-primary/20 pt-3 text-xs"><Checkbox checked={dagSupplierAcknowledged} onCheckedChange={checked=>setDagSupplierAcknowledged(checked===true)} className="mt-0.5"/><span>I acknowledge that the supplier has not approved the draft and want to continue to DAG.</span></label></div>}
       </div>}
-      <AlertDialogFooter><AlertDialogCancel>Go back</AlertDialogCancel><AlertDialogAction disabled={(confirm === 'skipLegal' && !legalSkipAcknowledged) || (confirm === 'supplier' && legalReviewRequired && !legalOk && !supplierLegalAcknowledged) || (confirm === 'dag' && ((legalReviewRequired && !isLegalValidated(draft) && !dagLegalAcknowledged) || (!draft.supplierPreReviewApproved && !dagSupplierAcknowledged)))} onClick={() => { const k = confirm; setConfirm(null); if (k === 'dag') finishDraft(); else if (k === 'procurement') { const returned = returnDraftToProcurement(draft, legalNote); saveDraft(returned); setDraft(returned); setLegalNote(''); toast.success('Proposal returned to Procurement · simulated'); } else if (k === 'legal') void sendLegal(); else if (k === 'skipLegal') { const next = { ...draft, legalPreReviewSkipped: true, activity: [`Legal pre-review explicitly skipped by ${draft.owner}; Legal may still review during DAG · simulated`, ...draft.activity] }; saveDraft(next); setDraft(next); setLegalSkipped(true); setErrors([]); setStep('review'); } else if (k === 'skipSupplier') { const next = { ...draft, supplierReviewSkipped: true, activity: [`Supplier pre-review skipped by ${draft.owner} after confirming supplier alignment · simulated`, ...draft.activity] }; saveDraft(next); setDraft(next); setSupplierReviewSkipped(true); setErrors([]); setStep('supporting'); } else if(k==='supplier') sendSupplier(); }}>{confirm === 'dag' ? 'Acknowledge and submit to DAG' : confirm === 'procurement' ? 'Return to Procurement' : confirm === 'legal' ? 'Send email to Legal' : confirm === 'skipLegal' ? 'Acknowledge and skip Legal' : confirm === 'skipSupplier' ? 'Proceed without supplier pre-review' : 'Send to Supplier'}</AlertDialogAction></AlertDialogFooter>
+      <AlertDialogFooter><AlertDialogCancel>Go back</AlertDialogCancel><AlertDialogAction disabled={(confirm === 'skipLegal' && !legalSkipAcknowledged) || (confirm === 'supplier' && legalReviewRequired && !legalOk && !supplierLegalAcknowledged) || (confirm === 'dag' && ((legalReviewRequired && !isLegalValidated(draft) && !dagLegalAcknowledged) || (!draft.supplierPreReviewApproved && !dagSupplierAcknowledged)))} onClick={() => { const k = confirm; setConfirm(null); if (k === 'dag') finishDraft(); else if (k === 'procurement') { const returned = returnDraftToProcurement(draft, legalNote); saveDraft(returned); setDraft(returned); setLegalNote(''); toast.success('Proposal returned to Procurement · simulated'); } else if (k === 'legal') void sendLegal(); else if (k === 'skipLegal') { const next = { ...draft, legalPreReviewSkipped: true, activity: [`Legal pre-review explicitly skipped by ${draft.owner}; Legal may still review during DAG · simulated`, ...draft.activity] }; saveDraft(next); setDraft(next); setLegalSkipped(true); setErrors([]); setStep('review'); } else if (k === 'skipSupplier') { const next = { ...draft, supplierReviewSkipped: true, activity: [`Supplier pre-review skipped by ${draft.owner} after confirming supplier alignment · simulated`, ...draft.activity] }; saveDraft(next); setDraft(next); setSupplierReviewSkipped(true); setErrors([]); setStep('review'); } else if(k==='supplier') sendSupplier(); }}>{confirm === 'dag' ? 'Acknowledge and submit to DAG' : confirm === 'procurement' ? 'Return to Procurement' : confirm === 'legal' ? 'Send email to Legal' : confirm === 'skipLegal' ? 'Acknowledge and skip Legal' : confirm === 'skipSupplier' ? 'Proceed without supplier pre-review' : 'Send to Supplier'}</AlertDialogAction></AlertDialogFooter>
     </AlertDialogContent></AlertDialog>
     <AlertDialog open={pendingClauseRemoval !== null} onOpenChange={open => { if (!open) setPendingClauseRemoval(null); }}><AlertDialogContent>
       <AlertDialogHeader><AlertDialogTitle>Remove this clause?</AlertDialogTitle><AlertDialogDescription>{pendingClauseRemoval ? `Remove “${pendingClauseRemoval.name}” from this draft? You can add it again from the clause library.` : 'Remove this clause from the draft?'}</AlertDialogDescription></AlertDialogHeader>

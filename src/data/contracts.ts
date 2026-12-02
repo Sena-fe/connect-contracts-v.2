@@ -876,16 +876,28 @@ export function approveNegotiationReview(s:NegotiationSession,role:string):Negot
 /* ---------- Approval demo ---------- */
 export type ApprovalStatus = 'In review' | 'Changes requested' | 'Approved' | 'Ready for signature';
 export interface ApprovalDocumentClause { id:string; name:string; text:string; risk:Risk|null }
-export interface ApprovalReviewer { role:string; who:string; status:'Pending'|'Approved'; note:string }
+export interface ApprovalReviewer { role:string; who:string; status:'Waiting'|'Pending'|'Approved'|'Changes requested'; note:string }
 export interface ApprovalEvent { sequence:number; who:string; action:string; note:string; version:number }
+export interface ApprovalRequestField { section:string; label:string; value:string }
+export interface ApprovalRequestSummary {
+  contractType:string; supplier:string; legalEntities:string; category:string; zone:string;
+  value:string; term:string; paymentTerms:string; paperType:string; negotiationDeck:string;
+  fields?:ApprovalRequestField[];
+}
+export interface ApprovalBasis {
+  origin:DraftContent['origin']; supplier:string; value:string; start:string; end:string;
+  category:string; subcategory:string; zone:string; paymentDays:string;
+}
+export interface ApprovalSubmission { version:number; note:string; phase?:'Request'|'Contract'; requestSummary?:ApprovalRequestSummary; document:ApprovalDocumentClause[]; content?:ContractCopy }
 export interface ApprovalRecord {
   startedAt?: string; completedAt?: string | undefined;
   id:string; title:string; supplier:string; value:number; entity:string; owner:string;
   source:'Contract'|'Negotiation'; status:ApprovalStatus; reason:string; version:number;
+  phase?:'Request'|'Contract'; requestSummary?:ApprovalRequestSummary; approvalBasis?:ApprovalBasis; legalReleaseReady?:boolean;
   content?: ContractCopy;
   supportingDocuments?: NonNullable<AuthoringDraft['supportingDocuments']>;
   document:ApprovalDocumentClause[]; reviewers:ApprovalReviewer[]; events:ApprovalEvent[];
-  submissions:{version:number; note:string; document:ApprovalDocumentClause[]; content?:ContractCopy}[];
+  submissions:ApprovalSubmission[];
   signers:{name:string;side:string}[];
 }
 function approvalActor(role:string,c?:Contract) {
@@ -899,22 +911,34 @@ export function newApprovalRecord(source:Contract|NegotiationSession,draft?:Auth
   const roles=negotiated?source.reviews.map(r=>r.role):approvalRoute({value:source.value,data:source.gdpr,critical:source.category==='IT & Software',supplierPaper:source.documentOrigin==='Supplier paper'});
   const version=negotiated?source.snapshots.length:source.version;
   const reason=negotiated?source.exceptionNote||'Agreed supplier wording · no flagged deviations':[source.value>BUYER_POLICY.financeThresholdUSD?'Committed value > USD 1M':'Standard value review',source.gdpr?'Personal-data processing':'',source.documentOrigin==='Supplier paper'?'Supplier paper':'Buyer template'].filter(Boolean).join(' · ');
-  const reviewers:ApprovalReviewer[]=roles.map(role=>({role,who:approvalActor(role,contract),status:negotiated?(source.reviews.find(r=>r.role===role)?.approved?'Approved':'Pending'):['Business owner','Procurement'].includes(role)?'Approved':'Pending',note:negotiated?'':'Prior intake approval · demo'}));
+  const orderedRoles=[...roles.filter(role=>!role.startsWith('Legal')),...roles.filter(role=>role.startsWith('Legal'))];
+  const reviewers:ApprovalReviewer[]=orderedRoles.map(role=>({role,who:approvalActor(role,contract),status:role.startsWith('Legal')?'Waiting':negotiated?(source.reviews.find(r=>r.role===role)?.approved?'Approved':'Pending'):['Business owner','Procurement'].includes(role)?'Approved':'Pending',note:negotiated?'':'Prior intake approval · demo'}));
   const contentSource=contract??draft;
   const content=contentSource?contractCopy(contentSource,prices,contract?.type??TEMPLATES.find(t=>t.id===draft?.templateId)?.type??'MSA'):undefined;
-  const record:ApprovalRecord={...(content?{content}:{}),id:source.id,title:source.title,supplier:source.supplier,value:source.value,entity:contract?.legalEntity??draft?.entity??'Connect Corporation (US)',owner:contract?.procurementOwner??draft?.owner??'L. Coelho',source:negotiated?'Negotiation':'Contract',status:reviewers.every(r=>r.status==='Approved')?'Approved':'In review',reason,version,document,reviewers,events:[],submissions:[{version,note:negotiated?'Agreed negotiation copy':'Initial review copy · illustrative demo',document:copyApprovalDocument(document),...(content?{content:copyContractContent(content)}:{})}],signers:[]};
+  const allPreLegalApproved=reviewers.filter(r=>!r.role.startsWith('Legal')).every(r=>r.status==='Approved');
+  const releaseReady=negotiated?(!source.supplierReview||source.supplierReview.phase==='In DAG'):('stage' in source&&source.stage==='Approval');
+  const releasedReviewers=reviewers.map(r=>r.role.startsWith('Legal')&&releaseReady&&allPreLegalApproved?{...r,status:'Pending' as const}:r);
+  const record:ApprovalRecord={...(content?{content}:{}),id:source.id,title:source.title,supplier:source.supplier,value:source.value,entity:contract?.legalEntity??draft?.entity??'Connect Corporation (US)',owner:contract?.procurementOwner??draft?.owner??'L. Coelho',source:negotiated?'Negotiation':'Contract',status:releasedReviewers.length>0&&releasedReviewers.every(r=>r.status==='Approved')?'Approved':'In review',reason,version,phase:'Contract',legalReleaseReady:releaseReady,document,reviewers:releasedReviewers,events:[],submissions:[{version,note:negotiated?'Agreed supplier-reviewed contract':'Initial review copy · illustrative demo',phase:'Contract',document:copyApprovalDocument(document),...(content?{content:copyContractContent(content)}:{})}],signers:[]};
   if (negotiated) { record.startedAt = DEMO_AS_OF; if (record.status === 'Approved') record.completedAt = DEMO_AS_OF; }
   return approvalEvent(record,record.owner,'Submitted for approval',reason);
 }
 export function approvalEvent(record:ApprovalRecord,who:string,action:string,note:string):ApprovalRecord {
   return {...record,events:[{sequence:record.events.length+1,who,action,note,version:record.version},...record.events]};
 }
+export function releaseLegalStage(record:ApprovalRecord):ApprovalRecord {
+  if(!record.legalReleaseReady)return record;
+  const earlierReviewers=record.reviewers.filter(reviewer=>!reviewer.role.startsWith('Legal'));
+  if(earlierReviewers.some(reviewer=>reviewer.status!=='Approved'))return record;
+  const reviewers=record.reviewers.map(reviewer=>reviewer.role.startsWith('Legal')&&reviewer.status==='Waiting'?{...reviewer,status:'Pending' as const}:reviewer);
+  return reviewers===record.reviewers?record:{...record,reviewers};
+}
 export const DEMO_APPROVAL_RECORDS=CONTRACTS.filter(c=>c.stage==='Approval').map(c=>newApprovalRecord(c));
 export function approvalDecision(record:ApprovalRecord,role:string,action:'approve'|'changes',note:string):ApprovalRecord {
   const reviewer=record.reviewers.find(r=>r.role===role);
-  if(record.status!=='In review'||!reviewer||reviewer.status!=='Pending'||action==='changes'&&!note.trim())return record;
-  if(action==='changes')return approvalEvent({...record,status:'Changes requested'},reviewer.who,'Changes requested',note.trim());
-  const reviewers=record.reviewers.map(r=>r.role===role?{...r,status:'Approved' as const,note:note.trim()}:r);
+  if(record.status!=='In review'||!reviewer||reviewer.status!=='Pending'||record.phase==='Request'&&reviewer.role.startsWith('Legal')||action==='changes'&&!note.trim())return record;
+  if(action==='changes')return approvalEvent({...record,status:'Changes requested',reviewers:record.reviewers.map(r=>r.role===role?{...r,status:'Changes requested' as const,note:note.trim()}:r)},reviewer.who,'Changes requested',note.trim());
+  const updated=releaseLegalStage({...record,reviewers:record.reviewers.map(r=>r.role===role?{...r,status:'Approved' as const,note:note.trim()}:r)});
+  const reviewers=updated.reviewers;
   return approvalEvent({...record,reviewers,completedAt:reviewers.every(r=>r.status==='Approved')?DEMO_AS_OF:undefined,status:reviewers.every(r=>r.status==='Approved')?'Approved':'In review'},reviewer.who,`${role} approved`,note.trim());
 }
 export function reassignApproval(record:ApprovalRecord,role:string,who:string,note:string):ApprovalRecord {
@@ -928,10 +952,10 @@ export function approvalResubmissionErrors(record:ApprovalRecord,document:Approv
 export function resubmitApproval(record:ApprovalRecord,document:ApprovalDocumentClause[],note:string):ApprovalRecord {
   if(approvalResubmissionErrors(record,document,note).length)return record;
   const version=record.version+1;
-  return approvalEvent({...record,status:'In review',startedAt:DEMO_AS_OF,completedAt:undefined,version,document:copyApprovalDocument(document),reviewers:record.reviewers.map(r=>({...r,status:'Pending',note:''})),submissions:[...record.submissions,{version,note:note.trim(),document:copyApprovalDocument(document),...(record.content?{content:copyContractContent(record.content)}:{})}]},record.owner,'Revised document resubmitted · all reviews reset',note.trim());
+  return approvalEvent({...record,status:'In review',startedAt:DEMO_AS_OF,completedAt:undefined,version,document:copyApprovalDocument(document),reviewers:record.reviewers.map(r=>({...r,status:r.role.startsWith('Legal')?'Waiting':'Pending',note:''})),submissions:[...record.submissions,{version,note:note.trim(),phase:record.phase??'Contract',document:copyApprovalDocument(document),...(record.content?{content:copyContractContent(record.content)}:{})}]},record.owner,'Revised document resubmitted · all reviews reset',note.trim());
 }
 export function approvalSignatureErrors(record:ApprovalRecord,signers:{name:string;side:string}[]):string[] {
-  return [...(record.status!=='Approved'||!record.reviewers.length||record.reviewers.some(r=>r.status!=='Approved')?['Every mandatory reviewer must approve the current version.']:[]),...(!record.document.length||record.document.some(c=>!c.text.trim())?['An approved document is required.']:[]),...(signers.length!==2||!signers.some(s=>s.side==='Buyer')||!signers.some(s=>s.side==='Supplier')||signers.some(s=>!s.name.trim())?['Provide buyer and supplier authorised signatories.']:[])];
+  return [...(record.phase!=='Contract'?['A final supplier-reviewed contract is required before signature.']:[]),...(record.status!=='Approved'||!record.reviewers.length||record.reviewers.some(r=>r.status!=='Approved')?['Every mandatory reviewer must approve the current version.']:[]),...(!record.document.length||record.document.some(c=>!c.text.trim())?['An approved document is required.']:[]),...(signers.length!==2||!signers.some(s=>s.side==='Buyer')||!signers.some(s=>s.side==='Supplier')||signers.some(s=>!s.name.trim())?['Provide buyer and supplier authorised signatories.']:[])];
 }
 export function prepareApprovalSignature(record:ApprovalRecord,signers:{name:string;side:string}[]):ApprovalRecord {
   if(approvalSignatureErrors(record,signers).length)return record;

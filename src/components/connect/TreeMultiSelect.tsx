@@ -23,6 +23,8 @@ export function TreeMultiSelect({
   emptyGroupText,
   showLabelInTrigger = true,
   triggerClassName = "",
+  singleItemSelection = false,
+  allowGroupSelection = true,
 }: {
   label: string;
   emptyLabel: string;
@@ -32,6 +34,8 @@ export function TreeMultiSelect({
   emptyGroupText?: string;
   showLabelInTrigger?: boolean;
   triggerClassName?: string;
+  singleItemSelection?: boolean;
+  allowGroupSelection?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string[]>([]);
@@ -44,6 +48,7 @@ export function TreeMultiSelect({
     const parent = groupKey(group.id);
     if (selection.has(parent)) return [group.label];
     const children = group.items.filter((item) => selection.has(itemKey(group.id, item.id)));
+    if (singleItemSelection) return children.map((item) => `${group.label} · ${item.label}`);
     return children.length === group.items.length && children.length > 0
       ? [group.label]
       : children.map((item) => `${group.label} · ${item.label}`);
@@ -72,6 +77,7 @@ export function TreeMultiSelect({
     : [...previous, id]);
 
   const toggleGroup = (group: TreeSelectGroup) => {
+    if (!allowGroupSelection) return;
     setDraft((previous) => {
       const next = new Set(previous);
       const parent = groupKey(group.id);
@@ -86,6 +92,10 @@ export function TreeMultiSelect({
 
   const toggleItem = (group: TreeSelectGroup, itemId: string) => {
     setDraft((previous) => {
+      if (singleItemSelection) {
+        const key = itemKey(group.id, itemId);
+        return previous.includes(key) ? [] : [key];
+      }
       const next = new Set(previous);
       const parent = groupKey(group.id);
       if (next.has(parent)) {
@@ -162,7 +172,7 @@ export function TreeMultiSelect({
               <button type="button" aria-label={`${isExpanded ? "Collapse" : "Expand"} ${group.label}`} aria-expanded={isExpanded} className="grid size-7 shrink-0 place-items-center rounded-sm text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" onClick={() => toggleExpanded(group.id)}>
                 {isExpanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
               </button>
-              <Checkbox aria-label={`Select ${group.label}`} checked={allSelected ? true : someSelected ? "indeterminate" : false} onCheckedChange={() => toggleGroup(sourceGroup)} />
+              {allowGroupSelection && <Checkbox aria-label={`Select ${group.label}`} checked={allSelected ? true : someSelected ? "indeterminate" : false} onCheckedChange={() => toggleGroup(sourceGroup)} />}
               <button type="button" className="flex min-w-0 flex-1 items-center justify-between gap-2 py-1 text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" onClick={() => toggleExpanded(group.id)}>
                 <span className="truncate">{group.label}</span>
                 <span className="shrink-0 text-xs font-normal text-muted-foreground">{sourceGroup.items.length}</span>
