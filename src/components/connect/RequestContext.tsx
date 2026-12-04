@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { clausesQuery, persistClause } from "@/lib/clauses-db";
 import { applyContractChange, type ContractChange } from '@/lib/contract-changes';
 import { activateRenewal as applyRenewal, renewalState } from '@/lib/renewal-workspace';
-import { repositoryRows, CONTRACTS, DEMO_AS_OF, voidSignaturePacket, withdrawRepositoryWorkflow, requestWithdrawalReview, newRepositoryState } from '@/data/contracts';
+import { repositoryRows, CONTRACTS, TEMPLATES, DEMO_AS_OF, voidSignaturePacket, withdrawRepositoryWorkflow, requestWithdrawalReview, newRepositoryState, newAuthoringDraft, draftTemplateClauses } from '@/data/contracts';
 import type { PriceAdjustment } from '@/lib/lifecycle-gaps';
 import { closeContractRecord, closeOutState, isClosedContract } from '@/lib/close-out';
 import { obligationsFromExecution } from '@/lib/execution-obligations';
@@ -60,6 +60,37 @@ import {
   type AuthoringDraft,
 } from "@/data/contracts";
 
+function contractDraftForDemo(contract: (typeof CONTRACTS)[number], demoTask: NonNullable<AuthoringDraft['demoTask']>): AuthoringDraft {
+  const base=newAuthoringDraft(contract.id);
+  return {...base,title:contract.title,templateId:TEMPLATES.find(item=>item.type===contract.type)?.id??base.templateId,supplier:contract.supplier,entity:contract.legalEntity,legalEntities:[contract.legalEntity],value:String(contract.value),start:contract.start,end:contract.end,law:contract.law,paymentDays:String(contract.paymentTerms),personalData:contract.gdpr,category:contract.category,subcategory:contract.subcategory,zone:base.zone??'',country:base.country??'',businessUnit:contract.businessUnit,costCenter:contract.costCenter,origin:contract.documentOrigin==='Supplier paper'?'Supplier paper':'Buyer template',status:contract.stage==='Negotiation'?'Negotiation':'Draft',clauses:draftTemplateClauses(contract.type),demoTask,activity:[`Workflow demo · ${demoTask}`]};
+}
+function demoDocument(id:string,name:string,category:NonNullable<AuthoringDraft['supportingDocuments']>[number]['category']) {
+  return {id,name,category,type:'application/pdf',size:384000};
+}
+const setupDemoDraft:AuthoringDraft={...newAuthoringDraft('CW-DEMO-SETUP'),title:'Demo · Contract setup',supplier:'',category:'IT & Software',subcategory:'Cloud services',zone:'EUR',country:'Germany',businessNeed:'Set up a regional cloud services agreement.',demoTask:'setup',activity:['Workflow demo · Contract Setup']};
+const supportingDemoDraft:AuthoringDraft={...newAuthoringDraft('CW-DEMO-SUPPORT'),title:'Demo · Supporting documents',supplier:'Northstar Cloud Services',category:'IT & Software',subcategory:'Cloud services',zone:'EUR',country:'Germany',businessNeed:'Cloud infrastructure for the regional analytics team.',supportingDocuments:[demoDocument('CW-DEMO-SUPPORT-EVIDENCE','Project Horizon brief.pdf','Project Evidence'),demoDocument('CW-DEMO-SUPPORT-EMAIL','Supplier proposal.pdf','Supplier emails')],demoTask:'supporting',activity:['Workflow demo · Supporting Documents']};
+const clausesDemoDraft:AuthoringDraft={...newAuthoringDraft('CW-DEMO-CLAUSES'),title:'Demo · Clauses',supplier:'Northstar Cloud Services',category:'IT & Software',subcategory:'Cloud services',zone:'EUR',country:'Germany',businessNeed:'Cloud infrastructure for the regional analytics team.',value:'250000',currency:'USD',paymentDays:'60',paymentRunFrequency:'Once monthly',pricingVolume:{columns:[{id:'service',label:'Service'},{id:'rate',label:'Monthly rate'},{id:'units',label:'Units'}],rows:[['Cloud platform','$25,000','10']]},demoTask:'clauses',activity:['Workflow demo · Clauses']};
+const reviewDemoDraft:AuthoringDraft={...newAuthoringDraft('CW-DEMO-REVIEW'),title:'Demo · Contract review',supplier:'Northstar Cloud Services',category:'IT & Software',subcategory:'Cloud services',zone:'EUR',country:'Germany',businessNeed:'Cloud infrastructure for the regional analytics team.',status:'Negotiation',legalPreReviewNotRequired:true,supplierPreReviewApproved:true,supportingDocuments:[demoDocument('CW-DEMO-REVIEW-EVIDENCE','Project Horizon brief.pdf','Project Evidence')],demoTask:'review',activity:['Workflow demo · Contract Review']};
+const existingWorkflowDrafts=CONTRACTS.filter(contract=>['Authoring','Negotiation','Approval','Signature'].includes(contract.stage)).map(contract=>contractDraftForDemo(contract,contract.stage==='Negotiation'?'review':contract.stage==='Approval'||contract.stage==='Signature'?'approvals':'setup'));
+const demoDagDraft:AuthoringDraft={...clausesDemoDraft,id:'CW-DEMO-DAG',title:'Demo · DAG approval',supportingDocuments:[demoDocument('CW-DEMO-DAG-EVIDENCE','Project Horizon brief.pdf','Project Evidence')],demoTask:'approvals',activity:['Workflow demo · DAG Approval']};
+const dagAndReviewDemoDraft:AuthoringDraft={...demoDagDraft,id:'CW-DEMO-DAG-REVIEW',title:'Demo · In DAG + In Review',supportingDocuments:[demoDocument('CW-DEMO-DAG-REVIEW-EVIDENCE','Project Horizon brief.pdf','Project Evidence')],activity:['Workflow demo · DAG and In Review']};
+const DEMO_WORKFLOW_DRAFTS=[setupDemoDraft,supportingDemoDraft,clausesDemoDraft,reviewDemoDraft,demoDagDraft,dagAndReviewDemoDraft,...existingWorkflowDrafts];
+const demoDagFields=[
+  {section:'Contract setup',label:'Agreement type',value:'Master Services Agreement'},
+  {section:'Contract setup',label:'Supplier',value:'Northstar Cloud Services'},
+  {section:'Contract setup',label:'Zone',value:'EUR'},
+  {section:'Contract setup',label:'Category',value:'IT & Software'},
+  {section:'Contract setup',label:'Subcategory',value:'Cloud services'},
+  {section:'Contract setup',label:'Business need',value:demoDagDraft.businessNeed??''},
+  {section:'Commercial terms',label:'Committed value',value:'USD 250,000'},
+  {section:'Commercial terms',label:'Payment terms',value:'60 days'},
+  {section:'Commercial terms',label:'Cost center',value:'IT-440'},
+  {section:'Supporting documents',label:'Project Evidence',value:'Project Horizon brief.pdf'},
+];
+const demoDagSummary={contractType:'Master Services Agreement',supplier:'Northstar Cloud Services',legalEntities:demoDagDraft.entity,category:'IT & Software · Cloud services',zone:'EUR',value:'USD 250,000',term:`${demoDagDraft.start} to ${demoDagDraft.end}`,paymentTerms:'60 days',paperType:'Our paper',negotiationDeck:'Project Horizon brief.pdf',fields:demoDagFields};
+const DEMO_WORKFLOW_APPROVAL:ApprovalRecord={id:demoDagDraft.id,title:demoDagDraft.title,supplier:demoDagDraft.supplier,value:250000,entity:demoDagDraft.entity,owner:demoDagDraft.owner,source:'Contract',status:'In review',reason:'Early approvals started from a contract request. The final contract will be added after supplier review.',version:1,phase:'Request',approvalOnly:false,requestSummary:demoDagSummary,approvalBasis:{origin:demoDagDraft.origin,supplier:demoDagDraft.supplier,value:demoDagDraft.value,start:demoDagDraft.start,end:demoDagDraft.end,category:demoDagDraft.category??'',subcategory:demoDagDraft.subcategory??'',zone:demoDagDraft.zone??'',paymentDays:demoDagDraft.paymentDays,businessNeed:demoDagDraft.businessNeed??''},legalReleaseReady:false,document:[],reviewers:[{role:'Procurement',who:'L. Coelho',status:'Approved',note:'Sourcing scope approved.'},{role:'Finance',who:'J. Patel',status:'Pending',note:''},{role:'Business owner',who:'A. Morgan',status:'Pending',note:''},{role:'Legal',who:'S. Kim',status:'Waiting',note:'Released after supplier review and final contract.'}],events:[],submissions:[{version:1,note:'Contract request · early approvals',phase:'Request',requestSummary:demoDagSummary,document:[]}],supportingDocuments:demoDagDraft.supportingDocuments??[],signers:[]};
+const DAG_AND_REVIEW_DEMO_APPROVAL:ApprovalRecord={...DEMO_WORKFLOW_APPROVAL,id:dagAndReviewDemoDraft.id,title:dagAndReviewDemoDraft.title,requestSummary:{...demoDagSummary,supplier:dagAndReviewDemoDraft.supplier},supportingDocuments:dagAndReviewDemoDraft.supportingDocuments??[]};
+
 const RequestContext = createContext<{
   priceSheets: PriceSheetRecord[];
   outlineAgreements: OutlineAgreement[];
@@ -80,6 +111,7 @@ const RequestContext = createContext<{
   saveRequest: (request: DemoRequest) => void;
   drafts: AuthoringDraft[];
   saveDraft: (draft: AuthoringDraft) => void;
+  discardDraft: (id: string) => void;
   permanentlyDeleteArchivedDraft: (id: string) => boolean;
   withdrawContractWorkflow: (id: string, reason: string) => 'withdrawn' | 'signed' | 'unavailable';
   requestSignedWithdrawalReview: (id: string, reason: string) => boolean;
@@ -205,8 +237,8 @@ export function RequestProvider({ children }: { children: ReactNode }) {
   };
   const removePrice = (id: string) => setPrices((current) => current.filter((p) => p.id !== id));
   const [slaTargets, setSlaTargets] = useState<Record<SlaStep, number>>(DEFAULT_SLA);
-  const [drafts, setDrafts] = useState<AuthoringDraft[]>([]);
-  const [approvalOverrides, setApprovalOverrides] = useState<ApprovalRecord[]>([]);
+  const [drafts, setDrafts] = useState<AuthoringDraft[]>(DEMO_WORKFLOW_DRAFTS);
+  const [approvalOverrides, setApprovalOverrides] = useState<ApprovalRecord[]>([approvalEvent(DEMO_WORKFLOW_APPROVAL,DEMO_WORKFLOW_APPROVAL.owner,'Contract request submitted for early DAG approvals','The final contract will follow after supplier review.'),approvalEvent(DAG_AND_REVIEW_DEMO_APPROVAL,DAG_AND_REVIEW_DEMO_APPROVAL.owner,'DAG started · supplier and Legal reviews active','Finance and Business Owner approvals are pending.')]);
   const submitNegotiation = (id: string, sessionOverride?: NegotiationSession) => {
     const session = sessionOverride ?? negotiations.find(s => s.id === id);
     if (!session || editions.some(e => e.contractId === id && ['Draft', 'Submitted'].includes(e.status))) return false;
@@ -217,8 +249,8 @@ export function RequestProvider({ children }: { children: ReactNode }) {
     const earlyApproval = approvalOverrides.find(record => record.id === id && record.phase === 'Request');
     let approval = generated;
     if (earlyApproval) {
-      const basis = draft ? { origin:draft.origin, supplier:draft.supplier, value:draft.value, start:draft.start, end:draft.end, category:draft.category ?? '', subcategory:draft.subcategory ?? '', zone:draft.zone ?? '', paymentDays:draft.paymentDays } : undefined;
-      const fields = ['origin','supplier','value','start','end','category','subcategory','zone','paymentDays'] as const;
+      const basis = draft ? { origin:draft.origin, supplier:draft.supplier, value:draft.noCommittedValue?'':draft.value, start:draft.start, end:draft.end, category:draft.category ?? '', subcategory:draft.subcategory ?? '', zone:draft.zone ?? '', paymentDays:draft.paymentDays, ...(draft.paymentRunFrequency?{paymentRunFrequency:draft.paymentRunFrequency}:{}), ...(draft.supplierToBeSelected!==undefined?{supplierToBeSelected:draft.supplierToBeSelected}:{}), businessNeed:draft.businessNeed ?? '', ...(draft.noCommittedValue!==undefined?{noCommittedValue:draft.noCommittedValue}:{}) } : undefined;
+      const fields = earlyApproval.approvalBasis?.supplierToBeSelected ? ['origin','value','start','end','category','subcategory','zone','paymentDays','paymentRunFrequency','businessNeed','noCommittedValue'] as const : ['origin','supplier','value','start','end','category','subcategory','zone','paymentDays','paymentRunFrequency','businessNeed','noCommittedValue'] as const;
       const materialChange = Boolean(basis && earlyApproval.approvalBasis && fields.some(field => basis[field] !== earlyApproval.approvalBasis?.[field]));
       const priorReviewers = earlyApproval.reviewers.filter(reviewer => !reviewer.role.startsWith('Legal'));
       const finalReviewers = generated.reviewers.filter(reviewer => !reviewer.role.startsWith('Legal')).map(reviewer => {
@@ -227,15 +259,15 @@ export function RequestProvider({ children }: { children: ReactNode }) {
       });
       const legalReviewer = generated.reviewers.find(reviewer => reviewer.role.startsWith('Legal'));
       const version = earlyApproval.version + 1;
-      const resetNote = materialChange ? 'Mandatory request fields changed; earlier approvals were reset.' : 'Earlier approvals retained for the supplier-reviewed version.';
+      const resetNote = materialChange ? 'Mandatory request fields changed; earlier approvals were reset.' : earlyApproval.approvalBasis?.supplierToBeSelected && draft?.supplier ? 'Project and spend approvals retained; supplier-specific review follows.' : 'Earlier approvals retained for the supplier-reviewed version.';
       approval = releaseLegalStage({
         ...generated,
         source:'Contract',
         phase:'Contract',
-        requestSummary:earlyApproval.requestSummary,
+        ...(earlyApproval.requestSummary ? { requestSummary:earlyApproval.requestSummary } : {}),
         ...(basis ? { approvalBasis:basis } : {}),
         version,
-        legalReleaseReady:generated.legalReleaseReady,
+        ...(generated.legalReleaseReady !== undefined ? { legalReleaseReady:generated.legalReleaseReady } : {}),
         status:'In review',
         reason:`Supplier-reviewed contract submitted. Legal is released after all earlier approvals. ${resetNote}`,
         reviewers:[...finalReviewers, ...(legalReviewer ? [{ ...legalReviewer, status:'Waiting' as const }] : [])],
@@ -341,6 +373,10 @@ export function RequestProvider({ children }: { children: ReactNode }) {
       applicability: `Materials and services under ${draft.id}`, dueDate: draft.end,
     }]);
   };
+  const discardDraft = (id: string) => {
+    setDrafts(current => current.filter(draft => draft.id !== id));
+    setPriceSheets(current => current.filter(sheet => sheet.contractId !== id));
+  };
   const permanentlyDeleteArchivedDraft = (id: string) => {
     const draft = drafts.find(d => d.id === id);
     const record = repositoryRecords.find(r => r.id === id);
@@ -443,6 +479,7 @@ export function RequestProvider({ children }: { children: ReactNode }) {
         saveRequest,
         drafts,
         saveDraft,
+        discardDraft,
         permanentlyDeleteArchivedDraft,
         withdrawContractWorkflow,
         requestSignedWithdrawalReview,

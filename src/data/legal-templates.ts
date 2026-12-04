@@ -62,6 +62,14 @@ export const DEFAULT_LEGAL_TEMPLATE: PublishedLegalTemplate = {
     options: [],
     effectsEnabled: false,
     clauseEffects: [],
+  }, {
+    id: "personal-data",
+    label: "Will the supplier process personal data?",
+    type: "Yes / no",
+    required: true,
+    options: [],
+    effectsEnabled: false,
+    clauseEffects: [],
   }],
   clauses: [],
 };

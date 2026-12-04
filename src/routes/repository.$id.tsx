@@ -279,7 +279,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
   return (
     <>
       <Link to="/my-contracts" className="mb-3 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft className="size-3.5" />Contracts / {row.id}</Link>
-      {!lifecycleRecord && <WaitingOnStrip waiting={waitingForRow(row, context)} onAction={() => { const w = waitingForRow(row, context); window.location.assign(w.party === "Legal" || row.stage === "Authoring" ? `/contract-creation?contractId=${row.id}` : w.next === "Review obligations" ? "/obligations" : ["Approval", "Signature"].includes(row.stage) ? "/approvals-signature" : `/contract-creation?step=supplier-review&contractId=${row.id}`); }} />}
+      {!lifecycleRecord && <WaitingOnStrip waiting={waitingForRow(row, context)} onAction={() => { const w = waitingForRow(row, context); window.location.assign(w.party === "Legal" || row.stage === "Authoring" ? `/contract-creation?contractId=${row.id}` : w.next === "Review obligations" ? "/obligations" : ["Approval", "Signature"].includes(row.stage) ? "/contract-creation?step=approvals&contractId=" + row.id : `/contract-creation?step=supplier-review&contractId=${row.id}`); }} />}
       <section className="mb-5 overflow-hidden rounded-md border bg-card">
         <div className="flex flex-wrap items-start justify-between gap-4 p-5 pb-4">
           <div className="min-w-0">
@@ -309,7 +309,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
                   <DropdownMenuItem asChild disabled={state.archived || !['Active','Renewal'].includes(row.stage)}><Link to="/amendments" search={{contractId:row.id}}><Pencil className="size-4" />Amend or terminate</Link></DropdownMenuItem>
                   <DropdownMenuItem asChild><Link to="/close-out/$id" params={{id:row.id}}><Archive className="size-4" />{row.stage === 'Closed' ? 'Close-out statement' : 'Close-out'}</Link></DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => setObligationDraft(newObligation(`O-DEMO-${trackedObligations.length + 1}`, row))}><Plus className="size-4" />New obligation</DropdownMenuItem>
-                  <DropdownMenuItem asChild><Link to="/approvals-signature" search={{contractId:row.id,step:row.stage==='Signature'?'signature':'approvals'}}><Signature className="size-4" />Approvals & signature</Link></DropdownMenuItem>
+                  <DropdownMenuItem asChild><Link to="/contract-creation" search={{contractId:row.id,step:'approvals'}}><Signature className="size-4" />DAG and Signature</Link></DropdownMenuItem>
                   {c && <DropdownMenuItem asChild><Link to="/renewals" search={{ contractId: row.id }}><RefreshCw className="size-4" />Renewal workspace</Link></DropdownMenuItem>}
                 </>}
                 <DropdownMenuItem onSelect={() => download(`${row.id}-record.txt`, `${row.title}\nDEMO RECORD\n${terms.map((t) => t.join(": ")).join("\n")}\n\nACTIVITY\n${activity.join("\n")}`)}><Download className="size-4" />Export record</DropdownMenuItem>

@@ -118,20 +118,20 @@ function RepositoryProgressCell({ row, draft, approval, packet, canRenew, suppli
     <TooltipContent className="max-w-64"><p>{label}</p></TooltipContent>
   </Tooltip>;
   const actualStatus = workflowStatusFor(row);
+  const inReview = Boolean(draft?.status === "Negotiation" || draft?.legal?.status === "In review" || approval?.reviewers.some(reviewer => ["Supplier", "Legal", "Business owner"].includes(reviewer.role) && ["Pending", "Changes requested"].includes(reviewer.status)));
   const pillTone = actualStatus === "Active" ? "favorable" : actualStatus === "Expired" ? "unfavorable" : actualStatus === "On DAG" ? "primary" : "neutral";
   if (row.stage === "Terminated") return <Pill tone="neutral">Terminated</Pill>;
   if (row.stage === "Closed") return <Pill tone="neutral">Closed</Pill>;
   if (actualStatus === "Active") return <Pill tone="favorable">Active</Pill>;
-  if (actualStatus === "Expired") return <div className="min-w-28"><Pill tone="unfavorable">Expired</Pill>{canRenew && <div className="mt-1 flex gap-2 text-[11px]"><Link to="/renewals" search={{ contractId: row.id }} className="text-primary hover:underline">Renew</Link><Link to="/amendments" search={{ contractId: row.id }} className="text-muted-foreground hover:text-foreground hover:underline">Terminate</Link></div>}</div>;
+  if (actualStatus === "Expired") return <div className="min-w-28"><Pill tone="unfavorable">Expired</Pill>{canRenew && <div className="mt-1 flex gap-2 text-[11px]"><Link to="/renewals" search={{ contractId: row.id }} className="text-primary hover:underline">Renew</Link></div>}</div>;
   let steps: { name: string; detail: string; complete: boolean; returned?: boolean }[] = [];
-  if (actualStatus === "On Draft") {
+  if (actualStatus === "On Draft" && draft?.status !== "Negotiation") {
     const terms = draft ?? row.contract;
     const basicsComplete = Boolean((draft?.title ?? row.title).trim() && (draft?.supplier ?? row.supplier).trim() && (draft?.entity ?? row.legalEntity).trim() && (draft?.templateId ?? row.type).trim());
     const commercialComplete = Boolean(terms?.start && terms.end && (draft ? Number(draft.value) >= 0 : row.value >= 0) && (draft ? draft.law.trim() && draft.paymentDays.trim() : row.contract?.law && row.contract.paymentTerms));
     const clausesComplete = draft ? Boolean(draft.scope.trim() && draft.clauses.length && draft.clauses.every((clause) => clause.text.trim())) : Boolean(row.contract);
-    const supplierReviewInProgress = draft?.status === "Negotiation";
     const preReviewComplete = Boolean(draft?.legal?.status === "Validated" && draft.legal.version === draft.versions.length || supplierReviewComplete || draft?.legalPreReviewNotRequired || draft?.legalPreReviewSkipped || draft?.supplierReviewSkipped);
-    const preReviewDetail = draft?.legalPreReviewNotRequired ? "Legal pre-review not required; approved template and clause wording are unchanged." : draft?.legal?.status === "Changes proposed" ? `Legal requested changes: ${draft.legal.note || "review the comments before DAG."}` : draft?.legal?.status === "In review" ? "Legal is reviewing this draft." : supplierReviewInProgress && !supplierReviewComplete ? "Supplier pre-review is in progress." : draft?.legalPreReviewSkipped ? "Legal pre-review was skipped; Legal may still assess this contract during DAG." : draft?.supplierReviewSkipped ? "Supplier pre-review was skipped; confirm alignment before proceeding." : preReviewComplete ? "A Legal or supplier pre-review is recorded." : "Request a Legal or supplier pre-review, or confirm alignment before proceeding.";
+    const preReviewDetail = draft?.legalPreReviewNotRequired ? "Legal pre-review not required; approved template and clause wording are unchanged." : draft?.legal?.status === "Changes proposed" ? `Legal requested changes: ${draft.legal.note || "review the comments before DAG."}` : draft?.legal?.status === "In review" ? "Legal is reviewing this draft." : draft?.legalPreReviewSkipped ? "Legal pre-review was skipped; Legal may still assess this contract during DAG." : draft?.supplierReviewSkipped ? "Supplier pre-review was skipped; confirm alignment before proceeding." : preReviewComplete ? "A Legal or supplier pre-review is recorded." : "Request a Legal or supplier pre-review, or confirm alignment before proceeding.";
     const supportingDocs = draft?.supportingDocuments ?? [];
     const requiredDocs = ["Negotiation deck", "Supplier emails"] as const;
     const missingSupportingDocs = requiredDocs.filter(category => !supportingDocs.some(file => file.category === category));
@@ -157,9 +157,10 @@ function RepositoryProgressCell({ row, draft, approval, packet, canRenew, suppli
     steps = signers.map((signer) => ({ name: `${signer.side} signer · ${signer.name}`, detail: signer.status === "Signed" ? `Signed${signer.signedAt ? ` on ${signer.signedAt}` : ""}` : signer.status === "Declined" ? "Signature declined." : signer.status === "Viewed" ? "Document viewed; signature pending." : "Signature pending.", complete: signer.status === "Signed", returned: signer.status === "Declined" }));
   }
   const firstIncomplete = steps.findIndex((step) => !step.complete && !step.returned);
+  const progressLabel = actualStatus === "On Draft" ? draft?.status === "Negotiation" ? "In Review" : "Drafting" : actualStatus === "On DAG" ? "In DAG" : actualStatus;
   return <TooltipProvider delayDuration={180}><div className="flex min-w-28 flex-col items-start gap-1">
-    <Pill tone={pillTone}>{actualStatus}</Pill>
-    {steps.length > 0 && <div className="flex -ml-1 items-center" aria-label={`${steps.filter((step) => step.complete).length} of ${steps.length} steps complete`}>
+    <div className="flex flex-wrap items-center gap-1"><Pill tone={pillTone}>{progressLabel}</Pill>{inReview&&progressLabel!="In Review"&&<Pill tone="neutral">In Review</Pill>}</div>
+    {steps.length > 0 && actualStatus !== "On Draft" && <div className="flex -ml-1 items-center" aria-label={`${steps.filter((step) => step.complete).length} of ${steps.length} steps complete`}>
       {steps.map((step, index) => <Dot key={`${step.name}-${index}`} tone={step.complete ? "done" : step.returned ? "returned" : firstIncomplete === index ? "current" : "future"} label={`${step.name}: ${step.detail}`} />)}
     </div>}
   </div></TooltipProvider>;
@@ -189,7 +190,7 @@ function excelFile(files: { name: string; content: string }[]) {
   }
   const directorySize = central.reduce((sum, item) => sum + item.length, 0);
   const end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(directorySize), ...u32(offset), ...u16(0)]);
-  return new Blob([...chunks, ...central, end], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  return new Blob([...chunks, ...central, end].map(chunk => chunk.slice().buffer as ArrayBuffer), { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }
 export function RepositoryWorkspace() {
   const ctx = useRequests(); const { drafts, approvals, signaturePackets, negotiations, repositoryRecords } = ctx;
@@ -337,7 +338,11 @@ export function RepositoryWorkspace() {
   };
   const formatShortDate = (value: string) => value ? new Date(`${value}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "No date set";
   const openRecord = (row: Row) => openPreview(row.id);
-  const editDraft = (id: string, step: "authoring" | "supplier-review" = "authoring") => navigate({ to: "/contract-creation", search: { contractId: id, step } });
+  const editDraft = (id: string, requestedStep?: "authoring" | "supplier-review") => {
+    const draft=drafts.find(item=>item.id===id);
+    const step=requestedStep??(draft?.demoTask==='supporting'?'supporting':draft?.demoTask==='clauses'?'clauses':draft?.demoTask==='review'?'review':draft?.demoTask==='approvals'?'approvals':draft?.status==='Negotiation'?'supplier-review':'authoring');
+    navigate({ to: "/contract-creation", search: { contractId: id, step } });
+  };
   const duplicateContract = (row: Row) => {
     const id = `D-${Date.now().toString(36).toUpperCase()}`;
     const base = newAuthoringDraft(id);
@@ -398,7 +403,7 @@ export function RepositoryWorkspace() {
     const hasSigned = signaturePackets.some((packet) => packet.contractId === row.id && packet.signers.some((signer) => signer.status === "Signed"));
     const action = (label: string, icon: React.ReactNode, run: () => void, disabled = false) => <Tooltip key={label}><TooltipTrigger asChild><span><Button type="button" variant="ghost" size="icon" aria-label={label} title={label} disabled={disabled} onClick={run} className="size-8"><span aria-hidden>{icon}</span></Button></span></TooltipTrigger><TooltipContent>{label}</TooltipContent></Tooltip>;
     const menuAction = (label: string, icon: React.ReactNode, run: () => void, destructive = false) => <button key={label} type="button" onClick={() => { setActionMenuId(null); run(); }} className={`flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-muted ${destructive ? "text-destructive" : ""}`}>{icon}<span>{label}</span></button>;
-    const canTerminate = !row.archived && ["Active", "Renewal", "Expired"].includes(row.stage);
+    const canTerminate = !row.archived && row.workflowStatus !== "Expired" && ["Active", "Renewal"].includes(row.stage);
     const canArchive = !row.archived && (!inReview || Boolean(row.workflowWithdrawal));
     return <TooltipProvider delayDuration={350}><div className="flex items-center justify-end gap-0.5" onClick={(event) => event.stopPropagation()}>
       {isDraft ? <>
@@ -583,7 +588,7 @@ export function RepositoryWorkspace() {
             const hasWorkflowPreview = status === "On DAG" || status === "On Signature" || status === "On Draft" && Boolean(row.draft);
             return hasWorkflowPreview
               ? <RepositoryWorkflowPreview key={row.id} row={row} status={status as "On Draft" | "On DAG" | "On Signature"} />
-              : <RepositoryPreview key={row.id} row={row} />;
+              : <RepositoryPreview key={row.id} row={row} expired={status === "Expired"} canRenew={canAct(persona, "draft.edit")} />;
           })()}
         </SheetContent>
       </Sheet>

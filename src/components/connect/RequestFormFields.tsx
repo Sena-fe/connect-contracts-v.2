@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
-import { BUSINESS_UNITS, CATEGORIES, CONTRACTS, LEGAL_ENTITIES, SUPPLIERS, TYPES, isCommercial, type RequestForm } from '@/data/contracts';
+import { BUSINESS_UNITS, CATEGORIES, CONTRACTS, CONTRACT_TYPES, LEGAL_ENTITIES, SUPPLIERS, isCommercial, type RequestForm } from '@/data/contracts';
 import { SearchSelect } from '@/components/connect/SearchSelect';
 
 const field = 'mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-50';
@@ -30,7 +30,7 @@ export function RequestFormFields({ form, onChange, step }: { form: RequestForm;
       <label className={`${label} sm:col-span-2`}>Request title<input className={field} placeholder="e.g. Warehouse management software" value={form.title} onChange={e => update({ title: e.target.value })} /></label>
       <label className={`${label} sm:col-span-2`}>Business need<textarea className={field} rows={3} placeholder="Why is this contract needed and what should it cover?" value={form.purpose} onChange={e => update({ purpose: e.target.value })} /></label>
       <div className={`${label} sm:col-span-2`}>Request type<Segmented label="Request type" value={form.kind} options={['New contract', 'Renewal', 'Amendment']} onChange={v => update({ kind: v as RequestForm['kind'] })} /></div>
-      <div className={`${label} sm:col-span-2`}>Contract type<Segmented label="Contract type" value={form.type} options={TYPES} onChange={v => update({ type: v as RequestForm['type'], parentId: '' })} /></div>
+      <div className={`${label} sm:col-span-2`}>Contract type<Segmented label="Contract type" value={form.type} options={CONTRACT_TYPES} onChange={v => update({ type: v as RequestForm['type'], parentId: '' })} /></div>
     </Section>
     <Section n={2} title="Who is involved?" hint="Parties and ownership">
       <div className={label}>Supplier<SearchSelect ariaLabel="Supplier" placeholder="Search suppliers…" className={field} value={form.supplier} options={SUPPLIERS} onChange={v => update({ supplier: v, parentId: '' })} /></div>

@@ -10,7 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 
 type StartDialog = 'copy' | 'upload' | null;
 
-export function CreateContractMenu({ label = 'Create contract', size = 'default', variant = 'default', className }: { label?: string; size?: 'default' | 'sm' | 'lg'; variant?: 'default' | 'secondary' | 'outline' | 'ghost'; className?: string }) {
+export function CreateContractMenu({ label = 'Create New', size = 'default', variant = 'default', className }: { label?: string; size?: 'default' | 'sm' | 'lg'; variant?: 'default' | 'secondary' | 'outline' | 'ghost'; className?: string }) {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialog, setDialog] = useState<StartDialog>(null);
@@ -51,15 +51,15 @@ export function CreateContractMenu({ label = 'Create contract', size = 'default'
         <Button type="button" size={size} variant={variant} className={className} aria-haspopup="menu" aria-expanded={menuOpen}>{label}<ChevronDown className="size-4" /></Button>
       </PopoverTrigger>
       <PopoverContent align="end" sideOffset={8} className="w-72 p-1.5">
-        <p className="px-2.5 pb-1.5 pt-2 text-xs font-medium text-muted-foreground">Start a contract</p>
+        <p className="px-2.5 pb-1.5 pt-2 text-xs font-medium text-muted-foreground">Start a new workflow</p>
         <button type="button" onClick={startFromScratch} className="flex w-full items-start gap-3 rounded-md px-2.5 py-2.5 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <FilePlus2 className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span><span className="block text-sm font-medium">Start from scratch</span><span className="mt-0.5 block text-xs text-muted-foreground">Begin with a blank draft.</span></span>
         </button>
         <button type="button" onClick={() => { setQuery(''); setSelectedId(''); openDialog('copy'); }} className="flex w-full items-start gap-3 rounded-md px-2.5 py-2.5 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <Copy className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span><span className="block text-sm font-medium">Copy an existing contract</span><span className="mt-0.5 block text-xs text-muted-foreground">Reuse its details in a new draft.</span></span>
+          <Copy className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span><span className="block text-sm font-medium">Copy and reuse a contract</span><span className="mt-0.5 block text-xs text-muted-foreground">Reuse its details in a new draft.</span></span>
         </button>
         <button type="button" onClick={() => { setFile(null); openDialog('upload'); }} className="flex w-full items-start gap-3 rounded-md px-2.5 py-2.5 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <Upload className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span><span className="block text-sm font-medium">Start from a document</span><span className="mt-0.5 block text-xs text-muted-foreground">Extract details from a PDF or DOCX.</span></span>
+          <Upload className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span><span className="block text-sm font-medium">Use a document</span><span className="mt-0.5 block text-xs text-muted-foreground">Extract details from a PDF or DOCX.</span></span>
         </button>
       </PopoverContent>
     </Popover>

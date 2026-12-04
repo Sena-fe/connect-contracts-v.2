@@ -12,7 +12,11 @@ Connect Contracts is the standalone contract lifecycle experience extracted from
 - Primary users and roles: TBD.
 - User problems and jobs to be done: TBD.
 - V2 objectives and success measures: TBD.
-- Approved V2 features and flows: TBD; implement only after the user defines them.
+- Approved V2 features and flows: Contract authoring uses non-linear creation tasks with automatic progress; contract setup, scope/legal/commercial clauses, pre-signature review, and DAG approval/signature are presented as tasks. Legal pre-review and Supplier review share one pre-signature task, while Legal final review remains inside the DAG and signatures wait for required reviews and approvals.
+- Contract type includes POC (Proof of Concept). “No contract” is a document-source option alongside Our paper and Supplier paper, rather than a separate Create New workflow.
+- Early task previews show a live draft contract assembled from entered information; legal clauses appear as the user configures the clause task.
+- Commercial Terms and Scope & Clauses share one task. Commercial terms remain structured fields for downstream tracking. The task navigator stays compact and displays progress while fields are completed.
+- Before DAG start, the DAG and Signature task shows editable approver groups alongside the start requirements. At least one Procurement, Finance and Business owner approver is required; Legal has a preselected reviewer that can be replaced by another saved or newly added person. Suggestions are saved by category and zone; deselecting a person from one DAG does not remove the saved suggestion.
 - Data, integration, and deployment requirements for V2: TBD.
 
 ## Existing prototype constraints

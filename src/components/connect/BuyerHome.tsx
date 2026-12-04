@@ -47,7 +47,7 @@ function DraftsEmptyState() {
       }
     } catch { setChoice(Math.floor(Math.random() * DRAFT_EMPTY_STATES.length)); }
   }, []);
-  const message = DRAFT_EMPTY_STATES[choice];
+  const message = DRAFT_EMPTY_STATES[choice] ?? DRAFT_EMPTY_STATES[0]!;
   return <div className="flex min-h-40 items-center gap-5 px-5 py-7 sm:gap-6">
     <span aria-hidden="true" className="relative grid size-16 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary sm:size-20">
       <FilePlus2 className="size-8 sm:size-9" strokeWidth={1.6} />
@@ -76,18 +76,17 @@ function WorkEmptyState({ icon: Icon, title, body }: { icon: LucideIcon; title: 
 export function WorkSection({ title, description, icon: Icon, items, empty, emptyState, href, linkLabel }: {
   title: string; description: string; icon: LucideIcon; items: WorkItem[]; empty: string; emptyState?: { icon: LucideIcon; title: string; body: string }; href?: string; linkLabel?: string;
 }) {
-  return <section className="min-w-0 rounded-lg border bg-card" aria-label={title}>
-    <header className="flex items-start gap-3 border-b px-4 py-3">
-      <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-foreground"><Icon className="size-4" /></span>
-      <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><h2 className="font-semibold">{title}</h2><span className="rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums text-muted-foreground">{items.length}</span></div><p className="mt-0.5 text-xs text-muted-foreground">{description}</p></div>
+  return <section className="min-w-0" aria-label={title}>
+    <header className="flex min-h-10 items-center justify-between gap-3 pb-2">
+      <div className="min-w-0"><div className="flex items-center gap-2"><h2 className="text-base font-semibold tracking-tight">{title}</h2><span className="text-xs tabular-nums text-muted-foreground">{items.length} items</span></div>{description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}</div>
       {href && linkLabel && <Button asChild variant="ghost" size="sm" className="-mr-2 shrink-0"><Link to={href as never}>{linkLabel}<ArrowRight /></Link></Button>}
     </header>
-    {items.length ? <ul className="divide-y">{items.slice(0, href ? 4 : items.length).map(item => <li key={item.id}>
-      <Link to={item.href as never} className="flex min-w-0 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <span className={`size-2 shrink-0 rounded-full ${item.tone === 'warning' ? 'bg-primary' : 'bg-muted-foreground/40'}`} aria-hidden="true" />
-        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{item.supplierFirst ? <><span>{item.supplier}</span><span className="px-1.5 text-muted-foreground" aria-hidden="true">·</span><span>{item.title}</span></> : item.title}</span><span className="mt-0.5 block truncate text-xs text-muted-foreground">{item.supplierFirst ? item.detail : `${item.supplier} · ${item.detail}`}</span>{item.progress && <WorkProgress {...item.progress} />}</span>
-        <span className="shrink-0 text-xs font-medium text-muted-foreground">{item.label}</span>
-        <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+    {items.length ? <ul className="overflow-hidden rounded-xl border bg-card">{items.slice(0, href ? 4 : items.length).map(item => <li key={item.id} className="border-b last:border-b-0">
+      <Link to={item.href as never} className="group flex min-w-0 items-center gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+        <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${item.tone === 'warning' ? 'bg-primary-soft text-primary' : 'bg-muted text-muted-foreground'}`} aria-hidden="true"><Icon className="size-4" /></span>
+        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.title}</span><span className="mt-0.5 block truncate text-sm text-muted-foreground">{item.supplier}{item.detail ? ` · ${item.detail}` : ''}</span>{item.progress && <WorkProgress {...item.progress} />}</span>
+        <span className={`shrink-0 text-xs font-medium ${item.tone === 'warning' ? 'text-primary' : 'text-muted-foreground'}`}>{item.label}</span>
+        <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
       </Link>
     </li>)}</ul> : title === 'Continue drafting' ? <DraftsEmptyState /> : emptyState ? <WorkEmptyState {...emptyState} /> : <p className="px-4 py-5 text-sm text-muted-foreground">{empty}</p>}
     {href && linkLabel && items.length > 4 && <div className="border-t px-4 py-2 text-xs text-muted-foreground">Showing 4 of {items.length}. <Link to={href as never} className="font-medium text-foreground underline-offset-4 hover:underline">{linkLabel}</Link></div>}
@@ -96,6 +95,7 @@ export function WorkSection({ title, description, icon: Icon, items, empty, empt
 
 export function BuyerHome() {
   const ctx = useRequests();
+  const [waitingView, setWaitingView] = useState<'dag' | 'signature' | 'review'>('dag');
   const rows = repositoryRows(ctx.drafts, ctx.approvals, ctx.signaturePackets, ctx.negotiations, ctx.repositoryRecords);
   const report = consoleReport(ctx);
   const getRow = (id: string) => rows.find(row => row.id === id);
@@ -106,7 +106,14 @@ export function BuyerHome() {
     tone: row.draft?.legal?.status === 'Changes proposed' ? 'warning' : 'neutral',
   }));
 
+  const supplierReviewItems: WorkItem[] = ctx.negotiations.flatMap(session => {
+    const changes = session.supplierReview?.changes.filter(change => ['Needs buyer', 'Conflict'].includes(change.status)) ?? [];
+    if (!changes.length) return [];
+    const first = changes[0]!;
+    return [{ id: `supplier-review-${session.id}`, title: session.title, supplier: session.supplier, detail: `${changes.length} supplier ${changes.length === 1 ? 'change' : 'changes'} to review · ${first.clauseName}`, href: `/contract-creation?contractId=${encodeURIComponent(session.id)}&step=negotiation`, label: 'Review supplier response', tone: 'warning' as const }];
+  });
   const reviewItems: WorkItem[] = [
+    ...supplierReviewItems,
     ...ctx.drafts.filter(d => !ctx.repositoryRecords.some(r => r.id === d.id && (r.archived || r.closeOut?.status === 'Closed')) && ['In review', 'Changes proposed'].includes(d.legal?.status ?? '')).map(d => ({
       id: `legal-${d.id}`, title: d.title || 'Untitled contract', supplier: d.supplier || 'Supplier not selected', supplierFirst: true, detail: d.legal?.status === 'Changes proposed' ? 'Legal returned comments · pre-review' : 'Legal pre-review in progress',
       href: `/contract-creation?contractId=${encodeURIComponent(d.id)}&step=authoring`, label: d.legal?.status === 'Changes proposed' ? 'Review changes' : 'Open review', tone: d.legal?.status === 'Changes proposed' ? 'warning' as const : 'neutral' as const,
@@ -114,15 +121,16 @@ export function BuyerHome() {
     ...ctx.approvals.filter(a => ['In review', 'Changes requested'].includes(a.status)).map(a => {
       const waiting = a.reviewers.filter(r => r.status === 'Pending').map(r => r.role);
       const approved = a.reviewers.filter(reviewer => reviewer.status === 'Approved').length;
-      return { id: `dag-${a.id}`, title: a.title, supplier: a.supplier, supplierFirst: true, detail: a.status === 'Changes requested' ? `DAG · ${a.events[0]?.note || 'Changes requested'}` : `Waiting on ${waiting.slice(0, 2).join(', ') || 'reviewers'}${waiting.length > 2 ? ` +${waiting.length - 2}` : ''}`, href: `/approvals-signature?contractId=${encodeURIComponent(a.id)}&step=approvals`, label: a.status === 'Changes requested' ? 'Review changes' : 'Track DAG', tone: a.status === 'Changes requested' ? 'warning' as const : 'neutral' as const, progress: { summary: `${approved} of ${a.reviewers.length} approved`, status: a.status === 'Changes requested' ? 'Changes requested' : 'In DAG', statusTone: a.status === 'Changes requested' ? 'warning' as const : 'neutral' as const, steps: a.reviewers.map(reviewer => ({ id: reviewer.role, label: `${reviewer.role} · ${reviewer.who}`, state: reviewer.status === 'Approved' ? 'done' as const : 'waiting' as const })) } };
+      return { id: `dag-${a.id}`, title: a.title, supplier: a.supplier, supplierFirst: true, detail: a.status === 'Changes requested' ? `DAG · ${a.events[0]?.note || 'Changes requested'}` : `Waiting on ${waiting.slice(0, 2).join(', ') || 'reviewers'}${waiting.length > 2 ? ` +${waiting.length - 2}` : ''}`, href: `/contract-creation?contractId=${encodeURIComponent(a.id)}&step=approvals`, label: a.status === 'Changes requested' ? 'Review changes' : 'Track DAG', tone: a.status === 'Changes requested' ? 'warning' as const : 'neutral' as const, progress: { summary: `${approved} of ${a.reviewers.length} approved`, status: a.status === 'Changes requested' ? 'Changes requested' : 'In DAG', statusTone: a.status === 'Changes requested' ? 'warning' as const : 'neutral' as const, steps: a.reviewers.map(reviewer => ({ id: reviewer.role, label: `${reviewer.role} · ${reviewer.who}`, state: reviewer.status === 'Approved' ? 'done' as const : 'waiting' as const })) } };
     }),
   ].sort((a, b) => (a.tone === 'warning' ? 0 : 1) - (b.tone === 'warning' ? 0 : 1));
 
   const signatureItems: WorkItem[] = ctx.signaturePackets.filter(p => ['Ready to send', 'Awaiting signatures'].includes(p.status)).map(p => {
     const pending = p.signers.filter(s => s.status !== 'Signed').map(s => s.name || s.side);
     const signed = p.signers.filter(s => s.status === 'Signed').length;
-    return { id: p.id, title: p.title, supplier: p.supplier, supplierFirst: true, detail: p.status === 'Ready to send' ? 'Approved · packet ready to send' : `Awaiting ${pending.join(' and ') || 'signatures'}`, href: `/approvals-signature?contractId=${encodeURIComponent(p.contractId)}&step=signature`, label: p.status === 'Ready to send' ? 'Prepare' : 'Track signatures', tone: 'neutral', progress: { summary: `${signed} of ${p.signers.length} signed`, status: p.status, statusTone: p.status === 'Ready to send' ? 'warning' as const : 'neutral' as const, steps: p.signers.map(signer => ({ id: `${p.id}-${signer.side}`, label: `${signer.side} · ${signer.name || 'Signer'}`, state: signer.status === 'Signed' ? 'done' as const : signer.status === 'Viewed' ? 'attention' as const : signer.status === 'Declined' ? 'danger' as const : 'waiting' as const })) } };
+    return { id: p.id, title: p.title, supplier: p.supplier, supplierFirst: true, detail: p.status === 'Ready to send' ? 'Approved · packet ready to send' : `Awaiting ${pending.join(' and ') || 'signatures'}`, href: `/contract-creation?contractId=${encodeURIComponent(p.contractId)}&step=approvals`, label: p.status === 'Ready to send' ? 'Prepare' : 'Track signatures', tone: 'neutral', progress: { summary: `${signed} of ${p.signers.length} signed`, status: p.status, statusTone: p.status === 'Ready to send' ? 'warning' as const : 'neutral' as const, steps: p.signers.map(signer => ({ id: `${p.id}-${signer.side}`, label: `${signer.side} · ${signer.name || 'Signer'}`, state: signer.status === 'Signed' ? 'done' as const : signer.status === 'Viewed' ? 'attention' as const : signer.status === 'Declined' ? 'danger' as const : 'waiting' as const })) } };
   });
+  const inReviewItems = reviewItems.filter(item => item.id.startsWith('supplier-review-') || item.id.startsWith('legal-'));
 
   const renewalItems: WorkItem[] = report.deadlines.filter(d => d.kind === 'Renewal' && d.days <= 90).filter(d => {
     const renewal = ctx.renewals.find(r => r.contractId === d.contractId);
@@ -133,17 +141,31 @@ export function BuyerHome() {
     return { id: d.id, title: d.title, supplier: getRow(d.contractId)?.supplier ?? 'Supplier', supplierFirst: true, detail: `${d.days < 0 ? 'Notice deadline' : 'Renewal review'} · ${d.date}`, href: `/renewals?contractId=${encodeURIComponent(d.contractId)}`, label: renewal?.status === 'Not started' || !renewal ? due : renewal.status, tone: d.days <= 30 ? 'warning' : 'neutral' };
   });
 
-  return <div className="space-y-5">
+  const attentionItems = [...reviewItems.filter(item => item.tone === 'warning'), ...renewalItems.slice(0, 3)];
+  const dagItems = reviewItems.filter(item => item.id.startsWith('dag-'));
+  const allWaiting = waitingView === 'dag' ? dagItems : waitingView === 'signature' ? signatureItems : inReviewItems;
+
+  return <div className="space-y-6">
     <header className="flex flex-wrap items-end justify-between gap-4">
-      <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Procurement workspace</p><h1 className="mt-1 text-2xl font-semibold tracking-tight">My Work</h1><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Pick up contract work where it needs you: drafts, reviews, signatures and renewals.</p></div>
+      <div><h1 className="text-2xl font-semibold tracking-tight">My Work</h1><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Manage your contracts and upcoming commitments.</p></div>
       <div className="flex flex-wrap gap-2"><Button variant="outline" asChild><Link to="/repository">View all contracts<ArrowRight /></Link></Button><CreateContractMenu /></div>
     </header>
 
-    <div className="grid min-w-0 gap-4 xl:grid-cols-2">
-      <WorkSection title="Continue drafting" description="Your unfinished contract drafts" icon={PenLine} items={draftItems} empty="No unfinished drafts. Start a contract when you're ready." />
-      <WorkSection title="Reviews & approvals" description="Legal pre-review and DAG decisions" icon={CheckCheck} items={reviewItems} empty="Nothing is waiting in Legal pre-review or DAG. New decisions will appear here." emptyState={{ icon: CheckCheck, title: 'The approval queue is having a quiet day.', body: 'Legal pre-reviews and DAG decisions that need your attention will show up here as soon as they arrive.' }} href="/approvals-signature" linkLabel="Open approvals" />
-      <WorkSection title="Signatures" description="Approved contracts still moving toward execution" icon={Send} items={signatureItems} empty="No signature packets need attention. We’ll show them here once a contract is ready to sign." emptyState={{ icon: PenLine, title: 'No pens waiting on you. For now.', body: 'Approved agreements ready for signature and packets in progress will appear here.' }} href="/signature" linkLabel="Open signatures" />
-      <WorkSection title="Renewals to plan" description="Notice deadlines and reviews due in the next 90 days" icon={RefreshCw} items={renewalItems} empty="No renewal deadlines in the next 90 days. Upcoming notice dates will appear here." emptyState={{ icon: RefreshCw, title: 'No renewals knocking. (Yet.)', body: 'Notice deadlines and reviews due in the next 90 days will appear here. Enjoy the clear runway.' }} href="/renewals" linkLabel="All renewals" />
+    <div className="grid min-w-0 gap-x-8 gap-y-7 xl:grid-cols-[minmax(0,1.65fr)_minmax(18rem,1fr)]">
+      <WorkSection title="Needs your attention" description="Supplier responses, returned reviews, and contracts nearing renewal" icon={CheckCheck} items={attentionItems} empty="Nothing needs your attention right now." emptyState={{ icon: CheckCheck, title: 'All caught up for now.', body: 'Supplier responses, returned reviews, and upcoming renewal deadlines will appear here.' }} href="/approvals-signature" linkLabel="View all" />
+      <WorkSection title="Upcoming" description="Renewal deadlines in the next 90 days" icon={RefreshCw} items={renewalItems} empty="No upcoming deadlines." emptyState={{ icon: RefreshCw, title: 'No deadlines coming up.', body: 'Contract renewal dates will appear here.' }} href="/renewals" linkLabel="All renewals" />
+      <section className="min-w-0" aria-label="Waiting for others">
+        <header className="flex flex-wrap items-center gap-2 pb-2" aria-label="Waiting for others">
+          <h2 className="text-base font-semibold tracking-tight">Waiting for others</h2>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter waiting contracts">
+            <button type="button" aria-pressed={waitingView === 'dag'} onClick={() => setWaitingView('dag')} className={`rounded-full border px-3 py-1 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${waitingView === 'dag' ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:bg-muted'}`}>In DAG ({dagItems.length})</button>
+            <button type="button" aria-pressed={waitingView === 'signature'} onClick={() => setWaitingView('signature')} className={`rounded-full border px-3 py-1 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${waitingView === 'signature' ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:bg-muted'}`}>In Signature ({signatureItems.length})</button>
+            <button type="button" aria-pressed={waitingView === 'review'} onClick={() => setWaitingView('review')} className={`rounded-full border px-3 py-1 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${waitingView === 'review' ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:bg-muted'}`}>In Review ({inReviewItems.length})</button>
+          </div>
+        </header>
+        {allWaiting.length ? <ul className="overflow-hidden rounded-xl border bg-card">{allWaiting.map(item => <li key={item.id} className="border-b last:border-b-0"><Link to={item.href as never} className="group block px-4 py-3.5 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"><div className="flex items-start justify-between gap-4"><div className="min-w-0"><span className="block truncate text-sm font-semibold">{item.title}</span><span className="mt-0.5 block truncate text-sm text-muted-foreground">{waitingView === 'review' ? `${item.supplier} · ${item.detail}` : `Waiting on ${item.detail.replace(/^Waiting on /, '').split(' · ')[0]}`}</span>{item.progress && <WorkProgress {...item.progress} />}</div><span className="flex shrink-0 items-center gap-1 pt-1 text-xs font-medium text-muted-foreground">{item.label}<ArrowRight className="size-3.5" /></span></div></Link></li>)}</ul> : <p className="rounded-xl border px-4 py-5 text-sm text-muted-foreground">{waitingView === 'dag' ? 'No approvals are waiting on others.' : waitingView === 'signature' ? 'No contracts are waiting for signatures.' : 'No supplier or Legal reviews are waiting on you.'}</p>}
+      </section>
+      <WorkSection title="Your Drafts" description="Continue a draft or review its current status" icon={PenLine} items={draftItems} empty="No drafts in progress." emptyState={{ icon: PenLine, title: 'No drafts in progress.', body: 'New and unfinished contract drafts will appear here.' }} />
     </div>
   </div>;
 }

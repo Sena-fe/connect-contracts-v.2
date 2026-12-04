@@ -5,12 +5,12 @@ import { DEFAULT_TIERS, paymentTierErrors, paymentTiersText, type PaymentTiers, 
 const cell = "w-full rounded-sm border bg-background px-2 py-1 text-sm";
 
 /** Optional tiered payment terms: instalments that add up to 100%, or early-payment discount tiers. */
-export function PaymentTiersEditor({ value, onChange }: { value: PaymentTiers | undefined; onChange: (v: PaymentTiers | undefined) => void }) {
+export function PaymentTiersEditor({ value, onChange, optional = false }: { value: PaymentTiers | undefined; onChange: (v: PaymentTiers | undefined) => void; optional?: boolean }) {
   const errors = value ? paymentTierErrors(value) : [];
   const set = (i: number, patch: Partial<PaymentTiers["tiers"][number]>) => value && onChange({ ...value, tiers: value.tiers.map((t, n) => n === i ? { ...t, ...patch } : t) });
-  return <div className="rounded-md border p-3 text-sm">
+  return <div className="text-sm">
     <div className="flex flex-wrap items-center gap-2">
-      <span className="font-medium">Tiered payment terms</span>
+      <span className="font-medium">Payment structure{optional&&<span className="ml-1 text-xs font-normal text-muted-foreground">Optional</span>}</span>
       {([undefined, "installments", "early-payment"] as (PaymentTierMode | undefined)[]).map(m => <button key={m ?? "none"} type="button" aria-pressed={value?.mode === m} onClick={() => onChange(m ? { mode: m, tiers: DEFAULT_TIERS[m].map(t => ({ ...t })) } : undefined)} className={`rounded-full border px-3 py-0.5 text-xs ${value?.mode === m ? "border-foreground bg-foreground text-background" : "hover:bg-muted"}`}>{m === "installments" ? "Instalments" : m === "early-payment" ? "Early-payment discount" : "Single term"}</button>)}
     </div>
     {value && <>

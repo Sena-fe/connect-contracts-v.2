@@ -87,8 +87,8 @@ export function materialLineErrors(m: MaterialPrice): string[] {
 /* ---------- Personal clauses and Legal proposals ---------- */
 export const PERSONA_OWNER: Record<string, string> = { Buyer: "L. Coelho", Legal: "Legal team", Ops: "Ops team", Supplier: "Supplier" };
 
-export function personalClause(id: string, owner: string, name: string, text: string, type: string): LibraryClause {
-  return { id, name, family: "Personal", risk: "medium", owner, standard: text, fallbacks: [], neverAccept: "Escalate to Legal before changing.", usage: 0, deviationRate: 0, contractTypes: [type], jurisdiction: "England and Wales", guidance: "Personal clause · not reviewed by Legal.", status: "Personal", versions: [], activity: [`Saved to my clauses by ${owner}`], reviewNote: "" };
+export function personalClause(id: string, owner: string, name: string, text: string, type: string, options: { family?: string; categoryScope?: NonNullable<LibraryClause['categoryScope']> } = {}): LibraryClause {
+  return { id, name, family: options.family ?? "Commercial", risk: "medium", owner, createdByTeam: "Procurement", categoryScope: options.categoryScope ?? [], standard: text, fallbacks: [], neverAccept: "Escalate to Legal before changing.", usage: 0, deviationRate: 0, contractTypes: [type], jurisdiction: "England and Wales", guidance: "Buyer-created clause · not reviewed by Legal.", status: "Personal", versions: [], activity: [`Saved to my clauses by ${owner}`], reviewNote: "" };
 }
 export function proposeClause(c: LibraryClause, note: string): LibraryClause {
   if (c.status !== "Personal" && c.status !== "Rejected") return c;

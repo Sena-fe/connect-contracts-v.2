@@ -36,7 +36,7 @@ export function LegalHome() {
         supplier: a.supplier,
         supplierFirst: true,
         detail: a.status === 'Changes requested' ? `DAG · ${a.events[0]?.note || 'Changes requested'}` : `Your Legal decision · ${waiting.join(', ')}`,
-        href: `/approvals-signature?contractId=${encodeURIComponent(a.id)}&step=approvals`,
+        href: `/contract-creation?contractId=${encodeURIComponent(a.id)}&step=approvals`,
         label: a.status === 'Changes requested' ? 'Review changes' : 'Review DAG',
         tone: a.status === 'Changes requested' ? 'warning' as const : 'neutral' as const,
         progress: {
