@@ -9,6 +9,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -167,9 +170,15 @@ export function HeaderMenus() {
           <DropdownMenuItem asChild>
             <Link to="/help">Help center</Link>
           </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/governance">Governance &amp; roles</Link>
-          </DropdownMenuItem>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>Settings</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              <DropdownMenuItem asChild><Link to="/governance">Policies</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to="/workflow-config">Workflows</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to="/architecture">Integrations</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to="/access">Access &amp; AI</Link></DropdownMenuItem>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             onSelect={() => toast("Demo session — this prototype keeps data in memory only, so there is no account to sign out of.")}

@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { DEFAULT_TIERS, paymentTierErrors, paymentTiersText, type PaymentTiers, type PaymentTierMode } from "@/lib/contract-extras";
 
 const cell = "w-full rounded-sm border bg-background px-2 py-1 text-sm";
+const RequiredDot = () => <span role="img" aria-label="Required" title="Required" className="ml-1 inline-block size-1.5 rounded-full bg-unfavorable align-middle" />;
 
 /** Optional tiered payment terms: instalments that add up to 100%, or early-payment discount tiers. */
 export function PaymentTiersEditor({ value, onChange, optional = false }: { value: PaymentTiers | undefined; onChange: (v: PaymentTiers | undefined) => void; optional?: boolean }) {
@@ -10,7 +11,7 @@ export function PaymentTiersEditor({ value, onChange, optional = false }: { valu
   const set = (i: number, patch: Partial<PaymentTiers["tiers"][number]>) => value && onChange({ ...value, tiers: value.tiers.map((t, n) => n === i ? { ...t, ...patch } : t) });
   return <div className="text-sm">
     <div className="flex flex-wrap items-center gap-2">
-      <span className="font-medium">Payment structure{optional&&<span className="ml-1 text-xs font-normal text-muted-foreground">Optional</span>}</span>
+      <span className="font-medium">Structure{!optional&&<RequiredDot />}</span>
       {([undefined, "installments", "early-payment"] as (PaymentTierMode | undefined)[]).map(m => <button key={m ?? "none"} type="button" aria-pressed={value?.mode === m} onClick={() => onChange(m ? { mode: m, tiers: DEFAULT_TIERS[m].map(t => ({ ...t })) } : undefined)} className={`rounded-full border px-3 py-0.5 text-xs ${value?.mode === m ? "border-foreground bg-foreground text-background" : "hover:bg-muted"}`}>{m === "installments" ? "Instalments" : m === "early-payment" ? "Early-payment discount" : "Single term"}</button>)}
     </div>
     {value && <>

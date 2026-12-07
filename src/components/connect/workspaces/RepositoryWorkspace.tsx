@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Archive, Building2, CalendarDays, CalendarRange, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, Ellipsis, FilePenLine, FilePlus2, FileText, Kanban, LayoutGrid, RotateCcw, Search, Table2, Trash2, Undo2 } from "lucide-react";
+import { Archive, Building2, Check, CalendarDays, CalendarRange, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, Ellipsis, FilePenLine, FilePlus2, FileText, Kanban, LayoutGrid, RotateCcw, Search, SlidersHorizontal, Table2, Trash2, Undo2, X } from "lucide-react";
 import { PageHeader, Pill } from "@/components/connect/primitives";
 import { DataTable, type TableViewMode } from "@/components/connect/DataTable";
 import { Button } from "@/components/ui/button";
@@ -89,7 +89,7 @@ const labels: Record<Column, string> = {
 const defaults: Column[] = ["start", "end", "actualPaymentTerm", "value", "owner"];
 const VIEWED_KEY = "connect-contracts:repository:last-viewed:v1";
 type Ordering = "viewed" | "changed" | "expiring" | "value" | "supplier";
-type RepositoryView = "table" | "board" | "timeline" | "calendar" | "gallery";
+type RepositoryView = "table" | "board" | "timeline" | "calendar" | "gallery" | "matrix";
 type BoardGrouping = "progress" | "owner" | "supplier" | "type";
 type DateScale = "months" | "weeks";
 type DateProperty = "end" | "start";
@@ -176,6 +176,7 @@ const ZONE_BY_COUNTRY: Record<string, (typeof ZONES)[number]> = {
   "United States": "NAZ",
   Germany: "EUR",
 };
+const CLAUSE_COLUMNS=["Rebate","Payment Terms","Limitation of Liability","Data Protection","Termination","Confidentiality"] as const;
 const xml = (value: unknown) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 function excelFile(files: { name: string; content: string }[]) {
   const encoder = new TextEncoder();
@@ -201,6 +202,9 @@ export function RepositoryWorkspace() {
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [profileTarget, setProfileTarget] = useState<{ type: "supplier" | "owner"; name: string } | null>(null);
   const [repositoryView, setRepositoryView] = useState<RepositoryView>("table");
+  const [clauseMatrixGroup, setClauseMatrixGroup] = useState<"zone" | "supplier">("zone");
+  const [visibleColumnIds,setVisibleColumnIds]=useState<string[]>(defaults);
+  const [filtersOpen,setFiltersOpen]=useState(false);
   const [boardGrouping, setBoardGrouping] = useState<BoardGrouping>("progress");
   const [dateScale, setDateScale] = useState<DateScale>("months");
   const [dateProperty, setDateProperty] = useState<DateProperty>("end");
@@ -307,6 +311,7 @@ export function RepositoryWorkspace() {
     { id: "timeline", label: "Timeline", icon: <CalendarRange /> },
     { id: "calendar", label: "Calendar", icon: <CalendarDays /> },
     { id: "gallery", label: "Gallery", icon: <LayoutGrid /> },
+    { id: "matrix", label: "Clause matrix", icon: <Table2 /> },
   ];
   const viewSettings = repositoryView === "board" ? <div>
     <p className="mb-2 text-sm font-semibold">Board settings</p>
@@ -314,7 +319,7 @@ export function RepositoryWorkspace() {
     <select id="board-grouping" className="h-9 w-full rounded-sm border bg-background px-2 text-sm" value={boardGrouping} onChange={(event) => setBoardGrouping(event.target.value as BoardGrouping)}>
       <option value="progress">Progress</option><option value="owner">Owner</option><option value="supplier">Supplier</option><option value="type">Contract type</option>
     </select>
-  </div> : repositoryView === "timeline" || repositoryView === "calendar" ? <div className="space-y-3">
+  </div> : repositoryView === "matrix" ? <div className="space-y-3"><p className="text-sm font-semibold">Clause matrix</p><label className="block text-xs text-muted-foreground" htmlFor="matrix-grouping">Rows</label><select id="matrix-grouping" className="h-9 w-full rounded-sm border bg-background px-2 text-sm" value={clauseMatrixGroup} onChange={event=>setClauseMatrixGroup(event.target.value as "zone"|"supplier")}><option value="zone">Zone</option><option value="supplier">Supplier</option></select><p className="text-xs text-muted-foreground">Compare which agreements contain each selected clause.</p></div> : repositoryView === "timeline" || repositoryView === "calendar" ? <div className="space-y-3">
     <p className="text-sm font-semibold">{repositoryView === "calendar" ? "Calendar settings" : "Timeline settings"}</p>
     <label className="block text-xs text-muted-foreground" htmlFor="view-date-property">Date property</label>
     <select id="view-date-property" className="-mt-2 h-9 w-full rounded-sm border bg-background px-2 text-sm" value={dateProperty} onChange={(event) => setDateProperty(event.target.value as DateProperty)}>
@@ -436,7 +441,9 @@ export function RepositoryWorkspace() {
     <span className="mt-1 block truncate text-xs text-muted-foreground">{row.supplier}</span>
     <span className="mt-3 flex items-center justify-between gap-2"><Pill tone={row.workflowStatus === "Active" ? "favorable" : row.workflowStatus === "Expired" ? "unfavorable" : row.workflowStatus === "On DAG" ? "primary" : "neutral"}>{row.workflowStatus}</Pill><span className="text-xs tabular-nums text-muted-foreground">{fmtMoney(row.value)}</span></span>
     <span className="mt-2 block text-xs text-muted-foreground">Expires {formatShortDate(row.end)}</span>
+    {extraCardProperties(row)}
   </button>;
+  const extraCardProperties=(row:Row)=><dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 border-t pt-2 text-[11px]">{columns.filter(key=>visibleColumnIds.includes(key)&&!['start','end','value','owner'].includes(key)).slice(0,8).map(key=><div key={key} className="min-w-0"><dt className="truncate text-muted-foreground">{labels[key]}</dt><dd className="truncate font-medium">{String(row[key]??'Not set')}</dd></div>)}{CLAUSE_COLUMNS.filter(clause=>visibleColumnIds.includes(`clause-${clause.toLowerCase().replace(/[^a-z0-9]+/g,'-')}`)).map(clause=>{const text=row.draft?.clauses.find(item=>item.name.toLowerCase().includes(clause.toLowerCase()))?.text;const value=clause==='Rebate'&&row.draft?.rebateTerms?`${row.draft.rebateTerms.rate||'Rate not set'}% · ${row.draft.rebateTerms.frequency}`:text??'No clause recorded';return <div key={clause} className="min-w-0"><dt className="truncate text-muted-foreground">{clause}</dt><dd className="truncate font-medium" title={value}>{value}</dd></div>})}</dl>;
   const boardKey = (row: Row) => ({ progress: row.workflowStatus, owner: row.owner || "Unassigned", supplier: row.supplier || "Unknown supplier", type: row.type || "Other" })[boardGrouping];
   const boardColor = (group: string) => group === "Active" ? "border-favorable/30 bg-favorable-soft/40" : group === "Expired" ? "border-destructive/25 bg-destructive/5" : group === "On Signature" ? "border-accent-foreground/15 bg-accent/60" : group === "On DAG" ? "border-primary/35 bg-primary-soft/45" : group === "On Draft" ? "border-primary/20 bg-primary-soft/25" : "border-border bg-muted/40";
   const customBody = repositoryView === "table" ? undefined : repositoryView === "board" ? <div className="overflow-x-auto pb-2">
@@ -487,15 +494,37 @@ export function RepositoryWorkspace() {
         {cells.map((date) => { const isCurrentMonth = date.getMonth() === calendarCursor.getMonth(); const items = orderedFiltered.filter((row) => { const value = getDate(row); return value && value.toDateString() === date.toDateString(); }); return <div key={date.toISOString()} className={`min-h-24 border-b border-r p-1.5 ${dateScale === "months" && !isCurrentMonth ? "bg-muted/20 text-muted-foreground" : ""}`}><span className="text-xs tabular-nums">{date.getDate()}</span><div className="mt-1 space-y-1">{items.map((row) => <button key={row.id} type="button" onClick={() => openRecord(row)} className={`block w-full truncate rounded-sm px-1.5 py-1 text-left text-[11px] text-foreground hover:opacity-80 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${row.workflowStatus === "Active" ? "bg-favorable-soft" : row.workflowStatus === "Expired" ? "bg-destructive/10" : "bg-primary-soft"}`} title={`${row.id} · ${row.title} · ${row.workflowStatus}`}>{row.title}</button>)}</div></div>; })}
       </div>
     </div>;
-  })() : <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{orderedFiltered.length ? orderedFiltered.map((row) => <button key={row.id} type="button" onClick={() => openRecord(row)} className="group overflow-hidden rounded-md border bg-card text-left transition-colors hover:border-primary/30 hover:bg-primary-soft/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+  })() : repositoryView === "matrix" ? (()=>{
+      const clauses=["Rebate","Payment Terms","Limitation of Liability","Data Protection","Termination","Confidentiality"];
+      const groupKey=(row:Row)=>clauseMatrixGroup==="zone"?(row.draft?.zone||"Unassigned zone"):(row.supplier||"Unassigned supplier");
+      const groups=[...new Set(orderedFiltered.map(groupKey))].sort();
+      const hasClause=(row:Row,clause:string)=>clause==="Rebate"?Boolean(row.draft?.rebateTerms):(row.draft?.clauses??[]).some(item=>item.name.toLowerCase().includes(clause.toLowerCase()));
+      return <section className="overflow-hidden rounded-md border bg-card">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b bg-muted/20 px-4 py-3">
+          <div><h3 className="text-sm font-semibold">Clause coverage</h3><p className="mt-1 text-xs text-muted-foreground">How often each clause appears in the filtered contracts.</p></div>
+          <div className="flex flex-wrap items-center gap-3 text-xs" aria-label="Heatmap legend">
+            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-unfavorable"/>None</span>
+            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-primary"/>Some</span>
+            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-favorable"/>Most</span>
+          </div>
+        </header>
+        <div className="overflow-x-auto"><table className="w-full min-w-[64rem] border-collapse text-sm">
+          <caption className="sr-only">Clause coverage by {clauseMatrixGroup === "zone" ? "zone" : "supplier"}. Cell colors show how common each clause is in its group.</caption>
+          <thead><tr className="border-b bg-muted/30"><th scope="col" className="sticky left-0 z-10 min-w-44 bg-muted/30 px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">{clauseMatrixGroup==="zone"?"Zone":"Supplier"}</th>{clauses.map(clause=><th scope="col" key={clause} className="min-w-36 px-3 py-3 text-center text-xs font-medium leading-4 text-muted-foreground">{clause}</th>)}</tr></thead>
+          <tbody>{groups.map(group=>{const rows=orderedFiltered.filter(row=>groupKey(row)===group);return <tr key={group} className="border-b last:border-0 hover:bg-muted/15"><th scope="row" className="sticky left-0 z-[1] bg-card px-4 py-3 text-left"><span className="block max-w-48 truncate text-sm font-medium">{group}</span><span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">{rows.length} contract{rows.length===1?"":"s"}</span></th>{clauses.map(clause=>{const present=rows.filter(row=>hasClause(row,clause)).length;const total=rows.length;const ratio=total?present/total:0;const Icon=ratio===0?X:Check;const tone=ratio===0?"bg-unfavorable-soft text-unfavorable":ratio<0.67?"bg-primary-soft text-primary":"bg-favorable-soft text-favorable";return <td key={clause} className="px-3 py-2 text-center align-middle"><div className={`mx-auto flex min-h-12 w-28 flex-col items-center justify-center gap-0.5 rounded-md px-2 py-1.5 ${tone}`} title={`${present} of ${total} contracts include ${clause}`} aria-label={`${clause}: ${present} of ${total} contracts`}><span className="inline-flex items-center gap-1.5"><Icon aria-hidden="true" className="size-3.5"/><strong className="text-sm tabular-nums">{Math.round(ratio*100)}%</strong></span><span className="text-[10px] leading-3 opacity-80">{present} of {total}</span></div></td>})}</tr>})}</tbody>
+        </table></div>
+        {!groups.length&&<p className="px-4 py-8 text-center text-sm text-muted-foreground">No contracts match the current filters.</p>}
+      </section>;
+    })() : <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{orderedFiltered.length ? orderedFiltered.map((row) => <button key={row.id} type="button" onClick={() => openRecord(row)} className="group overflow-hidden rounded-md border bg-card text-left transition-colors hover:border-primary/30 hover:bg-primary-soft/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
     <div className="flex items-center justify-between gap-3 border-b bg-muted/30 px-4 py-3">
       <div className="flex min-w-0 items-center gap-2.5"><span className="grid size-9 shrink-0 place-items-center rounded-sm bg-primary-soft text-primary"><FileText className="size-4" /></span><span className="truncate text-xs font-medium text-muted-foreground">{row.category || row.type} <span className="px-1 text-border">/</span> {row.subcategory || row.type}</span></div>
       <Pill tone={row.workflowStatus === "Active" ? "favorable" : row.workflowStatus === "Expired" ? "unfavorable" : row.workflowStatus === "On DAG" ? "primary" : "neutral"}>{row.workflowStatus}</Pill>
     </div>
-      <div className="p-4">
+    <div className="p-4">
       <div className="flex items-start justify-between gap-3"><div className="min-w-0"><span className="text-[11px] font-semibold tracking-wide text-muted-foreground">CW NUMBER · {row.id}</span><h3 className="mt-1 line-clamp-2 min-h-10 text-base font-semibold leading-5">{row.title}</h3></div><span className="mt-1 shrink-0 text-xs font-semibold tabular-nums">{fmtMoney(row.value)}</span></div>
       <div className="mt-4 flex min-w-0 items-center gap-2 border-t pt-3"><Building2 className="size-4 shrink-0 text-muted-foreground" /><span className="truncate text-sm">{row.supplier}</span></div>
       <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted-foreground"><span>{row.owner || "Unassigned"}</span><span className="tabular-nums">Expires {formatShortDate(row.end)}</span></div>
+      {extraCardProperties(row)}
     </div>
   </button>) : <div className="rounded-sm border bg-card px-4 sm:col-span-2 xl:col-span-3">{repositoryEmpty}</div>}</div>;
   const selected = defaults;
@@ -538,7 +567,7 @@ export function RepositoryWorkspace() {
         </Popover>
       </div>
       <div className={previewId ? "grid min-w-0 items-start gap-3 grid-cols-[minmax(0,1fr)_minmax(320px,43%)] max-[680px]:grid-cols-1" : "min-w-0"}>
-      <DataTable tableId="repository-procurement-columns-v1" rows={orderedFiltered} rowKey={(c) => c.id} pageSize={15} enableHeaderFilters hideTableMeta empty={repositoryEmpty} filterResetKey={filterResetKey} viewModes={viewModes} activeViewMode={repositoryView} onViewModeChange={(mode) => setRepositoryView(mode as RepositoryView)} viewSettings={viewSettings} customBody={customBody} toolbar={(columnCustomizer) => <div className="grid w-full min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(15rem,1.4fr)_auto]">
+      <DataTable tableId="repository-procurement-columns-v1" rows={orderedFiltered} rowKey={(c) => c.id} pageSize={15} enableHeaderFilters hideTableMeta empty={repositoryEmpty} filterResetKey={filterResetKey} viewModes={viewModes} activeViewMode={repositoryView} onViewModeChange={(mode) => setRepositoryView(mode as RepositoryView)} viewSettings={viewSettings} customBody={customBody} onVisibleColumnIdsChange={ids=>setVisibleColumnIds(previous=>previous.join('|')===ids.join('|')?previous:ids)} toolbar={(columnCustomizer) => <div className="grid w-full min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(15rem,1.4fr)_auto]">
         <TreeMultiSelect label="Category & subcategory" emptyLabel="All categories" groups={CATEGORY_GROUPS} value={categorySelection} onApply={setCategorySelection} />
         <TreeMultiSelect label="Zone & country" emptyLabel="All zones" groups={geographyGroups} value={zoneSelection} onApply={setZoneSelection} emptyGroupText="No countries in current contracts" />
         <div className="relative min-w-0 sm:col-span-2 xl:col-span-1">
@@ -546,6 +575,7 @@ export function RepositoryWorkspace() {
           <Input aria-label="Search repository" placeholder="Search contracts, terms, tags or files" className="h-11 pl-9" value={query} onChange={(event) => setQuery(event.target.value)} />
         </div>
         <div className="flex items-center justify-end gap-1 sm:col-span-2 xl:col-span-1">
+          {repositoryView!=='table'&&<Button type="button" variant="outline" size="default" className="h-11" onClick={()=>setFiltersOpen(true)}><SlidersHorizontal className="size-4"/>All filters</Button>}
           {(query || categorySelection.length > 0 || zoneSelection.length > 0) && <Button type="button" variant="ghost" size="icon" aria-label="Reset filters" title="Reset filters" onClick={() => { setQuery(""); setCategorySelection([]); setZoneSelection([]); }}><RotateCcw className="size-4" /></Button>}
           {columnCustomizer}
         </div>
@@ -577,8 +607,10 @@ export function RepositoryWorkspace() {
             return String(value ?? "Not set");
           },
         })),
+        ...CLAUSE_COLUMNS.map((clause)=>({id:`clause-${clause.toLowerCase().replace(/[^a-z0-9]+/g,'-')}`,header:clause,section:'clauses' as const,hidden:true,className:'min-w-48 max-w-72 whitespace-normal',filterKind:'text' as const,filterValue:(row:Row)=>{const text=row.draft?.clauses.find(item=>item.name.toLowerCase().includes(clause.toLowerCase()))?.text;return clause==='Rebate'&&row.draft?.rebateTerms?`${row.draft.rebateTerms.rate}% · ${row.draft.rebateTerms.frequency}`:text??'No clause recorded';},sort:(row:Row)=>row.draft?.clauses.find(item=>item.name.toLowerCase().includes(clause.toLowerCase()))?.text??'',cell:(row:Row)=>{const text=row.draft?.clauses.find(item=>item.name.toLowerCase().includes(clause.toLowerCase()))?.text;return clause==='Rebate'&&row.draft?.rebateTerms?`${row.draft.rebateTerms.rate||'Rate not set'}% · ${row.draft.rebateTerms.frequency}`:text??'No clause recorded';}})),
         { id: "actions", header: "Actions", locked: true, headerMenu: false, className: "w-40 min-w-40", cell: (c: Row) => repositoryActions(c) },
       ]} />
+      <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}><SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md"><SheetHeader className="pr-8"><SheetTitle>All filters</SheetTitle><SheetDescription>Apply the same contract fields across this view.</SheetDescription></SheetHeader><div className="mt-6 space-y-5"><TreeMultiSelect label="Category & subcategory" emptyLabel="All categories" groups={CATEGORY_GROUPS} value={categorySelection} onApply={setCategorySelection}/><TreeMultiSelect label="Zone & country" emptyLabel="All zones" groups={geographyGroups} value={zoneSelection} onApply={setZoneSelection} emptyGroupText="No countries in current contracts"/><label className="block text-sm font-medium">Search contracts<Input className="mt-2 h-10" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Name, supplier, terms or files"/></label><Button type="button" variant="ghost" onClick={()=>{setQuery('');setCategorySelection([]);setZoneSelection([]);setFilterResetKey(key=>key+1);}}>Reset filters</Button></div></SheetContent></Sheet>
       <Sheet open={previewId !== null} onOpenChange={(open) => { if (!open) setPreviewId(null); }}>
         <SheetContent side="right" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-2xl">
           {previewId && (() => {

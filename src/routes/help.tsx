@@ -52,7 +52,6 @@ const TOPICS = [
   { title: "Obligations", note: "Owners, due dates, evidence revisions and completion review.", to: "/obligations" },
   { title: "Renewals", note: `Notice deadlines inside ${BUYER_POLICY.renewalAlertDays} days, renew or exit decisions.`, to: "/renewals" },
   { title: "Price Sheets", note: "Materials priced per agreement with applicability and validity.", to: "/price-sheet" },
-  { title: "Suppliers", note: "Directory, profiles, lifecycle portfolio and peer comparison.", to: "/suppliers" },
   { title: "Governance", note: "Review responsibilities, buyer policy and templates.", to: "/governance" },
 ] as const;
 

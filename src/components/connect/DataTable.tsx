@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, Columns3, GripVertical, ListFilter, RotateCcw, Search } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, Columns3, GripVertical, ListFilter, RotateCcw, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Input } from '@/components/ui/input';
@@ -19,6 +19,7 @@ export type Column<T> = {
   /** Hide the header sort/filter popover for action and utility columns. */
   headerMenu?: boolean;
   className?: string;
+  section?: 'fields' | 'clauses';
 };
 export type TableViewMode = { id: string; label: string; icon: ReactNode };
 type Layout = { order: string[]; hidden: string[]; sort?: { id: string; desc: boolean } | undefined };
@@ -89,13 +90,15 @@ function ColumnMenu<T>({ column, rows, active, onFilter, onSort }: { column: Col
   </Popover>;
 }
 
-export function DataTable<T>({ tableId, rows, columns, rowKey, empty = 'No records match your filters.', pageSize, rowClassName, toolbar, hideTableMeta = false, enableHeaderFilters = false, onRowClick, onRowOpen, sortResetKey, filterResetKey, viewModes, activeViewMode, onViewModeChange, viewSettings, customBody }: {
+export function DataTable<T>({ tableId, rows, columns, rowKey, empty = 'No records match your filters.', pageSize, rowClassName, toolbar, hideTableMeta = false, enableHeaderFilters = false, onRowClick, onRowOpen, sortResetKey, filterResetKey, viewModes, activeViewMode, onViewModeChange, viewSettings, customBody, onVisibleColumnIdsChange }: {
   tableId: string; rows: T[]; columns: Column<T>[]; rowKey: (row: T) => string; empty?: ReactNode; pageSize?: number; rowClassName?: (row: T) => string; toolbar?: ReactNode | ((columnCustomizer: ReactNode) => ReactNode); hideTableMeta?: boolean;
   enableHeaderFilters?: boolean; onRowClick?: (row: T) => void; onRowOpen?: (row: T) => void; sortResetKey?: string; filterResetKey?: number;
-  viewModes?: TableViewMode[]; activeViewMode?: string; onViewModeChange?: (mode: string) => void; viewSettings?: ReactNode; customBody?: ReactNode;
+  viewModes?: TableViewMode[]; activeViewMode?: string; onViewModeChange?: (mode: string) => void; viewSettings?: ReactNode; customBody?: ReactNode; onVisibleColumnIdsChange?: (ids:string[])=>void;
 }) {
   const columnKey = columns.map(c => c.id).join('|');
   const [layout, setLayoutState] = useState<Layout>(() => layouts.get(tableId) ?? initial(columns));
+  const [columnTab,setColumnTab]=useState<'all'|'fields'|'clauses'>('all');
+  useEffect(()=>{onVisibleColumnIdsChange?.(columns.filter(column=>!layout.hidden.includes(column.id)).map(column=>column.id));},[layout.hidden.join('|'),columnKey,onVisibleColumnIdsChange]);
   useEffect(() => {
     try {
       const raw = localStorage.getItem(storageKey(tableId));
@@ -103,7 +106,7 @@ export function DataTable<T>({ tableId, rows, columns, rowKey, empty = 'No recor
       const saved = JSON.parse(raw) as Partial<Layout>;
       if (!Array.isArray(saved.order) || !Array.isArray(saved.hidden)) return;
       const valid = new Set(columnKey.split('|'));
-      const newlyAddedHidden = columns.filter(column => column.hidden && !saved.order.includes(column.id)).map(column => column.id);
+      const newlyAddedHidden = columns.filter(column => column.hidden && !saved.order?.includes(column.id)).map(column => column.id);
       const next: Layout = {
         order: saved.order.filter((id): id is string => typeof id === 'string' && valid.has(id)),
         hidden: [...new Set([...saved.hidden.filter((id): id is string => typeof id === 'string' && valid.has(id)), ...newlyAddedHidden])],
@@ -167,14 +170,15 @@ export function DataTable<T>({ tableId, rows, columns, rowKey, empty = 'No recor
 
   const columnOptions = <>
       <div className="mb-1 flex items-center justify-between px-1"><span className="text-xs font-medium text-muted-foreground">Choose and reorder columns. Saved automatically.</span><Button variant="ghost" size="icon" className="size-7" aria-label="Reset columns" title="Reset columns" onClick={() => setLayout(initial(columns))}><RotateCcw className="size-3.5" /></Button></div>
-      <div className="relative mb-2"><Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" /><Input aria-label="Search columns" placeholder="Search columns" className="h-9 pl-8" value={columnSearch} onChange={event => setColumnSearch(event.target.value)} /></div>
-      <ul className="max-h-56 overflow-y-auto">{ordered.filter(c => c.header.toLocaleLowerCase().includes(columnSearch.trim().toLocaleLowerCase())).map(c => <li key={c.id} {...dragProps(c.id)} className={`flex cursor-grab items-center gap-2 rounded px-1 py-1.5 text-sm hover:bg-muted ${drag === c.id ? 'opacity-40' : ''}`}>
+      <div role="tablist" aria-label="Column types" className="mb-2 flex border-b">{(['all','fields','clauses'] as const).map(tab=><button key={tab} type="button" role="tab" aria-selected={columnTab===tab} onClick={()=>setColumnTab(tab)} className={`border-b-2 px-3 py-2 text-xs font-medium ${columnTab===tab?'border-primary text-foreground':'border-transparent text-muted-foreground'}`}>{tab==='all'?'All':tab==='fields'?'Fields':'Clauses'}</button>)}</div>
+      <div className="relative mb-2"><Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" /><Input aria-label="Search columns" placeholder={`Search ${columnTab === 'all' ? 'all columns' : columnTab}`} className="h-9 pl-8" value={columnSearch} onChange={event => setColumnSearch(event.target.value)} /></div>
+      <ul className="max-h-56 overflow-y-auto">{ordered.filter(c => (columnTab==='all'||(c.section??'fields')===columnTab) && c.header.toLocaleLowerCase().includes(columnSearch.trim().toLocaleLowerCase())).map(c => <li key={c.id} {...dragProps(c.id)} className={`flex cursor-grab items-center gap-2 rounded px-1 py-1.5 text-sm hover:bg-muted ${drag === c.id ? 'opacity-40' : ''}`}>
         <GripVertical className="size-4 text-muted-foreground" />
         <label className="flex flex-1 items-center gap-2"><input type="checkbox" disabled={c.locked} checked={!layout.hidden.includes(c.id)} onChange={e => setLayout({ ...layout, hidden: e.target.checked ? layout.hidden.filter(h => h !== c.id) : [...layout.hidden, c.id] })} />{c.header || 'Actions'}</label>
-      </li>)}{!ordered.some(c => c.header.toLocaleLowerCase().includes(columnSearch.trim().toLocaleLowerCase())) && <li className="px-2 py-4 text-center text-sm text-muted-foreground">No matching columns.</li>}</ul>
+      </li>)}{!ordered.some(c => (columnTab==='all'||(c.section??'fields')===columnTab) && c.header.toLocaleLowerCase().includes(columnSearch.trim().toLocaleLowerCase())) && <li className="px-2 py-4 text-center text-sm text-muted-foreground">No matching columns.</li>}</ul>
   </>;
-  const columnCustomizer = viewModes?.length ? <Popover>
-    <PopoverTrigger asChild><Button variant="outline" size="default" className="h-11"><Columns3 className="size-4" />Customize table</Button></PopoverTrigger>
+  const layoutPicker = viewModes?.length ? <Popover>
+    <PopoverTrigger asChild><Button variant="outline" size="default" className="h-11"><span className="text-muted-foreground">Layout</span><span className="font-medium text-foreground">{viewModes.find(mode => mode.id === activeViewMode)?.label ?? 'Table'}</span><ChevronDown className="size-4" /></Button></PopoverTrigger>
     <PopoverContent align="end" sideOffset={6} className="w-[min(23rem,calc(100vw-2rem))] p-3">
       <p className="mb-2 text-sm font-semibold">Layout</p>
       <div className="grid grid-cols-3 gap-1.5">
@@ -186,14 +190,12 @@ export function DataTable<T>({ tableId, rows, columns, rowKey, empty = 'No recor
         <PopoverTrigger asChild><Button type="button" variant="ghost" size="sm" className="mt-2 h-8 w-full justify-between">{activeViewMode === 'board' ? 'Board settings' : activeViewMode === 'calendar' ? 'Calendar settings' : 'Timeline settings'}<ChevronRight className="size-3.5" /></Button></PopoverTrigger>
         <PopoverContent align="end" side="right" sideOffset={8} className="w-64 p-3">{viewSettings}</PopoverContent>
       </Popover>}
-      <div className="mt-3 border-t pt-3">
-        <p className="mb-2 text-sm font-semibold">Columns</p>
-        {columnOptions}
-      </div>
     </PopoverContent>
-  </Popover> : <Popover><PopoverTrigger asChild><Button variant="outline" size="default"><Columns3 className="size-4" />Customize columns</Button></PopoverTrigger>
-    <PopoverContent align="end" className="w-64 p-2">{columnOptions}</PopoverContent>
+  </Popover> : null;
+  const addColumnsPicker = <Popover><PopoverTrigger asChild><Button variant="outline" size="default" className="h-11"><Columns3 className="size-4" />Add columns</Button></PopoverTrigger>
+    <PopoverContent align="end" className="w-[min(23rem,calc(100vw-2rem))] p-3">{columnOptions}</PopoverContent>
   </Popover>;
+  const columnCustomizer = <div className="flex flex-wrap items-center gap-2">{layoutPicker}{addColumnsPicker}</div>;
   const toolbarContent = typeof toolbar === 'function'
     ? toolbar(columnCustomizer)
     : <div className="flex items-center gap-1">{toolbar}{columnCustomizer}</div>;
