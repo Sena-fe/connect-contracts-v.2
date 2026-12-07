@@ -24,6 +24,6 @@ export function CreationWorkspace({ initialStep = 'authoring', requestId, contra
 
     <div hidden={step !== 'authoring'}><AuthoringWorkspace requestId={requestId} draftId={authored?.id} approvalOnly={approvalOnly} onOpenSharedDocument={(id, from) => openSharedDocument(id, from)} /></div>
     {(['clauses','supporting','review','approvals'] as const).includes(step as 'clauses'|'supporting'|'review'|'approvals') && <AuthoringWorkspace requestId={requestId} draftId={authored?.id} initialStep={step as 'clauses'|'supporting'|'review'|'approvals'} initialClause={step==='clauses'?clauseId:undefined} onOpenSharedDocument={(id,from) => openSharedDocument(id,from)} />}
-    {step === 'supplier-review' && <><Button type="button" className="mb-4" variant="ghost" onClick={() => setStep(returnToStep)}><ArrowLeft className="size-4"/>Back to {returnToStep === 'review' ? 'Contract Review' : 'contract creation'}</Button><SupplierReviewPortal key={`buyer-${reviewId}`} id={reviewId} mode="buyer" /></>}
+    {step === 'supplier-review' && <><Button type="button" className="mb-4" variant="ghost" onClick={() => setStep(returnToStep)}><ArrowLeft className="size-4"/>Back to {returnToStep === 'review' ? 'Contract Redlining' : 'contract creation'}</Button><SupplierReviewPortal key={`buyer-${reviewId}`} id={reviewId} mode="buyer" /></>}
   </>;
 }

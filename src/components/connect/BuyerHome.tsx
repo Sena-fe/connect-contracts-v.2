@@ -148,7 +148,7 @@ export function BuyerHome() {
   return <div className="space-y-6">
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div><h1 className="text-2xl font-semibold tracking-tight">My Work</h1><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Manage your contracts and upcoming commitments.</p></div>
-      <div className="flex flex-wrap gap-2"><Button variant="outline" asChild><Link to="/repository">View all contracts<ArrowRight /></Link></Button><CreateContractMenu /></div>
+      <div className="flex flex-wrap gap-2"><Button variant="outline" asChild><Link to="/repository">View all contracts<ArrowRight /></Link></Button><Button variant="outline" asChild><Link to="/outline-agreements">View all outline agreements<ArrowRight /></Link></Button><CreateContractMenu /></div>
     </header>
 
     <div className="grid min-w-0 gap-x-8 gap-y-7 xl:grid-cols-[minmax(0,1.65fr)_minmax(18rem,1fr)]">

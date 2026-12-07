@@ -334,7 +334,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
       <Tabs value={tab} onValueChange={setTab}>
         <div className="mb-4 overflow-x-auto">
           <TabsList className="h-auto justify-start gap-2 bg-transparent p-0">
-            {(lifecycleRecord ? [["contract","Contract"],["overview","Details"],["documents","Documents"],["amendments","Amendments"],["obligations","Obligations"],["activity","Activity"]] : [["contract","Contract"],["overview","Overview"],["documents","Documents"],["amendments","Amendments"],["outline","Outline agreements"],["obligations","Obligations"],["workflow","Workflow"],["activity","Activity"]]).map(([id, label]) => (
+            {(lifecycleRecord ? [["contract","Contract"],["overview","Details"],["documents","Documents"],["amendments","Amendments"],["outline","Outline Agreements"],["obligations","Obligations"],["activity","Activity"]] : [["contract","Contract"],["overview","Overview"],["documents","Documents"],["amendments","Amendments"],["outline","Outline Agreements"],["obligations","Obligations"],["workflow","Workflow"],["activity","Activity"]]).map(([id, label]) => (
               <TabsTrigger key={id} value={id ?? ""} className="rounded-none border-b-2 border-transparent px-3 py-2 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none">
                 {label}
               </TabsTrigger>

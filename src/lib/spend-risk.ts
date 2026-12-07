@@ -9,7 +9,7 @@ export const DEMO_SUPPLIER_SPEND: SupplierSpend[] = [
 export interface SpendTask extends SupplierSpend { id: string; owner: string; status: 'Open' | 'Request created' | 'Covered'; requestId?: string | undefined }
 type Coverage = Pick<RepositoryRow, 'supplier' | 'type' | 'stage' | 'start' | 'end'>;
 export function hasCommercialCoverage(supplier: string, rows: Coverage[], asOf = DEMO_AS_OF) {
-  return rows.some(r => r.supplier === supplier && isCommercial(r.type) && ['Active', 'Renewal'].includes(r.stage) && r.start <= asOf && r.end >= asOf);
+  return rows.some(r => r.supplier === supplier && isCommercial(r.type) && ['Active', 'Renewal'].includes(r.stage) && r.start <= asOf && (!r.end || r.end >= asOf));
 }
 export function uncoveredSpend(spend: SupplierSpend[], rows: Coverage[], asOf = DEMO_AS_OF) {
   return spend.filter(s => Number.isFinite(s.amount) && s.amount > SPEND_THRESHOLD_USD && !hasCommercialCoverage(s.supplier, rows, asOf));

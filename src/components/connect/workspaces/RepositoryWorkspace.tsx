@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Archive, Building2, Check, CalendarDays, CalendarRange, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, Ellipsis, FilePenLine, FilePlus2, FileText, Kanban, LayoutGrid, RotateCcw, Search, SlidersHorizontal, Table2, Trash2, Undo2, X } from "lucide-react";
+import { Archive, ArrowUpDown, Building2, Check, CalendarDays, CalendarRange, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDashed, Clock3, Copy, Download, Ellipsis, FilePenLine, FilePlus2, FileText, Filter, Kanban, LayoutGrid, ListFilter, MessageCircle, RotateCcw, Search, Table2, Trash2, Undo2, X } from "lucide-react";
 import { PageHeader, Pill } from "@/components/connect/primitives";
 import { DataTable, type TableViewMode } from "@/components/connect/DataTable";
 import { Button } from "@/components/ui/button";
@@ -32,13 +32,17 @@ import { waitingForRow } from "@/components/connect/WaitingOn";
 import { RepositoryPreview } from "@/components/connect/workspaces/RepositoryPreview";
 import { RepositoryWorkflowPreview } from "@/components/connect/workspaces/RepositoryWorkflowPreview";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { TreeMultiSelect, type TreeSelectGroup } from "@/components/connect/TreeMultiSelect";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useConfirm } from "@/components/connect/workspaces/ExecutionKit";
 import { CreateContractMenu } from "@/components/connect/CreateContractMenu";
+import { consumedPct, released, oaStatus } from "@/lib/outline-agreements";
+import { Switch } from "@/components/ui/switch";
 const columns = [
   "type",
+  "duration",
   "start",
   "end",
   "actualPaymentTerm",
@@ -64,10 +68,11 @@ const columns = [
 type Column = (typeof columns)[number];
 const labels: Record<Column, string> = {
   type: "Contract Type",
+  duration: "Duration",
   start: "Start Date",
   end: "End Date",
   actualPaymentTerm: "Actual Payment Term",
-  value: "Committed USD",
+  value: "Contract Spend",
   owner: "Owner",
   legalEntity: "Contract Entity",
   businessUnit: "Business unit",
@@ -86,16 +91,19 @@ const labels: Record<Column, string> = {
   comments: "Comments",
   parentSupplier: "Parent Supplier / Group", category: "Category", subcategory: "Subcategory", zone: "Zone", country: "Country", parentAgreement: "Parent Agreement", requiredSignatureDate: "Required Signature Date", sourceEvent: "Source Event Reference", paper: "Document Source", businessNeed: "Business Need", costCenter: "Cost Center",
 };
-const defaults: Column[] = ["start", "end", "actualPaymentTerm", "value", "owner"];
+const defaults: Column[] = ["duration", "actualPaymentTerm", "value", "owner"];
 const VIEWED_KEY = "connect-contracts:repository:last-viewed:v1";
 type Ordering = "viewed" | "changed" | "expiring" | "value" | "supplier";
 type RepositoryView = "table" | "board" | "timeline" | "calendar" | "gallery" | "matrix";
 type BoardGrouping = "progress" | "owner" | "supplier" | "type";
 type DateScale = "months" | "weeks";
 type DateProperty = "end" | "start";
-type WorkflowStatus = "On Draft" | "On DAG" | "On Signature" | "Active" | "Expired";
-const BOARD_STATUSES: WorkflowStatus[] = ["On Draft", "On DAG", "On Signature", "Active", "Expired"];
-function workflowStatusFor(row: Pick<RepositoryRow, "stage" | "end">): WorkflowStatus {
+type WorkflowStatus = "On Draft" | "On DAG" | "On Signature" | "Active" | "Expired" | "Archived";
+type ContractTimelineFilter = { startFrom: string; startTo: string; endFrom: string; endTo: string; minMonths: string; maxMonths: string; endingWithin: string };
+const EMPTY_TIMELINE_FILTER: ContractTimelineFilter = { startFrom: "", startTo: "", endFrom: "", endTo: "", minMonths: "", maxMonths: "", endingWithin: "" };
+const BOARD_STATUSES: WorkflowStatus[] = ["On Draft", "On DAG", "On Signature", "Active", "Expired", "Archived"];
+function workflowStatusFor(row: Pick<RepositoryRow, "stage" | "end"> & { archived?: boolean }): WorkflowStatus {
+  if (row.archived) return "Archived";
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const end = row.end ? new Date(`${row.end}T00:00:00`) : null;
   if (row.stage === "Expired" || row.stage === "Terminated" || row.stage === "Closed" || Boolean(end && end < today)) return "Expired";
@@ -113,17 +121,9 @@ function RepositoryProgressCell({ row, draft, approval, packet, canRenew, suppli
   canRenew: boolean;
   supplierReviewComplete: boolean;
 }) {
-  const Dot = ({ tone, label }: { tone: "done" | "current" | "future" | "returned"; label: string }) => <Tooltip>
-    <TooltipTrigger asChild><button type="button" aria-label={label} className="grid size-5 shrink-0 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span aria-hidden className={`size-2.5 rounded-full ${tone === "done" ? "bg-favorable" : tone === "current" ? "bg-primary" : tone === "returned" ? "bg-destructive" : "bg-muted-foreground/35"}`} /></button></TooltipTrigger>
-    <TooltipContent className="max-w-64"><p>{label}</p></TooltipContent>
-  </Tooltip>;
   const actualStatus = workflowStatusFor(row);
-  const inReview = Boolean(draft?.status === "Negotiation" || draft?.legal?.status === "In review" || approval?.reviewers.some(reviewer => ["Supplier", "Legal", "Business owner"].includes(reviewer.role) && ["Pending", "Changes requested"].includes(reviewer.status)));
-  const pillTone = actualStatus === "Active" ? "favorable" : actualStatus === "Expired" ? "unfavorable" : actualStatus === "On DAG" ? "primary" : "neutral";
-  if (row.stage === "Terminated") return <Pill tone="neutral">Terminated</Pill>;
-  if (row.stage === "Closed") return <Pill tone="neutral">Closed</Pill>;
-  if (actualStatus === "Active") return <Pill tone="favorable">Active</Pill>;
-  if (actualStatus === "Expired") return <div className="min-w-28"><Pill tone="unfavorable">Expired</Pill>{canRenew && <div className="mt-1 flex gap-2 text-[11px]"><Link to="/renewals" search={{ contractId: row.id }} className="text-primary hover:underline">Renew</Link></div>}</div>;
+  if (row.stage === "Terminated") return <StatusLabel status="Terminated" />;
+  if (row.stage === "Closed") return <StatusLabel status="Closed" />;
   let steps: { name: string; detail: string; complete: boolean; returned?: boolean }[] = [];
   if (actualStatus === "On Draft" && draft?.status !== "Negotiation") {
     const terms = draft ?? row.contract;
@@ -146,24 +146,90 @@ function RepositoryProgressCell({ row, draft, approval, packet, canRenew, suppli
   } else if (actualStatus === "On DAG") {
     const reviewers = approval?.reviewers ?? [];
     if (reviewers.length) {
-      steps = reviewers.map((reviewer) => {
+      steps = [...reviewers].sort((a,b) => Number(a.role === "Legal") - Number(b.role === "Legal")).map((reviewer) => {
         const returnedEvent = approval?.status === "Changes requested" ? approval.events.find((event) => event.action === "Changes requested" && event.who === reviewer.who) : undefined;
         const state = reviewer.status === "Approved" ? "Approved" : returnedEvent ? "Changes requested" : "Pending";
         return { name: `${reviewer.role} · ${reviewer.who}`, detail: returnedEvent ? `Changes requested · ${returnedEvent.note}` : reviewer.note || state, complete: state === "Approved", returned: state === "Changes requested" };
       });
     }
   } else if (actualStatus === "On Signature") {
+    const reviewers = approval?.reviewers ?? [];
+    steps = reviewers.map(reviewer => ({ name: `${reviewer.role} · ${reviewer.who}`, detail: reviewer.status === "Approved" ? "Approved" : reviewer.status === "Changes requested" ? `Changes requested${reviewer.note ? ` · ${reviewer.note}` : ""}` : "Awaiting decision", complete: reviewer.status === "Approved", returned: reviewer.status === "Changes requested" }));
     const signers = packet?.signers ?? approval?.signers.map((signer) => ({ ...signer, status: "Pending" as const, signedAt: null })) ?? [];
-    steps = signers.map((signer) => ({ name: `${signer.side} signer · ${signer.name}`, detail: signer.status === "Signed" ? `Signed${signer.signedAt ? ` on ${signer.signedAt}` : ""}` : signer.status === "Declined" ? "Signature declined." : signer.status === "Viewed" ? "Document viewed; signature pending." : "Signature pending.", complete: signer.status === "Signed", returned: signer.status === "Declined" }));
+    steps = [...steps, ...signers.map((signer) => ({ name: `${signer.side} signer · ${signer.name}`, detail: signer.status === "Signed" ? `Signed${signer.signedAt ? ` on ${signer.signedAt}` : ""}` : signer.status === "Declined" ? "Signature declined." : signer.status === "Viewed" ? "Document viewed; signature pending." : "Signature pending.", complete: signer.status === "Signed", returned: signer.status === "Declined" }))];
   }
   const firstIncomplete = steps.findIndex((step) => !step.complete && !step.returned);
-  const progressLabel = actualStatus === "On Draft" ? draft?.status === "Negotiation" ? "In Review" : "Drafting" : actualStatus === "On DAG" ? "In DAG" : actualStatus;
+  const progressLabel = actualStatus === "On Draft" ? draft?.status === "Negotiation" ? "Redlining" : "Drafting" : actualStatus === "On DAG" || actualStatus === "On Signature" ? "In Review" : actualStatus;
   return <TooltipProvider delayDuration={180}><div className="flex min-w-28 flex-col items-start gap-1">
-    <div className="flex flex-wrap items-center gap-1"><Pill tone={pillTone}>{progressLabel}</Pill>{inReview&&progressLabel!="In Review"&&<Pill tone="neutral">In Review</Pill>}</div>
-    {steps.length > 0 && actualStatus !== "On Draft" && <div className="flex -ml-1 items-center" aria-label={`${steps.filter((step) => step.complete).length} of ${steps.length} steps complete`}>
-      {steps.map((step, index) => <Dot key={`${step.name}-${index}`} tone={step.complete ? "done" : step.returned ? "returned" : firstIncomplete === index ? "current" : "future"} label={`${step.name}: ${step.detail}`} />)}
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><StatusLabel status={progressLabel} />{actualStatus === "Expired" && canRenew && <Link to="/renewals" search={{ contractId: row.id }} className="text-[11px] text-primary hover:underline">Renew</Link>}</div>
+    {steps.length > 0 && (actualStatus === "On DAG" || actualStatus === "On Signature") && <div className="flex -ml-1 items-center" aria-label={`${steps.filter((step) => step.complete).length} of ${steps.length} steps complete`}>
+      {steps.map((step, index) => {
+        const state = step.complete ? "done" : step.returned ? "returned" : firstIncomplete === index ? "current" : "future";
+        return <Tooltip key={`${step.name}-${index}`}>
+          <TooltipTrigger asChild><button type="button" aria-label={`${step.name}: ${step.detail}`} className="grid size-5 shrink-0 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span aria-hidden className={`size-2.5 rounded-full ${state === "done" ? "bg-favorable" : state === "current" ? "bg-primary" : state === "returned" ? "bg-destructive" : "bg-muted-foreground/35"}`} /></button></TooltipTrigger>
+          <TooltipContent side="bottom" align="start" className="w-72 border bg-popover p-3 text-popover-foreground shadow-md">
+            <p className="mb-2 text-xs font-semibold">{actualStatus === "On Signature" ? "Approval & signature sequence" : "Approval sequence"}</p>
+            <ol className="space-y-2">{steps.map((item, stepIndex) => <li key={`${item.name}-${stepIndex}`} className="flex items-start gap-2 text-xs">
+              <span className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full ${item.complete ? "text-emerald-700" : item.returned ? "text-destructive" : stepIndex === firstIncomplete ? "text-amber-700" : "text-muted-foreground"}`}>{item.complete ? <Check className="size-3.5" /> : item.returned ? <X className="size-3.5" /> : <span className="size-1.5 rounded-full bg-current" />}</span>
+              <span className="min-w-0"><span className="block font-medium">{item.name}</span><span className="block text-muted-foreground">{item.detail}</span></span>
+            </li>)}</ol>
+          </TooltipContent>
+        </Tooltip>;
+      })}
     </div>}
   </div></TooltipProvider>;
+}
+
+function StatusLabel({ status }: { status: string }) {
+  const styles: Record<string, { icon: typeof Circle; className: string }> = {
+    Drafting: { icon: CircleDashed, className: "text-muted-foreground" },
+    Redlining: { icon: MessageCircle, className: "text-sky-700 dark:text-sky-300" },
+    "In Review": { icon: Clock3, className: "text-amber-700 dark:text-amber-300" },
+    Active: { icon: CircleCheck, className: "text-emerald-700 dark:text-emerald-300" },
+    Expired: { icon: CalendarDays, className: "text-destructive" },
+    Archived: { icon: Archive, className: "text-muted-foreground" },
+    Terminated: { icon: Circle, className: "text-muted-foreground" },
+    Closed: { icon: CircleCheck, className: "text-muted-foreground" },
+  };
+  const item = styles[status] ?? styles["Drafting"]!;
+  const Icon = item.icon;
+  return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium ${item.className}`}><Icon className="size-3.5" aria-hidden />{status}</span>;
+}
+
+function DurationCell({ start, end, noticeDays }: { start: string; end: string; noticeDays: number | null }) {
+  if (!start || !end) return <span className="text-xs text-muted-foreground">Term not set</span>;
+  const startTime = new Date(`${start}T00:00:00`).getTime();
+  const endTime = new Date(`${end}T00:00:00`).getTime();
+  const totalDays = Math.max(0, Math.round((endTime - startTime) / 86400000));
+  if (!Number.isFinite(startTime) || !Number.isFinite(endTime) || totalDays <= 0) return <span className="text-xs text-muted-foreground">Term not set</span>;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const elapsed = Math.max(0, Math.min(100, ((today.getTime() - startTime) / (endTime - startTime)) * 100));
+  const noticePosition = noticeDays == null ? null : Math.max(0, Math.min(100, ((endTime - noticeDays * 86400000 - startTime) / (endTime - startTime)) * 100));
+  const years = Math.floor(totalDays / 365);
+  const months = Math.floor((totalDays % 365) / 30);
+  const termLabel = years ? `${years}y ${months}m` : `${Math.max(1, Math.round(totalDays / 30))} mo`;
+  const dateLabel = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  const noticeDate = noticeDays == null ? null : new Date(endTime - noticeDays * 86400000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return <TooltipProvider delayDuration={180}><Tooltip>
+    <TooltipTrigger asChild><div className="w-40 min-w-36 cursor-help" aria-label={`${termLabel} contract duration; ${Math.round(elapsed)} percent elapsed${noticeDate ? `; notice period starts ${noticeDate}` : ""}`}>
+      <div className="mb-1 flex items-baseline justify-between gap-2 text-[11px]"><span className="font-medium tabular-nums">{termLabel}</span><span className="text-muted-foreground tabular-nums">{Math.round(elapsed)}%</span></div>
+      <div className="relative h-1.5 rounded-full bg-muted" role="progressbar" aria-label="Contract term elapsed" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(elapsed)}>
+        <div className="h-full rounded-full bg-emerald-700/75 dark:bg-emerald-300/75" style={{ width: `${elapsed}%` }} />
+        {noticePosition !== null && <span aria-hidden className="absolute -top-1 -bottom-1 border-l-2 border-dashed border-amber-700 dark:border-amber-300" style={{ left: `${noticePosition}%` }} />}
+      </div>
+      <div className="mt-1 flex justify-between gap-2 text-[10px] text-muted-foreground tabular-nums"><span>{dateLabel(start)}</span><span>{dateLabel(end)}</span></div>
+    </div></TooltipTrigger>
+      <TooltipContent side="top" className="border bg-popover text-popover-foreground shadow-md"><p>{dateLabel(start)} – {dateLabel(end)} · {totalDays.toLocaleString()} days</p>{noticeDate && <p className="mt-1 flex items-center gap-2 text-muted-foreground"><span aria-hidden className="relative inline-block h-3 w-3 shrink-0"><span className="absolute inset-y-0 left-1.5 border-l-2 border-dashed border-amber-700 dark:border-amber-300"/></span><span>Notice period: {noticeDate} ({noticeDays} days before)</span></p>}</TooltipContent>
+  </Tooltip></TooltipProvider>;
+}
+
+function ContractTimelineFilterFields({ value, onChange }: { value: ContractTimelineFilter; onChange: (value: ContractTimelineFilter) => void }) {
+  return <div className="space-y-3">
+    <div><p className="mb-1.5 text-xs font-medium">Start date</p><div className="grid grid-cols-2 gap-2"><label className="space-y-1 text-[11px]"><span>From</span><Input aria-label="Start date from" type="date" value={value.startFrom} onChange={event => onChange({ ...value, startFrom: event.target.value })}/></label><label className="space-y-1 text-[11px]"><span>To</span><Input aria-label="Start date to" type="date" value={value.startTo} onChange={event => onChange({ ...value, startTo: event.target.value })}/></label></div></div>
+    <div><p className="mb-1.5 text-xs font-medium">End date</p><div className="grid grid-cols-2 gap-2"><label className="space-y-1 text-[11px]"><span>From</span><Input aria-label="End date from" type="date" value={value.endFrom} onChange={event => onChange({ ...value, endFrom: event.target.value })}/></label><label className="space-y-1 text-[11px]"><span>To</span><Input aria-label="End date to" type="date" value={value.endTo} onChange={event => onChange({ ...value, endTo: event.target.value })}/></label></div></div>
+    <div><p className="mb-1.5 text-xs font-medium">Duration</p><div className="grid grid-cols-2 gap-2"><label className="space-y-1 text-[11px]"><span>Minimum · months</span><Input aria-label="Minimum duration in months" type="number" min="0" step="1" placeholder="Any" value={value.minMonths} onChange={event => onChange({ ...value, minMonths: event.target.value })}/></label><label className="space-y-1 text-[11px]"><span>Maximum · months</span><Input aria-label="Maximum duration in months" type="number" min="0" step="1" placeholder="Any" value={value.maxMonths} onChange={event => onChange({ ...value, maxMonths: event.target.value })}/></label></div></div>
+    <label className="block space-y-1 text-[11px]"><span>Ending within</span><select aria-label="Ending within" className="h-9 w-full rounded-sm border bg-background px-2 text-sm" value={value.endingWithin} onChange={event => onChange({ ...value, endingWithin: event.target.value })}><option value="">Any time</option><option value="30">Next 30 days</option><option value="90">Next 90 days</option><option value="180">Next 6 months</option><option value="365">Next 12 months</option></select></label>
+  </div>;
 }
 const CATEGORY_GROUPS: TreeSelectGroup[] = CATEGORIES.map((category) => ({
   id: category,
@@ -194,7 +260,7 @@ function excelFile(files: { name: string; content: string }[]) {
   return new Blob([...chunks, ...central, end].map(chunk => chunk.slice().buffer as ArrayBuffer), { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }
 export function RepositoryWorkspace() {
-  const ctx = useRequests(); const { drafts, approvals, signaturePackets, negotiations, repositoryRecords } = ctx;
+  const ctx = useRequests(); const { drafts, approvals, signaturePackets, negotiations, repositoryRecords, outlineAgreements } = ctx;
   const navigate = useNavigate();
   const [confirm, ask] = useConfirm();
   const [actionMenuId, setActionMenuId] = useState<string | null>(null);
@@ -205,6 +271,9 @@ export function RepositoryWorkspace() {
   const [clauseMatrixGroup, setClauseMatrixGroup] = useState<"zone" | "supplier">("zone");
   const [visibleColumnIds,setVisibleColumnIds]=useState<string[]>(defaults);
   const [filtersOpen,setFiltersOpen]=useState(false);
+  const [timelineFilter, setTimelineFilter] = useState<ContractTimelineFilter>(EMPTY_TIMELINE_FILTER);
+  const [timelineFilterDraft, setTimelineFilterDraft] = useState<ContractTimelineFilter>(EMPTY_TIMELINE_FILTER);
+  const [showOutlineAgreements, setShowOutlineAgreements] = useState(false);
   const [boardGrouping, setBoardGrouping] = useState<BoardGrouping>("progress");
   const [dateScale, setDateScale] = useState<DateScale>("months");
   const [dateProperty, setDateProperty] = useState<DateProperty>("end");
@@ -246,7 +315,8 @@ export function RepositoryWorkspace() {
       volumeCommitment: "Not set",
       awardJustification: "Not set",
       comments: record.notes || "Not set",
-      workflowStatus: workflowStatusFor(row),
+      workflowStatus: workflowStatusFor({ ...row, archived: record.archived }),
+      duration: row.start && row.end ? Math.max(0, Math.round((new Date(`${row.end}T00:00:00`).getTime() - new Date(`${row.start}T00:00:00`).getTime()) / 86400000)) : null,
       country: row.draft?.country || (/Brasil/i.test(row.legalEntity) ? "Brazil" : /Europe/i.test(row.legalEntity) ? "Germany" : /\(US\)/i.test(row.legalEntity) ? "United States" : ""),
       zone: row.draft?.zone || ZONE_BY_COUNTRY[/Brasil/i.test(row.legalEntity) ? "Brazil" : /Europe/i.test(row.legalEntity) ? "Germany" : /\(US\)/i.test(row.legalEntity) ? "United States" : ""] || "",
       owner: record.owner,
@@ -260,6 +330,7 @@ export function RepositoryWorkspace() {
       fileNames: record.files.flatMap((f) => f.revisions.map((v) => v.name)).join(" "),
     };
   });
+  const linkedOutlineAgreementCount = outlineAgreements.filter((agreement) => rows.some((row) => row.id === agreement.contractId)).length;
   const geographyGroups: TreeSelectGroup[] = ZONES.map((zoneId) => ({
     id: zoneId,
     label: zoneId,
@@ -276,7 +347,25 @@ export function RepositoryWorkspace() {
         `${c.id} ${c.title} ${c.supplier} ${c.legalEntity} ${c.contract?.purchaseOrder ?? ""} ${c.contract?.sourcingEvent ?? ""} ${c.tags} ${c.notes} ${c.fileNames} ${c.draft?.clauses.map((v) => v.text).join(" ") ?? ""} ${c.contract?.law ?? ""} ${c.contract?.liabilityCap ?? ""}`
           .toLowerCase()
           .includes(query.toLowerCase()),
-    );
+    )
+    .filter((c) => {
+      const start = c.start || ""; const end = c.end || "";
+      if (timelineFilter.startFrom && (!start || start < timelineFilter.startFrom)) return false;
+      if (timelineFilter.startTo && (!start || start > timelineFilter.startTo)) return false;
+      if (timelineFilter.endFrom && (!end || end < timelineFilter.endFrom)) return false;
+      if (timelineFilter.endTo && (!end || end > timelineFilter.endTo)) return false;
+      const months = start && end ? Math.max(0, (new Date(`${end}T00:00:00`).getTime() - new Date(`${start}T00:00:00`).getTime()) / 86400000 / 30.4375) : null;
+      if (timelineFilter.minMonths && (months == null || months < Number(timelineFilter.minMonths))) return false;
+      if (timelineFilter.maxMonths && (months == null || months > Number(timelineFilter.maxMonths))) return false;
+      if (timelineFilter.endingWithin) {
+        if (!end) return false;
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const endDate = new Date(`${end}T00:00:00`);
+        const days = Math.ceil((endDate.getTime() - today.getTime()) / 86400000);
+        if (days < 0 || days > Number(timelineFilter.endingWithin)) return false;
+      }
+      return true;
+    });
   const orderedFiltered = [...filtered].sort((a, b) => {
     if (ordering === "viewed") {
       const aIndex = viewedIds.indexOf(a.id); const bIndex = viewedIds.indexOf(b.id);
@@ -287,8 +376,16 @@ export function RepositoryWorkspace() {
     if (ordering === "value") return b.value - a.value;
     return a.supplier.localeCompare(b.supplier, undefined, { numeric: true });
   });
-  const hasRepositoryFilters = Boolean(query.trim() || categorySelection.length || zoneSelection.length || quick !== "All");
-  const resetRepositoryFilters = () => { setQuery(""); setCategorySelection([]); setZoneSelection([]); setQuick("All"); setFilterResetKey((key) => key + 1); };
+  const timelineFilterCount = Object.values(timelineFilter).filter(Boolean).length;
+  const hasRepositoryFilters = Boolean(query.trim() || categorySelection.length || zoneSelection.length || quick !== "All" || timelineFilterCount);
+  const filterCount = categorySelection.length + zoneSelection.length + Number(timelineFilterCount > 0);
+  const resetRepositoryFilters = () => { setQuery(""); setCategorySelection([]); setZoneSelection([]); setQuick("All"); setTimelineFilter(EMPTY_TIMELINE_FILTER); setTimelineFilterDraft(EMPTY_TIMELINE_FILTER); setFilterResetKey((key) => key + 1); };
+  const applyTimelineFilters = (closeDrawer = true) => {
+    if (timelineFilterDraft.startFrom && timelineFilterDraft.startTo && timelineFilterDraft.startFrom > timelineFilterDraft.startTo) { toast.error("Start date range is invalid", { description: "Choose an end date on or after the start date." }); return; }
+    if (timelineFilterDraft.endFrom && timelineFilterDraft.endTo && timelineFilterDraft.endFrom > timelineFilterDraft.endTo) { toast.error("End date range is invalid", { description: "Choose an end date on or after the start date." }); return; }
+    if (timelineFilterDraft.minMonths && timelineFilterDraft.maxMonths && Number(timelineFilterDraft.minMonths) > Number(timelineFilterDraft.maxMonths)) { toast.error("Duration range is invalid", { description: "Maximum duration must be greater than or equal to minimum duration." }); return; }
+    setTimelineFilter(timelineFilterDraft); if (closeDrawer) setFiltersOpen(false);
+  };
   const repositoryEmpty = rows.length === 0
     ? <div className="mx-auto max-w-md py-12 text-center"><h3 className="font-semibold">Your contract workspace starts here</h3><p className="mt-2 text-sm text-muted-foreground">Create your first contract to track drafts, approvals, signatures and renewals in one place.</p><div className="mt-4 flex justify-center"><CreateContractMenu /></div></div>
     : query.trim()
@@ -439,7 +536,7 @@ export function RepositoryWorkspace() {
     <span className="block text-[10px] font-semibold tracking-wide text-muted-foreground">{row.id}</span>
     <span className="block truncate text-sm font-medium">{row.title}</span>
     <span className="mt-1 block truncate text-xs text-muted-foreground">{row.supplier}</span>
-    <span className="mt-3 flex items-center justify-between gap-2"><Pill tone={row.workflowStatus === "Active" ? "favorable" : row.workflowStatus === "Expired" ? "unfavorable" : row.workflowStatus === "On DAG" ? "primary" : "neutral"}>{row.workflowStatus}</Pill><span className="text-xs tabular-nums text-muted-foreground">{fmtMoney(row.value)}</span></span>
+    <span className="mt-3 flex items-center justify-between gap-2"><StatusLabel status={row.workflowStatus === "On Draft" ? row.draft?.status === "Negotiation" ? "Redlining" : "Drafting" : row.workflowStatus === "On DAG" || row.workflowStatus === "On Signature" ? "In Review" : row.workflowStatus} /><span className="text-xs tabular-nums text-muted-foreground">{fmtMoney(row.value)}</span></span>
     <span className="mt-2 block text-xs text-muted-foreground">Expires {formatShortDate(row.end)}</span>
     {extraCardProperties(row)}
   </button>;
@@ -518,7 +615,7 @@ export function RepositoryWorkspace() {
     })() : <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{orderedFiltered.length ? orderedFiltered.map((row) => <button key={row.id} type="button" onClick={() => openRecord(row)} className="group overflow-hidden rounded-md border bg-card text-left transition-colors hover:border-primary/30 hover:bg-primary-soft/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
     <div className="flex items-center justify-between gap-3 border-b bg-muted/30 px-4 py-3">
       <div className="flex min-w-0 items-center gap-2.5"><span className="grid size-9 shrink-0 place-items-center rounded-sm bg-primary-soft text-primary"><FileText className="size-4" /></span><span className="truncate text-xs font-medium text-muted-foreground">{row.category || row.type} <span className="px-1 text-border">/</span> {row.subcategory || row.type}</span></div>
-      <Pill tone={row.workflowStatus === "Active" ? "favorable" : row.workflowStatus === "Expired" ? "unfavorable" : row.workflowStatus === "On DAG" ? "primary" : "neutral"}>{row.workflowStatus}</Pill>
+      <StatusLabel status={row.workflowStatus === "On Draft" ? row.draft?.status === "Negotiation" ? "Redlining" : "Drafting" : row.workflowStatus === "On DAG" || row.workflowStatus === "On Signature" ? "In Review" : row.workflowStatus} />
     </div>
     <div className="p-4">
       <div className="flex items-start justify-between gap-3"><div className="min-w-0"><span className="text-[11px] font-semibold tracking-wide text-muted-foreground">CW NUMBER · {row.id}</span><h3 className="mt-1 line-clamp-2 min-h-10 text-base font-semibold leading-5">{row.title}</h3></div><span className="mt-1 shrink-0 text-xs font-semibold tabular-nums">{fmtMoney(row.value)}</span></div>
@@ -556,41 +653,44 @@ export function RepositoryWorkspace() {
           </div>
         }
       />
-      <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Quick filters">
-        {([["All", "All"], ["Owned", "Owned by me"], ["Approval", "On DAG"], ["Signature", "On Signature"], ["Expired", "Expired"], ["Archived", "Archived"]] as const).map(([k, l]) => (
-          <button key={k} type="button" aria-pressed={quick === k} onClick={() => setQuick(k)} className={`rounded-full border px-3 py-1 text-xs font-medium ${quick === k ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}>{l}</button>
-        ))}
-        <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="sm" className="ml-auto"><span className="text-muted-foreground">Order:</span> {({ viewed: "Recently viewed", changed: "Recently changed", expiring: "Expiring soon", value: "Highest value", supplier: "Supplier A–Z" } as const)[ordering]}<ChevronDown className="size-3.5" /></Button></PopoverTrigger>
-          <PopoverContent align="end" className="w-56 p-1"><p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">Order contracts by</p>{([
-            ["viewed", "Recently viewed"], ["changed", "Recently changed · version"], ["expiring", "Expiring soon"], ["value", "Highest value"], ["supplier", "Supplier A–Z"],
-          ] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={ordering === key} onClick={() => setOrdering(key)} className={`block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-muted ${ordering === key ? "bg-muted font-medium" : ""}`}>{label}</button>)}</PopoverContent>
-        </Popover>
-      </div>
       <div className={previewId ? "grid min-w-0 items-start gap-3 grid-cols-[minmax(0,1fr)_minmax(320px,43%)] max-[680px]:grid-cols-1" : "min-w-0"}>
-      <DataTable tableId="repository-procurement-columns-v1" rows={orderedFiltered} rowKey={(c) => c.id} pageSize={15} enableHeaderFilters hideTableMeta empty={repositoryEmpty} filterResetKey={filterResetKey} viewModes={viewModes} activeViewMode={repositoryView} onViewModeChange={(mode) => setRepositoryView(mode as RepositoryView)} viewSettings={viewSettings} customBody={customBody} onVisibleColumnIdsChange={ids=>setVisibleColumnIds(previous=>previous.join('|')===ids.join('|')?previous:ids)} toolbar={(columnCustomizer) => <div className="grid w-full min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(15rem,1.4fr)_auto]">
-        <TreeMultiSelect label="Category & subcategory" emptyLabel="All categories" groups={CATEGORY_GROUPS} value={categorySelection} onApply={setCategorySelection} />
-        <TreeMultiSelect label="Zone & country" emptyLabel="All zones" groups={geographyGroups} value={zoneSelection} onApply={setZoneSelection} emptyGroupText="No countries in current contracts" />
-        <div className="relative min-w-0 sm:col-span-2 xl:col-span-1">
-          <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
-          <Input aria-label="Search repository" placeholder="Search contracts, terms, tags or files" className="h-11 pl-9" value={query} onChange={(event) => setQuery(event.target.value)} />
+      <DataTable tableId="repository-procurement-columns-v2" rows={orderedFiltered} rowKey={(c) => c.id} pageSize={15} enableHeaderFilters hideTableMeta empty={repositoryEmpty} filterResetKey={filterResetKey} viewModes={viewModes} activeViewMode={repositoryView} onViewModeChange={(mode) => setRepositoryView(mode as RepositoryView)} viewSettings={viewSettings} customBody={customBody} onVisibleColumnIdsChange={ids=>setVisibleColumnIds(previous=>previous.join('|')===ids.join('|')?previous:ids)} excludedFilterChipIds={["category", "zone"]} renderExpandedRows={(contractRow, visibleColumns) => repositoryView === "table" && showOutlineAgreements ? outlineAgreements.filter((agreement) => agreement.contractId === contractRow.id).map((agreement) => {
+        const status = oaStatus(agreement);
+        const used = released(agreement); const pct = consumedPct(agreement);
+        const openAgreement = () => navigate({ to: "/outline-agreements/$id", params: { id: agreement.id } });
+        return <tr key={agreement.id} role="link" tabIndex={0} aria-label={`Open outline agreement ${agreement.id}`} onClick={event => { if ((event.target as HTMLElement).closest("a,button,input,select,textarea,[role=button]")) return; openAgreement(); }} onKeyDown={event => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openAgreement(); } }} className="cursor-pointer bg-muted/20 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"><td colSpan={visibleColumns.length} className="border-t px-4 py-2.5"><div className="ml-5 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 border-l pl-4 text-xs">
+          <span className="min-w-52 flex-1"><span className="block text-[10px] uppercase tracking-wide text-muted-foreground">Outline agreement</span><Link to="/outline-agreements/$id" params={{ id: agreement.id }} className="font-medium hover:text-primary hover:underline">{agreement.id} · {agreement.description}</Link></span>
+          <span className="min-w-32"><span className="block text-[10px] uppercase tracking-wide text-muted-foreground">Supplier</span>{agreement.supplier}</span>
+          <span className="min-w-40"><span className="block text-[10px] uppercase tracking-wide text-muted-foreground">Consumption</span><span className="tabular-nums">{fmtMoney(used)} / {fmtMoney(agreement.targetValue)}</span><span className="mt-1 block h-1 w-full overflow-hidden rounded-full bg-muted"><span className={`block h-full rounded-full ${pct >= 100 ? "bg-destructive" : pct >= 90 ? "bg-primary" : "bg-favorable"}`} style={{ width: `${Math.min(100, pct)}%` }} /></span></span>
+          <span className="min-w-28"><span className="block text-[10px] uppercase tracking-wide text-muted-foreground">Validity</span>{formatShortDate(agreement.start)} – {formatShortDate(agreement.end)}</span>
+          <span className={`whitespace-nowrap font-medium ${status === "Expired" ? "text-destructive" : status === "Consumed" ? "text-primary" : "text-favorable"}`}>{status}</span>
+        </div></td></tr>;
+      }) : null} toolbar={(columnCustomizer, activeFilterChips) => <div className="w-full space-y-2">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5" role="group" aria-label="Filter contracts by status and ownership">{([["All", "All contracts"], ["Owned", "Owned by me"], ["Approval", "In DAG"], ["Signature", "In signature"], ["Expired", "Expired"], ["Archived", "Archived"]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={quick === key} onClick={() => setQuick(key)} className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${quick === key ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-muted"}`}>{label}</button>)}</div>
+          <div className="flex shrink-0 items-center gap-2"><span className="text-xs text-muted-foreground">View settings</span>{columnCustomizer}</div>
         </div>
-        <div className="flex items-center justify-end gap-1 sm:col-span-2 xl:col-span-1">
-          {repositoryView!=='table'&&<Button type="button" variant="outline" size="default" className="h-11" onClick={()=>setFiltersOpen(true)}><SlidersHorizontal className="size-4"/>All filters</Button>}
-          {(query || categorySelection.length > 0 || zoneSelection.length > 0) && <Button type="button" variant="ghost" size="icon" aria-label="Reset filters" title="Reset filters" onClick={() => { setQuery(""); setCategorySelection([]); setZoneSelection([]); }}><RotateCcw className="size-4" /></Button>}
-          {columnCustomizer}
+        {(timelineFilterCount > 0 || activeFilterChips) && <div className="flex min-w-0 flex-wrap items-center gap-1.5">{timelineFilterCount > 0 && <span className="inline-flex items-center gap-1 rounded-sm border bg-background px-2 py-1 text-xs"><span>Dates & duration · {timelineFilterCount} {timelineFilterCount === 1 ? "filter" : "filters"}</span><button type="button" aria-label="Clear date and duration filters" className="text-muted-foreground hover:text-foreground" onClick={() => setTimelineFilter(EMPTY_TIMELINE_FILTER)}><X className="size-3.5" /></button></span>}{activeFilterChips}</div>}
+        <div className="flex min-w-0 flex-wrap items-center gap-2"><div className="relative min-w-48 flex-1"><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground"/><Input aria-label="Search repository" placeholder="Search contracts, terms or files" className="h-9 pl-9" value={query} onChange={event => setQuery(event.target.value)}/></div>
+          {repositoryView === "table" && <label className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-sm border px-3 text-xs"><Switch aria-label="Show Outline Agreements Details" checked={showOutlineAgreements} onCheckedChange={setShowOutlineAgreements}/><span>Show Outline Agreements Details</span>{linkedOutlineAgreementCount > 0 && <span className="tabular-nums text-muted-foreground">{linkedOutlineAgreementCount}</span>}</label>}
+          <Button type="button" variant="outline" size="sm" className="h-9" onClick={() => { setTimelineFilterDraft(timelineFilter); setFiltersOpen(true); }}><Filter className="size-3.5"/>Filters{filterCount > 0 && <span className="ml-0.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">{filterCount}</span>}</Button>
+          <Popover><PopoverTrigger asChild><Button type="button" variant="outline" size="sm" className="h-9"><ArrowUpDown className="size-3.5"/>Sort<ChevronDown className="size-3.5"/></Button></PopoverTrigger><PopoverContent align="end" className="w-56 p-1"><p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">Order contracts by</p>{([["viewed", "Recently viewed"], ["changed", "Recently changed · version"], ["expiring", "Expiring soon"], ["value", "Highest value"], ["supplier", "Supplier A–Z"]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={ordering === key} onClick={() => setOrdering(key)} className={`block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-muted ${ordering === key ? "bg-muted font-medium" : ""}`}>{label}</button>)}</PopoverContent></Popover>
+          {(query || filterCount > 0 || quick !== "All") && <Button type="button" variant="ghost" size="sm" className="h-9 px-2" onClick={resetRepositoryFilters}><RotateCcw className="size-3.5"/>Clear</Button>}
         </div>
       </div>} sortResetKey={ordering} onRowClick={(c) => openPreview(c.id)} onRowOpen={(c) => openPreview(c.id)} rowClassName={(c) => previewId === c.id ? "bg-accent/40" : "hover:bg-muted/40"} columns={[
         { id: "cwNumber", header: "CW Number", locked: true, className: "whitespace-nowrap font-medium tabular-nums", sort: (c) => c.id, filterKind: "text", filterValue: (c) => c.id, cell: (c) => <span>{c.id}</span> },
         { id: "title", header: "Contract Name", locked: true, sort: (c) => c.title, filterKind: "text", filterValue: (c) => c.title, cell: (c) => <><span className="inline-block min-w-40 whitespace-normal font-medium text-foreground">{c.title}</span><div className="text-xs text-muted-foreground">{c.archived ? "Archived" : c.draft ? "Authored draft" : `v${c.version}`}</div></> },
         { id: "supplier", header: "Supplier", locked: true, sort: (c) => c.supplier, filterKind: "text", filterValue: (c) => c.supplier, cell: (c) => { const initials = c.supplier.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase(); return <button type="button" aria-label={`Open ${c.supplier} supplier profile`} onClick={(event) => { event.stopPropagation(); setProfileTarget({ type: "supplier", name: c.supplier }); }} className="group inline-flex max-w-56 items-center gap-2 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-[10px] font-semibold text-primary">{initials}</span><span className="truncate whitespace-nowrap text-foreground group-hover:text-primary group-hover:underline">{c.supplier}</span></button>; } },
-        { id: "progress", header: "Progress", sort: (c: Row) => BOARD_STATUSES.indexOf(c.workflowStatus), filterKind: "text", filterValue: (c: Row) => c.workflowStatus, cell: (c: Row) => <RepositoryProgressCell row={c} draft={drafts.find((draft) => draft.id === c.id)} approval={approvals.find((approval) => approval.id === c.id)} packet={signaturePackets.filter((packet) => packet.contractId === c.id && packet.status !== "Voided").at(-1)} canRenew={canAct(persona, "draft.edit")} supplierReviewComplete={negotiations.find((negotiation) => negotiation.id === c.id)?.status === "Agreed"} /> },
+        { id: "progress", header: "Progress", sort: (c: Row) => BOARD_STATUSES.indexOf(c.workflowStatus), filterKind: "text", filterValue: (c: Row) => c.archived ? "Archived" : c.workflowStatus === "On Draft" ? c.draft?.status === "Negotiation" ? "Redlining" : "Drafting" : c.workflowStatus === "On DAG" || c.workflowStatus === "On Signature" ? "In Review" : c.workflowStatus, cell: (c: Row) => <RepositoryProgressCell row={c} draft={drafts.find((draft) => draft.id === c.id)} approval={approvals.find((approval) => approval.id === c.id)} packet={signaturePackets.filter((packet) => packet.contractId === c.id && packet.status !== "Voided").at(-1)} canRenew={canAct(persona, "draft.edit")} supplierReviewComplete={negotiations.find((negotiation) => negotiation.id === c.id)?.status === "Agreed"} /> },
         { id: "waiting", header: "Waiting on", hidden: true, className: "whitespace-nowrap", sort: (c: Row) => c.waiting.party, filterKind: "text", filterValue: (c: Row) => c.waiting.party, cell: (c: Row) => c.waiting.party === "Nobody" ? <span className="text-xs text-muted-foreground">On track</span> : <><span className="text-sm font-medium">{c.waiting.party}</span><div className="text-xs text-muted-foreground">{c.waiting.reason}</div></> },
         ...columns.map((key) => ({
           id: key,
           header: labels[key],
           className: "whitespace-nowrap",
           hidden: !defaults.includes(key),
-          filterKind: (["value", "actualPaymentTerm", "savings", "savingsBU", "savingsLBB", "paymentTermImprovement"].includes(key) ? "number" : ["start", "end", "requiredSignatureDate"].includes(key) ? "date" : "text") as "number" | "date" | "text",
+          ...(key === "duration" ? { headerMenu: false } : {}),
+          ...(key === "duration" ? { filterAction: <Popover onOpenChange={open => { if (open) setTimelineFilterDraft(timelineFilter); }}><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="ml-1 size-6" aria-label="Filter dates and duration" title="Filter dates and duration"><ListFilter className={`size-3.5 ${timelineFilterCount ? "text-primary" : "text-muted-foreground"}`} /></Button></PopoverTrigger><PopoverContent align="start" className="max-h-[80vh] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto p-3"><div className="mb-3 flex items-center gap-2"><CalendarRange className="size-4 text-muted-foreground"/><p className="text-sm font-semibold">Filter dates and duration</p></div><ContractTimelineFilterFields value={timelineFilterDraft} onChange={setTimelineFilterDraft}/><div className="mt-3 flex justify-between border-t pt-3"><Button type="button" variant="ghost" size="sm" onClick={() => { setTimelineFilter(EMPTY_TIMELINE_FILTER); setTimelineFilterDraft(EMPTY_TIMELINE_FILTER); }}>Reset</Button><Button type="button" size="sm" onClick={() => applyTimelineFilters(false)}>Apply filters</Button></div></PopoverContent></Popover> } : {}),
+          filterKind: (["duration", "value", "actualPaymentTerm", "savings", "savingsBU", "savingsLBB", "paymentTermImprovement"].includes(key) ? "number" : ["start", "end", "requiredSignatureDate"].includes(key) ? "date" : "text") as "number" | "date" | "text",
           filterValue: (c: Row) => c[key] as string | number,
           sort: (c: Row) => c[key] as string | number,
           cell: (c: Row) => {
@@ -601,16 +701,30 @@ export function RepositoryWorkspace() {
               const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
               return <button type="button" aria-label={`Open ${name} owner profile`} onClick={(event) => { event.stopPropagation(); setProfileTarget({ type: "owner", name }); }} className="group inline-flex max-w-48 items-center gap-2 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-[10px] font-semibold text-primary">{initials}</span><span className="truncate whitespace-nowrap text-foreground group-hover:text-primary group-hover:underline">{name}</span></button>;
             }
-            if (key === "value" || key === "savings" || key === "savingsBU" || key === "savingsLBB") return value == null ? "Not set" : fmtMoney(Number(value));
+            if (key === "value") {
+              if (value == null) return "Not set";
+              const currency = String(c.currency || "USD").trim().toUpperCase();
+              const amount = new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 2 }).format(Number(value));
+              return <span className="inline-flex flex-col"><span className="font-medium tabular-nums">{amount}</span><span className="text-xs font-normal text-muted-foreground">{currency}</span></span>;
+            }
+            if (key === "savings" || key === "savingsBU" || key === "savingsLBB") return value == null ? "Not set" : fmtMoney(Number(value));
+            if (key === "duration") {
+              const noticeValue = c.draft?.terminationNoticeDays ?? (c.contract?.noticeDays == null ? null : String(c.contract.noticeDays));
+              const noticeDays = noticeValue == null || noticeValue === "" ? null : Number(noticeValue);
+              return <DurationCell start={c.start} end={c.end} noticeDays={noticeDays != null && Number.isFinite(noticeDays) ? noticeDays : null} />;
+            }
             if (key === "actualPaymentTerm" || key === "paymentTermImprovement") return value == null ? "Not set" : `${value} days`;
             if (key === "start" || key === "end") return value ? <>{formatShortDate(String(value))}{key === "end" && <div className="text-xs text-muted-foreground">{daysUntil(String(value))} days</div>}</> : "Not set";
             return String(value ?? "Not set");
           },
         })),
         ...CLAUSE_COLUMNS.map((clause)=>({id:`clause-${clause.toLowerCase().replace(/[^a-z0-9]+/g,'-')}`,header:clause,section:'clauses' as const,hidden:true,className:'min-w-48 max-w-72 whitespace-normal',filterKind:'text' as const,filterValue:(row:Row)=>{const text=row.draft?.clauses.find(item=>item.name.toLowerCase().includes(clause.toLowerCase()))?.text;return clause==='Rebate'&&row.draft?.rebateTerms?`${row.draft.rebateTerms.rate}% · ${row.draft.rebateTerms.frequency}`:text??'No clause recorded';},sort:(row:Row)=>row.draft?.clauses.find(item=>item.name.toLowerCase().includes(clause.toLowerCase()))?.text??'',cell:(row:Row)=>{const text=row.draft?.clauses.find(item=>item.name.toLowerCase().includes(clause.toLowerCase()))?.text;return clause==='Rebate'&&row.draft?.rebateTerms?`${row.draft.rebateTerms.rate||'Rate not set'}% · ${row.draft.rebateTerms.frequency}`:text??'No clause recorded';}})),
-        { id: "actions", header: "Actions", locked: true, headerMenu: false, className: "w-40 min-w-40", cell: (c: Row) => repositoryActions(c) },
+        { id: "linked", header: "Linked", locked: true, fixedRight: true, className: "min-w-56", sort: (c: Row) => outlineAgreements.filter(agreement => agreement.contractId === c.id).length, filterKind: "text", filterValue: (c: Row) => outlineAgreements.filter(agreement => agreement.contractId === c.id).map(agreement => oaStatus(agreement)).join(", ") || "No linked outline agreement", cell: (c: Row) => { const linked = outlineAgreements.filter(agreement => agreement.contractId === c.id); if (!linked.length) return <Pill>No Outline Agreement</Pill>; const target = linked.reduce((sum, agreement) => sum + agreement.targetValue, 0); const valueReleased = linked.reduce((sum, agreement) => sum + released(agreement), 0); const pct = target ? Math.round(valueReleased / target * 100) : 0; const status = linked.some(agreement => oaStatus(agreement) === "Consumed") ? "Consumed" : linked.some(agreement => oaStatus(agreement) === "Expired") ? "Expired" : linked.some(agreement => consumedPct(agreement) >= 90) ? "High consumption" : "Active"; return <HoverCard openDelay={250}><HoverCardTrigger asChild><button type="button" aria-label={`Show ${linked.length} linked outline agreement${linked.length === 1 ? "" : "s"}`} onClick={event => event.stopPropagation()} className="block min-w-48 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span className="flex items-center justify-between gap-2 text-xs"><span className="font-medium">{linked.length} agreement{linked.length === 1 ? "" : "s"}</span><span className={`whitespace-nowrap ${status === "Expired" || status === "Consumed" ? "text-destructive" : status === "High consumption" ? "text-primary" : "text-favorable"}`}>{status}</span></span><span className="mt-1 block text-[11px] tabular-nums text-muted-foreground">{fmtMoney(valueReleased)} released of {fmtMoney(target)}</span><span className="mt-1 block h-1 overflow-hidden rounded-full bg-muted"><span className={`block h-full rounded-full ${pct >= 100 ? "bg-destructive" : pct >= 90 ? "bg-primary" : "bg-favorable"}`} style={{ width: `${Math.min(100, pct)}%` }}/></span></button></HoverCardTrigger><HoverCardContent align="end" className="w-80 p-2"><p className="px-2 py-1 text-xs font-semibold">Linked outline agreements</p><div className="divide-y">{linked.map(agreement => <Link key={agreement.id} to="/outline-agreements/$id" params={{ id: agreement.id }} className="block rounded-sm px-2 py-2 hover:bg-muted/60"><span className="flex items-center justify-between gap-3 text-xs"><span className="font-medium">{agreement.id}</span><span className="text-muted-foreground">{oaStatus(agreement)}</span></span><span className="mt-0.5 block truncate text-xs text-muted-foreground">{agreement.description}</span><span className="mt-1 block text-[11px] tabular-nums">{fmtMoney(released(agreement))} released / {fmtMoney(agreement.targetValue)}</span></Link>)}</div></HoverCardContent></HoverCard>; } },
+        { id: "actions", header: "Actions", locked: true, fixedRight: true, headerMenu: false, className: "w-40 min-w-40", cell: (c: Row) => repositoryActions(c) },
       ]} />
-      <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}><SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md"><SheetHeader className="pr-8"><SheetTitle>All filters</SheetTitle><SheetDescription>Apply the same contract fields across this view.</SheetDescription></SheetHeader><div className="mt-6 space-y-5"><TreeMultiSelect label="Category & subcategory" emptyLabel="All categories" groups={CATEGORY_GROUPS} value={categorySelection} onApply={setCategorySelection}/><TreeMultiSelect label="Zone & country" emptyLabel="All zones" groups={geographyGroups} value={zoneSelection} onApply={setZoneSelection} emptyGroupText="No countries in current contracts"/><label className="block text-sm font-medium">Search contracts<Input className="mt-2 h-10" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Name, supplier, terms or files"/></label><Button type="button" variant="ghost" onClick={()=>{setQuery('');setCategorySelection([]);setZoneSelection([]);setFilterResetKey(key=>key+1);}}>Reset filters</Button></div></SheetContent></Sheet>
+      <Sheet open={filtersOpen} onOpenChange={(open) => { if (open) setTimelineFilterDraft(timelineFilter); setFiltersOpen(open); }}><SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md"><SheetHeader className="pr-8"><SheetTitle>Filters</SheetTitle><SheetDescription>Filter contracts by classification and agreement term.</SheetDescription></SheetHeader><div className="mt-6 space-y-5"><TreeMultiSelect label="Category & subcategory" emptyLabel="All categories" groups={CATEGORY_GROUPS} value={categorySelection} onApply={setCategorySelection}/><TreeMultiSelect label="Zone & country" emptyLabel="All zones" groups={geographyGroups} value={zoneSelection} onApply={setZoneSelection} emptyGroupText="No countries in current contracts"/>
+        <fieldset className="space-y-3 border-t pt-4"><legend className="mb-1 text-sm font-medium">Contract dates and duration</legend><p className="text-xs text-muted-foreground">Combine start and end date ranges with the overall contract term.</p><ContractTimelineFilterFields value={timelineFilterDraft} onChange={setTimelineFilterDraft}/><p className="text-xs text-muted-foreground">Use date ranges for known dates, or choose an upcoming expiry window to plan renewals and notice periods.</p></fieldset>
+        <div className="flex items-center justify-between gap-3 border-t pt-4"><Button type="button" variant="ghost" onClick={()=>{setQuery('');setCategorySelection([]);setZoneSelection([]);setQuick('All');setTimelineFilter(EMPTY_TIMELINE_FILTER);setTimelineFilterDraft(EMPTY_TIMELINE_FILTER);setFilterResetKey(key=>key+1);}}>Reset filters</Button><Button type="button" onClick={()=>applyTimelineFilters()}>Apply filters</Button></div></div></SheetContent></Sheet>
       <Sheet open={previewId !== null} onOpenChange={(open) => { if (!open) setPreviewId(null); }}>
         <SheetContent side="right" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-2xl">
           {previewId && (() => {

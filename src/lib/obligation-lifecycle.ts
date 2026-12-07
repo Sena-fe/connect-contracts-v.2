@@ -14,7 +14,7 @@ export function projectObligations(obligations: ObligationRecord[], rows: Reposi
     let status = o.status;
     if (ENDED.includes(row.stage)) status = 'Not required';
     else if (records.find(s => s.id === row.id)?.changes?.some(c => c.kind === 'Amendment' && OPEN_CHANGE.includes(c.status))) status = 'Paused';
-    else if (o.due > row.end) status = 'Outside term';
+    else if (row.end && o.due > row.end) status = 'Outside term';
     return { ...o, contract, status };
   });
 }

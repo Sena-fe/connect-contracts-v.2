@@ -72,10 +72,10 @@ function DraftPreview({ row, draft }: { row: RepositoryRow; draft: AuthoringDraf
   const done = steps.filter(step => step.complete).length;
   return <>
     <SheetHeader className="border-b p-5 pr-14 text-left">
-      <SheetDescription>{row.id} · {draft.status === 'Negotiation' ? 'In Review' : 'Drafting'}</SheetDescription>
+      <SheetDescription>{row.id} · {draft.status === 'Negotiation' ? 'Redlining' : 'Drafting'}</SheetDescription>
       <SheetTitle className="break-words text-base">{row.title || 'Untitled contract'}</SheetTitle>
       <p className="text-sm text-muted-foreground">{row.supplier || 'Supplier not selected'} · {draft.owner}</p>
-      <Button asChild size="lg" className="mt-2 w-full bg-[#f4c542] text-[#20242b] hover:bg-[#e7b934]"><Link to="/contract-creation" search={{ contractId: row.id, step: editorStep }}>{draft.status === 'Negotiation' ? 'Open contract review' : 'Continue editing'}<ArrowUpRight className="size-4" /></Link></Button>
+      <Button asChild size="lg" className="mt-2 w-full bg-[#f4c542] text-[#20242b] hover:bg-[#e7b934]"><Link to="/contract-creation" search={{ contractId: row.id, step: editorStep }}>{draft.status === 'Negotiation' ? 'Open contract redlining' : 'Continue editing'}<ArrowUpRight className="size-4" /></Link></Button>
     </SheetHeader>
     <div className="space-y-5 p-5">
       <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold">Task progress</h3><div className="flex items-center gap-2"><TaskProgressRing done={done} total={steps.length}/><span className="text-xs tabular-nums text-muted-foreground">{done} of {steps.length} complete</span></div></div>

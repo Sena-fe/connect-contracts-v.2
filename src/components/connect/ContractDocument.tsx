@@ -61,9 +61,9 @@ export function ContractDocument({ row }: { row: RepositoryRow }) {
         <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Agreement terms</h3>
         <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
           {[
-            ['Effective date', row.start || 'Not set'], ['End date', row.end || 'Not set'],
+            ['Effective date', row.start || 'Not set'], ['End date', row.end || (c?.termType==='Perpetual'?'No expiry · perpetual':'Not set')],
             ['Committed value', value], ['Payment terms', tiers || (payment ? `${payment} days` : 'Not set')],
-            ['Governing law', law], ['Renewal', c ? (c.autoRenew ? `Auto-renews ${c.renewalTermMonths} months · ${c.noticeDays} days notice` : 'No automatic renewal') : 'Per Auto-Renewal clause'],
+            ['Governing law', law], ['Term', c ? c.termType==='Perpetual'?'Perpetual · termination under contract conditions':c.termType==='Automatic Renewal'?`Auto-renews every ${c.renewalTermMonths} months · ${c.noticeDays} days notice${c.renewalLimit===null?'':` · ${c.renewalLimit} renewals`}`:`Fixed term · ${row.end||'end date not set'}` : 'Per contract clause'],
             ...(c ? [['Liability cap', c.liabilityCap], ['Termination notice', `${c.terminationNoticeDays} days`]] : []),
           ].map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-dashed pb-1"><dt className="text-muted-foreground">{k}</dt><dd className="text-right font-medium">{v}</dd></div>)}
         </dl>

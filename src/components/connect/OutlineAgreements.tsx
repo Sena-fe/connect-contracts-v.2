@@ -1,34 +1,119 @@
-import { useMemo, useState } from 'react';
-import { Link } from '@tanstack/react-router';
-import { Plus } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { CalendarRange, ListFilter, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { DataTable, type Column } from '@/components/connect/DataTable';
 import { Pill } from '@/components/connect/primitives';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useRequests } from '@/components/connect/RequestContext';
 import { usePersona } from '@/components/connect/PersonaContext';
 import { canAct } from '@/lib/personas';
-import { CONTRACTS, DEMO_AS_OF, SUPPLIERS, MATERIAL_PRICES, currentMaterialPrice, fmtMoney } from '@/data/contracts';
+import { CONTRACTS, DEMO_AS_OF, SUPPLIERS, SUPPLIER_PROFILES, MATERIAL_PRICES, currentMaterialPrice, fmtMoney, type AuthoringDraft } from '@/data/contracts';
 import { consumedPct, linkOa, linesTotal, nextOaId, oaErrors, oaStatus, oaWarnings, released, type OaLine, type OaType, type OutlineAgreement } from '@/lib/outline-agreements';
 
 const contractById = (id: string | null) => (id ? CONTRACTS.find(c => c.id === id) ?? null : null);
 export const oaContract = contractById;
+export function oaContext(oa: OutlineAgreement, drafts: AuthoringDraft[] = []) {
+  const contract = contractById(oa.contractId);
+  const draft = drafts.find(item => item.id === oa.contractId);
+  const legalEntity = contract?.legalEntity ?? '';
+  const inferred = /brasil|brazil/i.test(legalEntity) ? { zone: 'SAZ', country: 'Brazil' } : /europe|germany/i.test(legalEntity) ? { zone: 'EUR', country: 'Germany' } : /\(us\)|united states/i.test(legalEntity) ? { zone: 'NAZ', country: 'United States' } : { zone: '', country: '' };
+  return { contract, category: draft?.category ?? contract?.category ?? '', subcategory: draft?.subcategory ?? contract?.subcategory ?? '', zone: draft?.zone ?? inferred.zone, country: draft?.country ?? inferred.country };
+}
 
-export function OaTable({ rows, tableId, hideContract }: { rows: OutlineAgreement[]; tableId: string; hideContract?: boolean }) {
+export type OaDurationFilter = { startFrom: string; startTo: string; endFrom: string; endTo: string; minMonths: string; maxMonths: string; endingWithin: string };
+export const EMPTY_OA_DURATION_FILTER: OaDurationFilter = { startFrom: '', startTo: '', endFrom: '', endTo: '', minMonths: '', maxMonths: '', endingWithin: '' };
+export function OaDurationFilterFields({ value, onChange }: { value: OaDurationFilter; onChange: (value: OaDurationFilter) => void }) {
+  return <div className="space-y-3">
+    <div><p className="mb-1.5 text-xs font-medium">Start date</p><div className="grid grid-cols-2 gap-2"><label className="space-y-1 text-[11px]"><span>From</span><Input aria-label="Start date from" type="date" value={value.startFrom} onChange={event => onChange({ ...value, startFrom: event.target.value })}/></label><label className="space-y-1 text-[11px]"><span>To</span><Input aria-label="Start date to" type="date" value={value.startTo} onChange={event => onChange({ ...value, startTo: event.target.value })}/></label></div></div>
+    <div><p className="mb-1.5 text-xs font-medium">End date</p><div className="grid grid-cols-2 gap-2"><label className="space-y-1 text-[11px]"><span>From</span><Input aria-label="End date from" type="date" value={value.endFrom} onChange={event => onChange({ ...value, endFrom: event.target.value })}/></label><label className="space-y-1 text-[11px]"><span>To</span><Input aria-label="End date to" type="date" value={value.endTo} onChange={event => onChange({ ...value, endTo: event.target.value })}/></label></div></div>
+    <div><p className="mb-1.5 text-xs font-medium">Duration</p><div className="grid grid-cols-2 gap-2"><label className="space-y-1 text-[11px]"><span>Minimum · months</span><Input aria-label="Minimum duration in months" type="number" min="0" step="1" placeholder="Any" value={value.minMonths} onChange={event => onChange({ ...value, minMonths: event.target.value })}/></label><label className="space-y-1 text-[11px]"><span>Maximum · months</span><Input aria-label="Maximum duration in months" type="number" min="0" step="1" placeholder="Any" value={value.maxMonths} onChange={event => onChange({ ...value, maxMonths: event.target.value })}/></label></div></div>
+    <label className="block space-y-1 text-[11px]"><span>Ending within</span><select aria-label="Ending within" className="h-9 w-full rounded-sm border bg-background px-2 text-sm" value={value.endingWithin} onChange={event => onChange({ ...value, endingWithin: event.target.value })}><option value="">Any time</option><option value="30">Next 30 days</option><option value="90">Next 90 days</option><option value="180">Next 6 months</option><option value="365">Next 12 months</option></select></label>
+  </div>;
+}
+
+export function matchesOaDuration(row: OutlineAgreement, filter: OaDurationFilter) {
+  if (filter.startFrom && row.start < filter.startFrom) return false;
+  if (filter.startTo && row.start > filter.startTo) return false;
+  if (filter.endFrom && row.end < filter.endFrom) return false;
+  if (filter.endTo && row.end > filter.endTo) return false;
+  const months = Math.max(0, (new Date(`${row.end}T00:00:00`).getTime() - new Date(`${row.start}T00:00:00`).getTime()) / 86400000 / 30.4375);
+  if (filter.minMonths && months < Number(filter.minMonths)) return false;
+  if (filter.maxMonths && months > Number(filter.maxMonths)) return false;
+  if (filter.endingWithin) {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const days = Math.ceil((new Date(`${row.end}T00:00:00`).getTime() - today.getTime()) / 86400000);
+    if (days < 0 || days > Number(filter.endingWithin)) return false;
+  }
+  return true;
+}
+
+function OaDurationCell({ row }: { row: OutlineAgreement }) {
+  const start = new Date(`${row.start}T00:00:00`); const end = new Date(`${row.end}T00:00:00`);
+  const totalDays = Math.max(1, Math.round((end.getTime() - start.getTime()) / 86400000));
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const elapsed = Math.max(0, Math.min(100, (today.getTime() - start.getTime()) / (end.getTime() - start.getTime()) * 100));
+  const months = Math.round(totalDays / 30.4375); const years = Math.floor(months / 12); const remainder = months % 12;
+  const label = years ? `${years}y ${remainder}m` : `${months} mo`;
+  const dateLabel = (date: Date) => date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  return <div className="w-40 min-w-36" aria-label={`${label} validity, ${Math.round(elapsed)} percent elapsed`}><div className="mb-1 flex items-baseline justify-between gap-2 text-[11px]"><span className="font-medium tabular-nums">{label}</span><span className="text-muted-foreground tabular-nums">{Math.round(elapsed)}%</span></div><div className="h-1.5 rounded-full bg-muted"><div className="h-full rounded-full bg-emerald-700/75 dark:bg-emerald-300/75" style={{ width: `${elapsed}%` }}/></div><div className="mt-1 flex justify-between gap-2 text-[10px] text-muted-foreground tabular-nums"><span>{dateLabel(start)}</span><span>{dateLabel(end)}</span></div></div>;
+}
+
+function SupplierProfileCell({ supplier, rows }: { supplier: string; rows: OutlineAgreement[] }) {
+  const [open, setOpen] = useState(false);
+  const supplierRows = rows.filter(row => row.supplier === supplier);
+  const initials = supplier.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+  const profile = SUPPLIER_PROFILES.find(item => item.name === supplier);
+  return <>
+    <button type="button" aria-label={`Open ${supplier} supplier profile`} onClick={() => setOpen(true)} className="group inline-flex max-w-56 items-center gap-2 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-[10px] font-semibold text-primary">{initials}</span>
+      <span className="truncate whitespace-nowrap text-foreground group-hover:text-primary group-hover:underline">{supplier}</span>
+    </button>
+    <Sheet open={open} onOpenChange={setOpen}><SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
+      <div className="space-y-5 pt-4">
+        <SheetHeader className="p-0 pr-8"><div className="flex items-center gap-3"><span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-semibold text-primary">{initials}</span><div className="min-w-0"><SheetTitle className="truncate text-left">{supplier}</SheetTitle><SheetDescription className="mt-1 text-left">Supplier profile</SheetDescription></div></div></SheetHeader>
+        <div className="grid grid-cols-2 gap-3"><div className="rounded-sm border bg-muted/20 p-3"><p className="text-xs text-muted-foreground">Outline agreements</p><p className="mt-1 text-xl font-semibold tabular-nums">{supplierRows.length}</p></div><div className="rounded-sm border bg-muted/20 p-3"><p className="text-xs text-muted-foreground">Active target value</p><p className="mt-1 text-xl font-semibold tabular-nums">{fmtMoney(supplierRows.filter(row => oaStatus(row) === 'Active').reduce((sum, row) => sum + row.targetValue, 0))}</p></div></div>
+        {profile && <p className="text-xs text-muted-foreground">Supplier ID {profile.id}</p>}
+        <section><div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-semibold">Outline agreements</h3><span className="text-xs text-muted-foreground">{supplierRows.length}</span></div><div className="divide-y rounded-sm border">{supplierRows.map(row => <Link key={row.id} to="/outline-agreements/$id" params={{ id: row.id }} onClick={() => setOpen(false)} className="flex items-center justify-between gap-3 p-3 hover:bg-muted/40"><span className="min-w-0"><span className="block truncate text-sm font-medium">{row.description}</span><span className="mt-1 block text-xs text-muted-foreground">{row.id} · {row.contractId ? `Contract ${row.contractId}` : 'Without contract'}</span></span><span className="shrink-0 text-right"><span className="block text-xs font-medium">{fmtMoney(row.targetValue)}</span><span className="mt-1 block text-[11px] text-muted-foreground">{oaStatus(row)}</span></span></Link>)}</div></section>
+      </div>
+    </SheetContent></Sheet>
+  </>;
+}
+
+export function OaTable({ rows, tableId, hideContract, toolbar, durationFilter, onDurationFilterChange, filterResetKey, sortResetKey }: { rows: OutlineAgreement[]; tableId: string; hideContract?: boolean; toolbar?: (columnCustomizer: ReactNode, activeFilterChips: ReactNode) => ReactNode; durationFilter?: OaDurationFilter; onDurationFilterChange?: (value: OaDurationFilter) => void; filterResetKey?: number; sortResetKey?: string }) {
+  const { drafts } = useRequests();
+  const navigate = useNavigate();
+  const [localDurationFilter, setLocalDurationFilter] = useState(EMPTY_OA_DURATION_FILTER);
+  const activeDurationFilter = durationFilter ?? localDurationFilter;
+  const setActiveDurationFilter = onDurationFilterChange ?? setLocalDurationFilter;
+  const filteredRows = rows.filter(row => matchesOaDuration(row, activeDurationFilter));
+  const contextFor = (row: OutlineAgreement) => oaContext(row, drafts);
+  const categoryFor = (row: OutlineAgreement) => contextFor(row).category;
+  const subcategoryFor = (row: OutlineAgreement) => contextFor(row).subcategory;
+  const zoneFor = (row: OutlineAgreement) => contextFor(row).zone;
+  const countryFor = (row: OutlineAgreement) => contextFor(row).country;
   const cols: Column<OutlineAgreement>[] = [
-    { id: 'id', header: 'Outline agreement', locked: true, sort: r => r.id, cell: r => <Link to="/outline-agreements/$id" params={{ id: r.id }} className="font-medium text-primary hover:underline">{r.id}</Link> },
-    { id: 'desc', header: 'Description', sort: r => r.description, cell: r => r.description },
-    { id: 'supplier', header: 'Supplier', sort: r => r.supplier, cell: r => r.supplier },
-    { id: 'type', header: 'Type', sort: r => r.type, cell: r => `${r.type} contract` },
-    { id: 'contract', header: 'Contract', hidden: !!hideContract, sort: r => r.contractId ?? '', cell: r => r.contractId ? <Link to="/repository/$id" params={{ id: r.contractId }} className="hover:underline">{r.contractId}</Link> : <Pill tone="primary">No contract</Pill> },
-    { id: 'validity', header: 'Validity', sort: r => r.end, cell: r => `${r.start} → ${r.end}` },
-    { id: 'target', header: 'Target', sort: r => r.targetValue, cell: r => <span className="tabular-nums">{fmtMoney(r.targetValue)}</span> },
-    { id: 'released', header: 'Released', sort: r => released(r), cell: r => <span className="tabular-nums">{fmtMoney(released(r))} · {consumedPct(r)}%</span> },
-    { id: 'status', header: 'Status', sort: r => oaStatus(r), cell: r => { const s = oaStatus(r); return <Pill tone={s === 'Active' ? 'favorable' : s === 'Consumed' ? 'primary' : 'neutral'}>{s}</Pill>; } },
+    { id: 'id', header: 'Outline agreement', locked: true, className: 'min-w-44 font-medium', sort: r => r.id, filterKind: 'text', filterValue: r => `${r.id} ${r.description}`, cell: r => <span><span className="block whitespace-nowrap tabular-nums text-primary">{r.id}</span><span className="mt-0.5 block max-w-56 truncate text-xs font-normal text-muted-foreground">{r.description}</span></span> },
+    { id: 'supplier', header: 'Supplier', locked: true, sort: r => r.supplier, filterKind: 'text', filterValue: r => r.supplier, cell: r => <SupplierProfileCell supplier={r.supplier} rows={rows} /> },
+    { id: 'consumption', header: 'Consumption', sort: r => consumedPct(r), filterKind: 'number', filterValue: r => consumedPct(r), cell: r => { const pct = consumedPct(r); const tone = pct >= 100 ? 'bg-unfavorable' : pct >= 90 ? 'bg-primary' : 'bg-favorable'; const textTone = pct >= 100 ? 'text-unfavorable' : pct >= 90 ? 'text-primary' : 'text-favorable'; return <div className="min-w-36 max-w-48" role="group" aria-label={`${fmtMoney(released(r))} of ${fmtMoney(r.targetValue)} released, ${pct}% consumed`}><div className="flex items-center justify-between gap-2 text-xs tabular-nums"><span className="font-medium">{fmtMoney(released(r))} <span className="text-muted-foreground">/ {fmtMoney(r.targetValue)}</span></span><span className={`font-semibold ${textTone}`}>{pct}%</span></div><div role="progressbar" aria-label="Agreement consumption" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, pct)} className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full ${tone}`} style={{ width: `${Math.min(100, pct)}%` }} /></div></div>; } },
+    { id: 'duration', header: 'Duration', sort: r => Math.round((new Date(`${r.end}T00:00:00`).getTime() - new Date(`${r.start}T00:00:00`).getTime()) / 86400000), filterKind: 'number', filterValue: r => Math.round((new Date(`${r.end}T00:00:00`).getTime() - new Date(`${r.start}T00:00:00`).getTime()) / 86400000 / 30.4375), headerMenu: false, filterAction: <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="ml-1 size-6" aria-label="Filter dates and duration" title="Filter dates and duration"><ListFilter className="size-3.5 text-muted-foreground"/></Button></PopoverTrigger><PopoverContent align="start" className="max-h-[80vh] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto p-3"><div className="mb-3 flex items-center gap-2"><CalendarRange className="size-4 text-muted-foreground"/><p className="text-sm font-semibold">Filter dates and duration</p></div><OaDurationFilterFields value={activeDurationFilter} onChange={setActiveDurationFilter}/></PopoverContent></Popover>, cell: r => <OaDurationCell row={r}/> },
+    { id: 'desc', header: 'Description', hidden: true, sort: r => r.description, filterKind: 'text', filterValue: r => r.description, cell: r => r.description },
+    { id: 'contract', header: 'Contract', hidden: !!hideContract, sort: r => r.contractId ?? '', filterKind: 'text', filterValue: r => r.contractId ?? '', cell: r => r.contractId ? <Link to="/repository/$id" params={{ id: r.contractId }} className="hover:underline">{r.contractId}</Link> : <Pill tone="primary">Without contract</Pill> },
+    { id: 'category', header: 'Category', hidden: true, sort: r => categoryFor(r), filterKind: 'text', filterValue: r => categoryFor(r), cell: r => <span>{categoryFor(r) || 'Not set'}{subcategoryFor(r) ? <span className="block text-xs text-muted-foreground">{subcategoryFor(r)}</span> : null}</span> },
+    { id: 'zone', header: 'Zone', hidden: true, sort: r => zoneFor(r), filterKind: 'text', filterValue: r => zoneFor(r), cell: r => <span>{zoneFor(r) || 'Not set'}{countryFor(r) ? <span className="block text-xs text-muted-foreground">{countryFor(r)}</span> : null}</span> },
+    { id: 'type', header: 'Type', sort: r => r.type, filterKind: 'text', filterValue: r => r.type, cell: r => `${r.type} contract` },
+    { id: 'start', header: 'Start Date', hidden: true, sort: r => r.start, filterKind: 'date', filterValue: r => r.start, cell: r => r.start },
+    { id: 'end', header: 'End Date', hidden: true, sort: r => r.end, filterKind: 'date', filterValue: r => r.end, cell: r => r.end },
+    { id: 'target', header: 'Target', hidden: true, sort: r => r.targetValue, filterKind: 'number', filterValue: r => r.targetValue, cell: r => <span className="tabular-nums">{fmtMoney(r.targetValue)}</span> },
+    { id: 'released', header: 'Released', hidden: true, sort: r => released(r), filterKind: 'number', filterValue: r => released(r), cell: r => <span className="tabular-nums">{fmtMoney(released(r))}</span> },
+    { id: 'consumed-pct', header: 'Consumed %', hidden: true, sort: r => consumedPct(r), filterKind: 'number', filterValue: r => consumedPct(r), cell: r => <span className="tabular-nums">{consumedPct(r)}%</span> },
+    { id: 'status', header: 'Status', sort: r => oaStatus(r), filterKind: 'text', filterValue: r => oaStatus(r), cell: r => { const s = oaStatus(r); return <Pill tone={s === 'Active' ? 'favorable' : s === 'Consumed' || s === 'Expired' ? 'unfavorable' : 'neutral'}>{s}</Pill>; } },
   ];
-  return <DataTable tableId={tableId} rows={rows} columns={cols} rowKey={r => r.id} empty="No outline agreements." />;
+  return <DataTable tableId={tableId} rows={filteredRows} columns={cols} rowKey={r => r.id} enableHeaderFilters hideTableMeta showColumnTabs={false} {...(filterResetKey !== undefined ? { filterResetKey } : {})} {...(sortResetKey !== undefined ? { sortResetKey } : {})} empty="No outline agreements match these filters." toolbar={toolbar} onRowClick={row => navigate({ to: '/outline-agreements/$id', params: { id: row.id } })} onRowOpen={row => navigate({ to: '/outline-agreements/$id', params: { id: row.id } })} />;
 }
 
 /** Create an OA, optionally pre-linked to a contract. */
@@ -135,7 +220,7 @@ export function ContractOutlineAgreements({ contractId, value }: { contractId: s
         <div className="flex gap-2"><LinkOaDialog contractId={contractId} /><CreateOaDialog contractId={contractId} trigger={<Button><Plus className="size-4" />Add outline agreement</Button>} /></div>
       </div>
       {value > 0 && total > value && <p className="text-xs text-primary">Linked targets exceed the contract committed value.</p>}
-      <OaTable rows={rows} tableId={`oa-contract`} hideContract />
+      <OaTable rows={rows} tableId={`oa-contract-v2`} hideContract />
     </section>
   );
 }

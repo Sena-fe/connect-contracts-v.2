@@ -1,7 +1,7 @@
 import type { Contract, ObligationRecord, RepositoryRow, RepositoryState } from '@/data/contracts';
 import { DEMO_AS_OF, newRepositoryState, obligationStatus } from '@/data/contracts';
 
-export type ChangeTerms = Pick<Contract, 'title' | 'value' | 'start' | 'end' | 'paymentTerms' | 'law' | 'liabilityCap' | 'autoRenew' | 'noticeDays' | 'renewalTermMonths' | 'terminationNoticeDays'>;
+export type ChangeTerms = Pick<Contract, 'title' | 'value' | 'start' | 'end' | 'paymentTerms' | 'law' | 'liabilityCap' | 'autoRenew' | 'noticeDays' | 'renewalTermMonths' | 'terminationNoticeDays' | 'termType' | 'renewalLimit'>;
 export interface ContractChange {
   id: string; contractId: string; kind: 'Amendment' | 'Termination'; status: 'Draft' | 'In review' | 'Approved' | 'Applied' | 'Cancelled';
   title: string; reason: string; effectiveDate: string; baseVersion: number;
@@ -13,7 +13,8 @@ export interface ContractChange {
   reviewCopies?: { version: number; at: string; terms: ChangeTerms; obligations: ObligationRecord[]; reason: string; effectiveDate: string }[];
 }
 export function changeTerms(row: RepositoryRow): ChangeTerms {
-  return { title: row.title, value: row.value, start: row.start, end: row.end, paymentTerms: row.contract?.paymentTerms ?? Number(row.draft?.paymentDays ?? 60), law: row.contract?.law ?? row.draft?.law ?? '', liabilityCap: row.contract?.liabilityCap || '12 months fees', autoRenew: row.contract?.autoRenew ?? false, noticeDays: row.contract?.noticeDays ?? 90, renewalTermMonths: row.contract?.renewalTermMonths ?? 12, terminationNoticeDays: row.contract?.terminationNoticeDays ?? 90 };
+  const termType=row.contract?.termType??row.draft?.termType??(row.contract?.autoRenew?'Automatic Renewal':'Fixed Term');
+  return { title: row.title, value: row.value, start: row.start, end: row.end, paymentTerms: row.contract?.paymentTerms ?? Number(row.draft?.paymentDays ?? 60), law: row.contract?.law ?? row.draft?.law ?? '', liabilityCap: row.contract?.liabilityCap || '12 months fees', autoRenew: termType==='Automatic Renewal', noticeDays: row.contract?.noticeDays ?? 90, renewalTermMonths: row.contract?.renewalTermMonths ?? row.draft?.renewalTermMonths ?? 12, terminationNoticeDays: row.contract?.terminationNoticeDays ?? 90, termType, renewalLimit: row.contract?.renewalLimit ?? row.draft?.renewalLimit ?? null };
 }
 export function newContractChange(row: RepositoryRow, obligations: ObligationRecord[], id: string, kind: ContractChange['kind']): ContractChange {
   const terms = changeTerms(row);
@@ -27,17 +28,18 @@ export function changeErrors(change: ContractChange, row: RepositoryRow): string
   if (change.contractId !== row.id || !['Active', 'Renewal'].includes(row.stage) && !(change.kind === 'Termination' && row.stage === 'Expired')) errors.push('Select an active or expired agreement for termination, or an active agreement for amendment.');
   if (change.baseVersion !== row.version) errors.push('The contract has changed. Cancel this proposal and create a fresh one.');
   if (!change.title.trim() || !change.reason.trim()) errors.push('Enter a title and reason for the change.');
-  if (!dateValid(change.effectiveDate) || change.kind === 'Amendment' && (change.effectiveDate < row.start || change.effectiveDate > row.end) || change.kind === 'Termination' && row.stage === 'Expired' && change.effectiveDate < DEMO_AS_OF || change.kind === 'Termination' && row.stage !== 'Expired' && (change.effectiveDate < row.start || change.effectiveDate > row.end)) errors.push(change.kind === 'Termination' && row.stage === 'Expired' ? 'Choose a valid proposed effective date on or after the demo date.' : 'The effective date must fall within the current contract term.');
+  const currentPerpetual=row.contract?.termType==='Perpetual'||!row.end;
+  if (!dateValid(change.effectiveDate) || change.kind === 'Amendment' && (change.effectiveDate < row.start || !currentPerpetual && change.effectiveDate > row.end) || change.kind === 'Termination' && row.stage === 'Expired' && change.effectiveDate < DEMO_AS_OF || change.kind === 'Termination' && row.stage !== 'Expired' && (change.effectiveDate < row.start || !currentPerpetual && change.effectiveDate > row.end)) errors.push(change.kind === 'Termination' && row.stage === 'Expired' ? 'Choose a valid proposed effective date on or after the demo date.' : 'The effective date must fall within the current contract term.');
   if (change.kind === 'Amendment') {
     const t = change.terms;
     if (!t.title.trim() || !t.law.trim() || !t.liabilityCap.trim()) errors.push('Contract title, governing law and liability cap are required.');
-    if (!dateValid(t.start) || !dateValid(t.end) || t.start > t.end || t.end < change.effectiveDate) errors.push('Enter a valid contract term ending on or after the effective date.');
-    if (![t.value, t.paymentTerms, t.noticeDays, t.terminationNoticeDays, t.renewalTermMonths].every(n => Number.isFinite(n) && n >= 0) || t.renewalTermMonths < 1) errors.push('Commercial values and notice periods must be valid non-negative numbers; renewal term must be positive.');
+    if (!dateValid(t.start) || (t.termType==='Perpetual' ? t.end!=='' : !dateValid(t.end) || t.start>t.end || t.end<change.effectiveDate)) errors.push('Enter a valid term end date or choose Perpetual with no end date.');
+    if (![t.value, t.paymentTerms, t.noticeDays, t.terminationNoticeDays, t.renewalTermMonths].every(n => Number.isFinite(n) && n >= 0) || t.renewalTermMonths < 1 || t.autoRenew!==(t.termType==='Automatic Renewal') || t.renewalLimit!==null&&(!Number.isInteger(t.renewalLimit)||t.renewalLimit<1)) errors.push('Commercial values and notice periods must be valid; renewal settings must match the selected term.');
     if (change.obligations.some(o => {
       const before=change.baselineObligations.find(b=>b.id===o.id);
       // Shortening the term may leave existing obligations past the new end; they are kept and flagged "Outside term" rather than blocking the amendment.
       const needsTermCheck=!before || before.due!==o.due;
-      return o.contract.id !== row.id || !o.detail.trim() || !o.owner.trim() || !o.reviewer.trim() || !o.clauseRef.trim() || !dateValid(o.due) || !o.completed && needsTermCheck && (o.due < t.start || o.due > t.end);
+      return o.contract.id !== row.id || !o.detail.trim() || !o.owner.trim() || !o.reviewer.trim() || !o.clauseRef.trim() || !dateValid(o.due) || !o.completed && needsTermCheck && (o.due < t.start || Boolean(t.end) && o.due > t.end);
     })) errors.push('Each open obligation needs an owner, reviewer, source clause and valid due date within the proposed term.');
     if (JSON.stringify(change.before) === JSON.stringify(t) && !change.obligations.some(o => o.events[0]?.action === 'Amendment proposal')) errors.push('Change at least one term or obligation before review.');
   } else {

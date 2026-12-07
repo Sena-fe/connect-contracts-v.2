@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, Columns3, GripVertical, ListFilter, RotateCcw, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -16,8 +16,12 @@ export type Column<T> = {
   hidden?: boolean;
   /** Column cannot be hidden (e.g. the record title). */
   locked?: boolean;
+  /** Keep utility columns pinned at the right edge, in source order. */
+  fixedRight?: boolean;
   /** Hide the header sort/filter popover for action and utility columns. */
   headerMenu?: boolean;
+  /** Optional domain-specific filter entry point, used when a column needs a richer filter than a single value. */
+  filterAction?: ReactNode;
   className?: string;
   section?: 'fields' | 'clauses';
 };
@@ -30,7 +34,8 @@ const initial = <T,>(cols: Column<T>[]): Layout => ({ order: cols.map(c => c.id)
 
 export function applyLayout<T>(rows: T[], cols: Column<T>[], layout: Layout) {
   const byId = new Map(cols.map(c => [c.id, c]));
-  const ordered = [...layout.order.filter(id => byId.has(id)), ...cols.map(c => c.id).filter(id => !layout.order.includes(id))].map(id => byId.get(id)!);
+  const pinned = cols.filter(column => column.fixedRight);
+  const ordered = [...layout.order.filter(id => byId.has(id)).map(id => byId.get(id)!).filter(column => !column.fixedRight), ...cols.filter(column => !column.fixedRight && !layout.order.includes(column.id)), ...pinned];
   const visible = ordered.filter(c => !layout.hidden.includes(c.id));
   const s = layout.sort && byId.get(layout.sort.id);
   const sorted = s?.sort ? [...rows].sort((a, b) => {
@@ -90,10 +95,12 @@ function ColumnMenu<T>({ column, rows, active, onFilter, onSort }: { column: Col
   </Popover>;
 }
 
-export function DataTable<T>({ tableId, rows, columns, rowKey, empty = 'No records match your filters.', pageSize, rowClassName, toolbar, hideTableMeta = false, enableHeaderFilters = false, onRowClick, onRowOpen, sortResetKey, filterResetKey, viewModes, activeViewMode, onViewModeChange, viewSettings, customBody, onVisibleColumnIdsChange }: {
-  tableId: string; rows: T[]; columns: Column<T>[]; rowKey: (row: T) => string; empty?: ReactNode; pageSize?: number; rowClassName?: (row: T) => string; toolbar?: ReactNode | ((columnCustomizer: ReactNode) => ReactNode); hideTableMeta?: boolean;
+export function DataTable<T>({ tableId, rows, columns, rowKey, empty = 'No records match your filters.', pageSize, rowClassName, toolbar, hideTableMeta = false, enableHeaderFilters = false, onRowClick, onRowOpen, sortResetKey, filterResetKey, viewModes, activeViewMode, onViewModeChange, viewSettings, customBody, onVisibleColumnIdsChange, excludedFilterChipIds = [], renderExpandedRows, showColumnTabs = true }: {
+  tableId: string; rows: T[]; columns: Column<T>[]; rowKey: (row: T) => string; empty?: ReactNode; pageSize?: number; rowClassName?: (row: T) => string; toolbar?: ReactNode | ((columnCustomizer: ReactNode, activeFilterChips: ReactNode) => ReactNode); hideTableMeta?: boolean;
   enableHeaderFilters?: boolean; onRowClick?: (row: T) => void; onRowOpen?: (row: T) => void; sortResetKey?: string; filterResetKey?: number;
-  viewModes?: TableViewMode[]; activeViewMode?: string; onViewModeChange?: (mode: string) => void; viewSettings?: ReactNode; customBody?: ReactNode; onVisibleColumnIdsChange?: (ids:string[])=>void;
+  viewModes?: TableViewMode[]; activeViewMode?: string; onViewModeChange?: (mode: string) => void; viewSettings?: ReactNode; customBody?: ReactNode; onVisibleColumnIdsChange?: (ids:string[])=>void; excludedFilterChipIds?: string[];
+  renderExpandedRows?: (row: T, visibleColumns: Column<T>[]) => ReactNode;
+  showColumnTabs?: boolean;
 }) {
   const columnKey = columns.map(c => c.id).join('|');
   const [layout, setLayoutState] = useState<Layout>(() => layouts.get(tableId) ?? initial(columns));
@@ -150,7 +157,7 @@ export function DataTable<T>({ tableId, rows, columns, rowKey, empty = 'No recor
   const current = Math.min(page, pages);
   const shown = pageSize ? sorted.slice((current - 1) * pageSize, current * pageSize) : sorted;
   const move = (from: string, to: string) => {
-    if (from === to) return;
+    if (from === to || columns.find(column => column.id === from)?.fixedRight || columns.find(column => column.id === to)?.fixedRight) return;
     const order = ordered.map(c => c.id).filter(id => id !== from);
     order.splice(order.indexOf(to), 0, from);
     setLayout({ ...layout, order });
@@ -161,7 +168,7 @@ export function DataTable<T>({ tableId, rows, columns, rowKey, empty = 'No recor
     setLayout({ ...layout, sort: s?.id !== c.id ? { id: c.id, desc: false } : s.desc ? undefined : { id: c.id, desc: true } });
   };
   const dragProps = (id: string) => ({
-    draggable: true,
+    draggable: !columns.find(column => column.id === id)?.fixedRight,
     onDragStart: (e: React.DragEvent) => { setDrag(id); e.dataTransfer.effectAllowed = 'move'; },
     onDragOver: (e: React.DragEvent) => { e.preventDefault(); },
     onDrop: (e: React.DragEvent) => { e.preventDefault(); if (drag) move(drag, id); setDrag(null); },
@@ -170,15 +177,15 @@ export function DataTable<T>({ tableId, rows, columns, rowKey, empty = 'No recor
 
   const columnOptions = <>
       <div className="mb-1 flex items-center justify-between px-1"><span className="text-xs font-medium text-muted-foreground">Choose and reorder columns. Saved automatically.</span><Button variant="ghost" size="icon" className="size-7" aria-label="Reset columns" title="Reset columns" onClick={() => setLayout(initial(columns))}><RotateCcw className="size-3.5" /></Button></div>
-      <div role="tablist" aria-label="Column types" className="mb-2 flex border-b">{(['all','fields','clauses'] as const).map(tab=><button key={tab} type="button" role="tab" aria-selected={columnTab===tab} onClick={()=>setColumnTab(tab)} className={`border-b-2 px-3 py-2 text-xs font-medium ${columnTab===tab?'border-primary text-foreground':'border-transparent text-muted-foreground'}`}>{tab==='all'?'All':tab==='fields'?'Fields':'Clauses'}</button>)}</div>
+      {showColumnTabs && <div role="tablist" aria-label="Column types" className="mb-2 flex border-b">{(['all','fields','clauses'] as const).map(tab=><button key={tab} type="button" role="tab" aria-selected={columnTab===tab} onClick={()=>setColumnTab(tab)} className={`border-b-2 px-3 py-2 text-xs font-medium ${columnTab===tab?'border-primary text-foreground':'border-transparent text-muted-foreground'}`}>{tab==='all'?'All':tab==='fields'?'Fields':'Clauses'}</button>)}</div>}
       <div className="relative mb-2"><Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" /><Input aria-label="Search columns" placeholder={`Search ${columnTab === 'all' ? 'all columns' : columnTab}`} className="h-9 pl-8" value={columnSearch} onChange={event => setColumnSearch(event.target.value)} /></div>
-      <ul className="max-h-56 overflow-y-auto">{ordered.filter(c => (columnTab==='all'||(c.section??'fields')===columnTab) && c.header.toLocaleLowerCase().includes(columnSearch.trim().toLocaleLowerCase())).map(c => <li key={c.id} {...dragProps(c.id)} className={`flex cursor-grab items-center gap-2 rounded px-1 py-1.5 text-sm hover:bg-muted ${drag === c.id ? 'opacity-40' : ''}`}>
+      <ul className="max-h-56 overflow-y-auto">{ordered.filter(c => (!showColumnTabs||columnTab==='all'||(c.section??'fields')===columnTab) && c.header.toLocaleLowerCase().includes(columnSearch.trim().toLocaleLowerCase())).map(c => <li key={c.id} {...dragProps(c.id)} className={`flex cursor-grab items-center gap-2 rounded px-1 py-1.5 text-sm hover:bg-muted ${drag === c.id ? 'opacity-40' : ''}`}>
         <GripVertical className="size-4 text-muted-foreground" />
         <label className="flex flex-1 items-center gap-2"><input type="checkbox" disabled={c.locked} checked={!layout.hidden.includes(c.id)} onChange={e => setLayout({ ...layout, hidden: e.target.checked ? layout.hidden.filter(h => h !== c.id) : [...layout.hidden, c.id] })} />{c.header || 'Actions'}</label>
-      </li>)}{!ordered.some(c => (columnTab==='all'||(c.section??'fields')===columnTab) && c.header.toLocaleLowerCase().includes(columnSearch.trim().toLocaleLowerCase())) && <li className="px-2 py-4 text-center text-sm text-muted-foreground">No matching columns.</li>}</ul>
+      </li>)}{!ordered.some(c => (!showColumnTabs||columnTab==='all'||(c.section??'fields')===columnTab) && c.header.toLocaleLowerCase().includes(columnSearch.trim().toLocaleLowerCase())) && <li className="px-2 py-4 text-center text-sm text-muted-foreground">No matching columns.</li>}</ul>
   </>;
   const layoutPicker = viewModes?.length ? <Popover>
-    <PopoverTrigger asChild><Button variant="outline" size="default" className="h-11"><span className="text-muted-foreground">Layout</span><span className="font-medium text-foreground">{viewModes.find(mode => mode.id === activeViewMode)?.label ?? 'Table'}</span><ChevronDown className="size-4" /></Button></PopoverTrigger>
+    <PopoverTrigger asChild><Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5"><span className="text-muted-foreground">Layout</span><span className="font-medium text-foreground">{viewModes.find(mode => mode.id === activeViewMode)?.label ?? 'Table'}</span><ChevronDown className="size-3.5" /></Button></PopoverTrigger>
     <PopoverContent align="end" sideOffset={6} className="w-[min(23rem,calc(100vw-2rem))] p-3">
       <p className="mb-2 text-sm font-semibold">Layout</p>
       <div className="grid grid-cols-3 gap-1.5">
@@ -192,12 +199,29 @@ export function DataTable<T>({ tableId, rows, columns, rowKey, empty = 'No recor
       </Popover>}
     </PopoverContent>
   </Popover> : null;
-  const addColumnsPicker = <Popover><PopoverTrigger asChild><Button variant="outline" size="default" className="h-11"><Columns3 className="size-4" />Add columns</Button></PopoverTrigger>
+  const addColumnsPicker = <Popover><PopoverTrigger asChild><Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5"><Columns3 className="size-3.5" />Columns</Button></PopoverTrigger>
     <PopoverContent align="end" className="w-[min(23rem,calc(100vw-2rem))] p-3">{columnOptions}</PopoverContent>
   </Popover>;
-  const columnCustomizer = <div className="flex flex-wrap items-center gap-2">{layoutPicker}{addColumnsPicker}</div>;
+  const columnCustomizer = <div className="flex flex-wrap items-center gap-1.5">{addColumnsPicker}{layoutPicker}</div>;
+  const activeFilterEntries = columns.flatMap(column => {
+    const filter = filters[column.id];
+    if (!filter || excludedFilterChipIds.includes(column.id)) return [];
+    const distinct = [...new Set(rows.map(row => {
+      const value = column.filterValue ? column.filterValue(row) : column.sort?.(row);
+      return value == null || value === '' ? '' : String(value);
+    }))];
+    if (filter.values && distinct.every(value => filter.values!.includes(value))) return [];
+    const condition = filter.values
+      ? `${column.header}: ${filter.values.length ? `${filter.values.map(value => value || '(Blanks)').slice(0, 2).join(', ')}${filter.values.length > 2 ? ` +${filter.values.length - 2}` : ''}` : '(none)'}`
+      : `${column.header} ${filter.op ?? ''} ${filter.value ?? ''}${filter.second ? ` – ${filter.second}` : ''}`.trim();
+    return [{ id: column.id, label: condition }];
+  });
+  const activeFilterChips = activeFilterEntries.length ? <div className="flex min-w-0 flex-wrap items-center gap-1.5" aria-label="Active column filters">
+    {activeFilterEntries.map(entry => <span key={entry.id} className="inline-flex max-w-64 items-center gap-1 rounded-sm border bg-background px-2 py-1 text-xs text-foreground"><span className="truncate">{entry.label}</span><button type="button" aria-label={`Clear ${entry.label} filter`} className="rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => { setFilters(previous => { const next = { ...previous }; delete next[entry.id]; return next; }); setPage(1); }}><span aria-hidden>×</span></button></span>)}
+    <button type="button" className="px-1.5 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" onClick={() => { setFilters({}); setPage(1); }}>Clear all</button>
+  </div> : null;
   const toolbarContent = typeof toolbar === 'function'
-    ? toolbar(columnCustomizer)
+    ? toolbar(columnCustomizer, activeFilterChips)
     : <div className="flex items-center gap-1">{toolbar}{columnCustomizer}</div>;
 
   return <div className="min-w-0">
@@ -211,11 +235,11 @@ export function DataTable<T>({ tableId, rows, columns, rowKey, empty = 'No recor
           const active = layout.sort?.id === c.id;
           return <th key={c.id} {...dragProps(c.id)} aria-sort={active ? (layout.sort!.desc ? 'descending' : 'ascending') : undefined} className={`${th} cursor-grab select-none whitespace-nowrap ${drag === c.id ? 'opacity-40' : ''}`}>
             <span className="inline-flex items-center uppercase">{c.sort ? <button type="button" onClick={() => toggleSort(c)} className={`inline-flex items-center gap-1 hover:text-foreground ${active ? 'text-foreground' : ''}`}>{c.header}{active ? (layout.sort!.desc ? <ArrowDown className="size-3" /> : <ArrowUp className="size-3" />) : <ArrowUpDown className="size-3 opacity-40" />}</button> : c.header}
-              {enableHeaderFilters && c.headerMenu !== false && <ColumnMenu column={c} rows={rows} active={filters[c.id]} onFilter={filter => { setFilters(previous => { const next = { ...previous }; if (filter) next[c.id] = filter; else delete next[c.id]; return next; }); setPage(1); }} onSort={desc => { setLayout({ ...layout, sort: { id: c.id, desc } }); }} />}
+              {enableHeaderFilters && c.filterAction ? c.filterAction : enableHeaderFilters && c.headerMenu !== false && <ColumnMenu column={c} rows={rows} active={filters[c.id]} onFilter={filter => { setFilters(previous => { const next = { ...previous }; if (filter) next[c.id] = filter; else delete next[c.id]; return next; }); setPage(1); }} onSort={desc => { setLayout({ ...layout, sort: { id: c.id, desc } }); }} />}
             </span>
           </th>;
         })}</tr></thead>
-        <tbody>{shown.map(r => <tr key={rowKey(r)} tabIndex={onRowClick ? 0 : undefined} onClick={onRowClick ? e => { if ((e.target as HTMLElement).closest('button,a,input,select,textarea,[role="button"]')) return; onRowClick(r); } : undefined} onKeyDown={onRowClick ? (e: KeyboardEvent<HTMLTableRowElement>) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onRowOpen?.(r); } } : undefined} aria-label={onRowClick ? `Open ${rowKey(r)}` : undefined} className={`${rowClassName?.(r) ?? 'hover:bg-muted/40'} ${onRowClick ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary' : ''}`}>{visible.map(c => <td key={c.id} className={`${td} ${c.className ?? ''}`}>{c.cell(r)}</td>)}</tr>)}</tbody>
+        <tbody>{shown.map(r => <Fragment key={rowKey(r)}><tr tabIndex={onRowClick ? 0 : undefined} onClick={onRowClick ? e => { if ((e.target as HTMLElement).closest('button,a,input,select,textarea,[role="button"]')) return; onRowClick(r); } : undefined} onKeyDown={onRowClick ? (e: KeyboardEvent<HTMLTableRowElement>) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onRowOpen?.(r); } } : undefined} aria-label={onRowClick ? `Open ${rowKey(r)}` : undefined} className={`${rowClassName?.(r) ?? 'hover:bg-muted/40'} ${onRowClick ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary' : ''}`}>{visible.map(c => <td key={c.id} className={`${td} ${c.className ?? ''}`}>{c.cell(r)}</td>)}</tr>{renderExpandedRows?.(r, visible)}</Fragment>)}</tbody>
       </table>
       {!shown.length && <p className="p-10 text-center text-sm text-muted-foreground">{empty}</p>}
     </div>}
