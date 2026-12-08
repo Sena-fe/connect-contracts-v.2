@@ -25,6 +25,7 @@ export function TreeMultiSelect({
   triggerClassName = "",
   singleItemSelection = false,
   allowGroupSelection = true,
+  disabled = false,
 }: {
   label: string;
   emptyLabel: string;
@@ -36,6 +37,7 @@ export function TreeMultiSelect({
   triggerClassName?: string;
   singleItemSelection?: boolean;
   allowGroupSelection?: boolean;
+  disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string[]>([]);
@@ -64,6 +66,7 @@ export function TreeMultiSelect({
   }).filter((group) => group.groupMatches || group.items.length > 0);
 
   const openPopover = (next: boolean) => {
+    if (disabled && next) return;
     setOpen(next);
     if (next) {
       setDraft(value);
@@ -136,7 +139,7 @@ export function TreeMultiSelect({
 
   return <Popover open={open} onOpenChange={openPopover}>
     <PopoverTrigger asChild>
-      <Button type="button" variant="outline" className={`h-11 w-full min-w-0 justify-between px-3 text-left ${triggerClassName}`}>
+      <Button type="button" variant="outline" disabled={disabled} className={`h-11 w-full min-w-0 justify-between px-3 text-left ${triggerClassName}`}>
         {showLabelInTrigger
           ? <span className="flex min-w-0 flex-col items-start gap-0.5 leading-tight">
               <span className="text-[11px] font-medium text-muted-foreground">{label}</span>

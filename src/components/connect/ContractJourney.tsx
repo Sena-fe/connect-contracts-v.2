@@ -10,7 +10,7 @@ import { DEMO_AS_OF, repositoryRows, type RepositoryRow } from "@/data/contracts
 
 type Ctx = ReturnType<typeof useRequests>;
 export function journeyFor(row: Pick<RepositoryRow, "id" | "stage">, ctx: Ctx): JourneyStep[] {
-  return contractJourney({ id: row.id, stage: row.stage, slaTargets: ctx.slaTargets, asOf: DEMO_AS_OF, requests: ctx.requests, drafts: ctx.drafts, negotiations: ctx.negotiations, approvals: ctx.approvals, packets: ctx.signaturePackets, obligations: ctx.obligations, closed: ctx.repositoryRecords.some(r => r.id === row.id && r.archived && r.archiveReason.startsWith("Closed out")) });
+  return contractJourney({ id: row.id, stage: row.stage, slaTargets: ctx.slaTargets, asOf: DEMO_AS_OF, requests: ctx.requests, drafts: ctx.drafts, negotiations: ctx.negotiations, approvals: ctx.approvals, packets: ctx.signaturePackets, obligations: ctx.obligations, closed: ctx.repositoryRecords.some(r => r.id === row.id && r.archived && r.archiveReason.startsWith("Closed out")) }).filter(step => step.key !== "obligations");
 }
 
 /** Thin circular completion indicator. */
@@ -32,18 +32,16 @@ export function JourneyProgressCell({ row }: { row: Pick<RepositoryRow, "id" | "
 }
 
 /** Horizontal end-to-end journey for one contract; each step opens the screen where that step happens. */
-export function ContractJourney({ row, onObligations }: { row: RepositoryRow; onObligations: () => void }) {
+export function ContractJourney({ row }: { row: RepositoryRow }) {
   const ctx = useRequests();
   const steps = journeyFor(row, ctx);
   const progress = journeyProgress(steps);
   const health = journeyTimingState(steps);
   const activeTiming = steps.find(s => s.timing?.state === health && s.state !== 'done' && !s.timing?.completedAt)?.timing;
-  const overdue = ctx.obligations.filter(o => o.contract.id === row.id && o.status === "Overdue").length;
-  const badges = journeyBadges(steps, overdue);
+  const badges = journeyBadges(steps, 0);
   const draftId = steps.find(s => s.key === "draft")?.state !== "skipped";
   const link = (key: JourneyKey, body: React.ReactNode, cls: string) => {
     if (key === "closed") return <Link to="/close-out/$id" params={{ id: row.id }} className={cls}>{body}</Link>;
-    if (key === "obligations") return <button type="button" onClick={onObligations} className={cls}>{body}</button>;
     if (key === "request") { const rid = ctx.drafts.find(d => d.id === row.id)?.requestId; return <Link to="/requests" search={rid ? { requestId: rid } : {}} className={cls}>{body}</Link>; }
     if ((key === "draft" || key === "legal") && draftId) return <Link to="/contract-creation" search={{ contractId: row.id, step: "authoring" }} className={cls}>{body}</Link>;
     if (key === "negotiation" && ctx.negotiations.some(n => n.id === row.id)) return <Link to="/contract-creation" search={{ contractId: row.id, step: "supplier-review" }} className={cls}>{body}</Link>;
@@ -69,7 +67,7 @@ export function ContractJourney({ row, onObligations }: { row: RepositoryRow; on
               <span className="block">Due {s.timing.dueAt}</span>
               <span className="block">{s.timing.completedAt ? `Finished ${s.timing.completedAt}` : `${s.timing.days}/${s.timing.target}d · ${s.timing.state}`}</span>
               {s.timing.completedAt && <span className="block">{s.timing.days}/{s.timing.target}d · {s.timing.state === 'Breached' ? 'Completed late' : 'Within target'}</span>}
-            </span> : s.state !== 'skipped' && s.key !== 'closed' && s.key !== 'obligations' && <span className="mt-1.5 block text-[11px] text-muted-foreground">{s.state === 'todo' ? 'Date set when started' : 'Dates not recorded'}</span>}
+            </span> : s.state !== 'skipped' && s.key !== 'closed' && <span className="mt-1.5 block text-[11px] text-muted-foreground">{s.state === 'todo' ? 'Date set when started' : 'Dates not recorded'}</span>}
           </>, `block w-full p-3 text-left transition-colors hover:bg-muted/50 ${s.state === "current" ? "bg-primary-soft/40" : ""}`)}
         </li>;
       })}

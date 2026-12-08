@@ -1,7 +1,7 @@
 // Contracts Process Center items are derived from provider session state.
 import {
   BUYER_POLICY, CONTRACTS, isExecuted, renewalNotice,
-  type ApprovalRecord, type DemoRequest, type LibraryClause, type ObligationRecord, type SignaturePacket,
+  type ApprovalRecord, type DemoRequest, type LibraryClause, type SignaturePacket,
 } from "@/data/contracts";
 import type { PriceSheetEdition } from "@/lib/price-sheets";
 import type { SpendTask } from "@/lib/spend-risk";
@@ -44,7 +44,7 @@ const when = (allowed: boolean, ...actions: ProcessAction[]) => (allowed ? actio
 export interface ContractsState {
   approvals: ApprovalRecord[];
   signaturePackets: SignaturePacket[];
-  obligations: ObligationRecord[];
+  obligations: import("@/data/contracts").ObligationRecord[];
   requests: DemoRequest[];
   library: LibraryClause[];
   editions: PriceSheetEdition[];
@@ -83,17 +83,6 @@ export function contractProcessItems(s: ContractsState, persona: Persona, asOf: 
       body: `${pending.map((x) => `${x.name} (${x.side})`).join(" · ") || "Signers"} still to sign`,
       actions: when(canAct(persona, "signature.manage") && pending.length > 0, { id: "remind", label: "Remind signers", variant: "primary" }),
       waitingOn: pending[0]?.name, link: { target: "execution", contractId: p.contractId },
-    });
-  }
-
-  for (const o of s.obligations.filter((x) => x.status === "Overdue" || x.status === "Due soon")) {
-    out.push({
-      id: `C-OBL-${o.id}`, module: "Contracts", kind: "Obligation", tone: o.status === "Overdue" ? "unfavorable" : "primary", at,
-      title: `${o.status === "Overdue" ? "Obligation overdue" : "Evidence due soon"} · ${o.detail}`,
-      body: `${o.contract.title} · owner ${o.owner} · due ${o.due}`,
-      // Triage only: snoozing never completes the commitment; evidence is submitted in the obligation workspace.
-      actions: when(canAct(persona, "obligation.submitEvidence") || canAct(persona, "obligation.complete"), A.snooze),
-      waitingOn: o.owner, link: { target: "contract", contractId: o.contract.id },
     });
   }
 

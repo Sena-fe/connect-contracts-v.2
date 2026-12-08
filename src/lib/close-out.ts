@@ -27,12 +27,11 @@ export function recordCloseOutPayment(record: CloseOutRecord, amount: number, re
   if (record.status === 'Closed' || settlementErrors(record).length || !['Buyer', 'Ops'].includes(actor) || !Number.isFinite(amount) || cents(amount) <= 0 || cents(amount) > cents(settlementBalance(record)) || !reference.trim()) return null;
   return { ...record, reconciled: false, payments: [...record.payments, { id: `PAY-${record.payments.length + 1}`, amount: cents(amount) / 100, date: DEMO_AS_OF, reference: reference.trim(), actor }] };
 }
-export function closureErrors(row: RepositoryRow, obligations: ObligationRecord[], record: CloseOutRecord): string[] {
+export function closureErrors(row: RepositoryRow, _obligations: ObligationRecord[], record: CloseOutRecord): string[] {
   const ended = ['Expired', 'Terminated'].includes(row.stage) || !!row.end && row.end <= DEMO_AS_OF;
   return [
     ...settlementErrors(record),
     ...(!ended ? ['The contract must expire or be terminated before close-out.'] : []),
-    ...(blockingObligations(row.id, obligations).length ? ['Complete all open obligations before closing.'] : []),
     ...(settlementBalance(record) !== 0 ? ['Settle the outstanding payment balance before closing.'] : []),
     ...(!record.deliveryConfirmed ? ['Confirm all goods and services have been delivered and accepted.'] : []),
     ...(!record.invoicingConfirmed ? ['Confirm all final invoices and credit notes have been received.'] : []),

@@ -133,13 +133,11 @@ export function applyAdjustment(price: MaterialPrice, a: PriceAdjustment, actor:
 
 /* ---------- Close-out ---------- */
 export interface CloseCheck { label: string; ok: boolean; detail: string }
-export function closeOutChecks(row: RepositoryRow, obligations: ObligationRecord[]): CloseCheck[] {
-  const open = obligations.filter(o => o.contract.id === row.id && !o.completed);
+export function closeOutChecks(row: RepositoryRow, _obligations: ObligationRecord[] = []): CloseCheck[] {
   const c = row.contract;
   const ended = ["Expired", "Terminated"].includes(row.stage) || !!row.end && row.end < DEMO_AS_OF;
   return [
     { label: "Contract has ended", ok: ended, detail: ended ? `Ended ${row.end}` : `Runs until ${row.end}` },
-    { label: "All obligations closed", ok: open.length === 0, detail: open.length ? `${open.length} still open` : "None open" },
     { label: "Final invoice within value", ok: !c || c.invoiced <= c.value, detail: c ? `Invoiced ${c.invoiced.toLocaleString("en-US")} of ${c.value.toLocaleString("en-US")}` : "No invoice data" },
   ];
 }

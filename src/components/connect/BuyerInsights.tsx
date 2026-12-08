@@ -5,7 +5,7 @@ import { Pill } from "@/components/connect/primitives";
 import { fmtMoney, intelligenceReport, type IntelligenceFinding } from "@/data/contracts";
 
 const MONEY: IntelligenceFinding["kind"][] = ["Budget variance", "Material price", "Payment terms"];
-const RISK: IntelligenceFinding["kind"][] = ["Privacy", "Renewal", "Obligation"];
+const RISK: IntelligenceFinding["kind"][] = ["Privacy", "Renewal"];
 const PIPE: IntelligenceFinding["kind"][] = ["Negotiation", "Approval", "Signature"];
 
 function Findings({ items, empty }: { items: IntelligenceFinding[]; empty: string }) {

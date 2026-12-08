@@ -60,15 +60,6 @@ export function SourceLink({ finding }: { finding: IntelligenceFinding }) {
         </Link>
       </Button>
     );
-  if (finding.destination === "obligations")
-    return (
-      <Button {...props}>
-        <Link to="/obligations" search={{ obligationId: finding.sourceId }}>
-          Open obligation
-          <ArrowRight className="size-3" />
-        </Link>
-      </Button>
-    );
   if (finding.destination === "negotiation")
     return (
       <Button {...props}>
@@ -127,7 +118,8 @@ export function HomeInsightsWorkspace() {
   const [name, setName] = useState("");
   const [snapshot, setSnapshot] = useState<IntelligenceSnapshot | null>(null);
   const [message, setMessage] = useState("");
-  const report = intelligenceReport(context, filter);
+  const sourceReport = intelligenceReport(context, filter);
+  const report = { ...sourceReport, findings: sourceReport.findings.filter(finding => finding.kind !== "Obligation") };
   const scopeKey = JSON.stringify({
     filter,
     findings: report.findings,
@@ -375,11 +367,6 @@ export function HomeInsightsWorkspace() {
           value={String(openFindings.filter((f) => f.severity === "High").length)}
           sub={`${report.findings.filter((f) => triage(f.id) === "Dismissed").length} dismissed · source unchanged`}
           tone="unfavorable"
-        />
-        <KpiCard
-          label="Obligations awaiting acceptance"
-          value={String(report.scopedObligations.filter((o) => !o.completed).length)}
-          sub={`${report.scopedObligations.filter((o) => o.review === "Accepted" && o.completed).length} accepted of ${report.scopedObligations.length} tracked`}
         />
       </div>
       <div
@@ -799,7 +786,7 @@ export function HomeInsightsWorkspace() {
               <h2 className="mb-3 font-semibold">Workflow exceptions</h2>
               {findingsTable(
                 report.findings.filter((f) =>
-                  ["Negotiation", "Approval", "Signature", "Obligation", "Renewal"].includes(
+                  ["Negotiation", "Approval", "Signature", "Renewal"].includes(
                     f.kind,
                   ),
                 ),
@@ -969,7 +956,7 @@ export function HomeInsightsWorkspace() {
                   Save decision
                 </Button>
                 <p className="text-xs text-muted-foreground">
-                  Assignment or dismissal does not approve a contract, close an obligation or send a
+                  Assignment or dismissal does not approve a contract or send a
                   message.
                 </p>
               </section>

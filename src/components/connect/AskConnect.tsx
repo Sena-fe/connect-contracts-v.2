@@ -27,14 +27,12 @@ const PERSONA_QUICK: Record<Exclude<Persona, "Buyer">, Record<string, string>> =
     "Which clauses are in review?": "Open Clauses and filter by In review to approve or return library changes.",
   },
   Ops: {
-    "Which obligations are overdue?": "Open Contracts → Obligations and filter by Overdue to follow up with owners and review evidence.",
     "Which price sheets expire soon?": "Open Contracts → Price Sheet and sort by due date. Upload a CSV to refresh the prices.",
     "Which renewal notices are close?": "Open Contracts → Renewals and filter by Next 30 days.",
   },
   Supplier: {
     [`What does ${SUPPLIER_ORG} need to sign?`]: "Open Sign to see packets waiting for your signature.",
     "Which redlines are waiting for our response?": "Open Negotiate and pick rounds marked Awaiting supplier.",
-    "Which obligations need our evidence?": "Open Obligations and upload evidence for open items; the buyer reviews it.",
   },
 };
 

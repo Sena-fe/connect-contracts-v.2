@@ -7,6 +7,7 @@ export type WaitingInput = {
   negotiation?: undefined | { status: string; collaboration?: { state: string } };
   approval?: string | undefined;
   signature?: undefined | { status: string; supplierSigned: boolean; buyerSigned: boolean };
+  /** Legacy session field; no longer supplied by product surfaces. */
   overdueObligations?: number;
 };
 export type Waiting = { party: Party; reason: string; next: string };

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { CheckSquare, Inbox, ListChecks, RefreshCcw, Sparkles, Table2, PenTool } from "lucide-react";
+import { CheckSquare, Inbox, RefreshCcw, Sparkles, Table2, PenTool } from "lucide-react";
 import type { NotificationKind, NotificationRecord, RouteTarget } from "@/lib/notifications";
 import { usePersona } from '@/components/connect/PersonaContext';
 
@@ -56,7 +56,7 @@ export function RouteLink({ target, contractId, children, className, onClick }: 
       );
     case "obligations":
       return (
-        <Link to="/obligations" className={className} onClick={onClick}>
+        <Link to="/consumption" className={className} onClick={onClick}>
           {children}
         </Link>
       );
@@ -122,7 +122,7 @@ export function notificationIcon(kind: NotificationKind) {
     {
       Approval: CheckSquare,
       Signature: PenTool,
-      Obligation: ListChecks,
+      Obligation: Sparkles,
       "Outline agreement": Table2,
       Renewal: RefreshCcw,
       Request: Inbox,

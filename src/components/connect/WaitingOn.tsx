@@ -2,16 +2,14 @@ import { useState } from "react";
 import { Clock, CheckCircle2, ArrowRight, BellRing } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { usePersona } from "@/components/connect/PersonaContext";
 import { useRequests } from "@/components/connect/RequestContext";
 import { waitingOn, isMyTurn, type Waiting } from "@/lib/waiting-on";
-import type { ObligationRecord } from "@/data/contracts";
 
 type Ctx = ReturnType<typeof useRequests>;
 type Row = { id: string; stage: string; draft?: { legal?: { status: "In review" | "Validated" | "Changes proposed" } } | null };
 
-export function waitingForRow(row: Row, ctx: Pick<Ctx, "negotiations" | "approvals" | "signaturePackets" | "obligations">): Waiting {
+export function waitingForRow(row: Row, ctx: Pick<Ctx, "negotiations" | "approvals" | "signaturePackets">): Waiting {
   const packet = [...ctx.signaturePackets].reverse().find((p) => p.contractId === row.id && p.status !== "Voided");
   const signed = (side: string) => !!packet?.signers.filter((s) => s.side === side).every((s) => s.status === "Signed");
   return waitingOn({
@@ -20,7 +18,6 @@ export function waitingForRow(row: Row, ctx: Pick<Ctx, "negotiations" | "approva
     negotiation: ctx.negotiations.find((n) => n.id === row.id),
     approval: ctx.approvals.find((a) => a.id === row.id)?.status,
     signature: packet ? { status: packet.status, supplierSigned: signed("Supplier"), buyerSigned: signed("Buyer") } : undefined,
-    overdueObligations: ctx.obligations.filter((o) => o.contract.id === row.id && o.status === "Overdue").length,
   });
 }
 
@@ -45,34 +42,5 @@ export function WaitingOnStrip({ waiting, onAction }: { waiting: Waiting; onActi
         )}
       </span>
     </div>
-  );
-}
-
-const TONE: Record<string, string> = {
-  Overdue: "bg-destructive text-destructive-foreground",
-  "Due soon": "bg-unfavorable-soft text-unfavorable",
-  Upcoming: "bg-primary-soft text-foreground",
-  Done: "bg-muted text-muted-foreground",
-};
-const ORDER = ["Overdue", "Due soon", "Upcoming", "Done"];
-
-/** Obligations shown as status bubbles inside a contract row. */
-export function ObligationBubbles({ items, onOpen }: { items: ObligationRecord[]; onOpen?: (o: ObligationRecord) => void }) {
-  if (!items.length) return <span className="text-xs text-muted-foreground">None</span>;
-  const groups = ORDER.map((s) => ({ s, list: items.filter((o) => o.status === s).sort((a, b) => a.due.localeCompare(b.due)) })).filter((g) => g.list.length);
-  return (
-    <TooltipProvider delayDuration={150}><div className="flex items-center gap-1">
-      {groups.map(({ s, list }) => (
-        <Tooltip key={s}>
-          <TooltipTrigger asChild>
-            <button type="button" aria-label={`${list.length} ${s} obligations`} onClick={() => list[0] && onOpen?.(list[0])} className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-2 text-[11px] font-semibold ${TONE[s]}`}>{list.length}</button>
-          </TooltipTrigger>
-          <TooltipContent className="max-w-64">
-            <div className="mb-1 font-semibold">{s}</div>
-            {list.slice(0, 4).map((o) => <div key={o.id} className="text-xs">{o.due} · {o.detail || o.type}</div>)}
-          </TooltipContent>
-        </Tooltip>
-      ))}
-    </div></TooltipProvider>
   );
 }

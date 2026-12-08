@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import type { LinkProps } from "@tanstack/react-router";
-import { Home, FileText, ListChecks, ScrollText } from "lucide-react";
+import { Home, FileText, ScrollText } from "lucide-react";
 
 type To = NonNullable<LinkProps["to"]>;
 export type NavEntry = { label: string; description: string; to: To };
@@ -8,14 +8,10 @@ export type NavGroup = { label: string; description: string; icon: LucideIcon; e
 
 const one = (label: string, description: string, icon: LucideIcon, to: To, tabs?: NavGroup["tabs"]): NavGroup => ({ label, description, icon, entries: [{ label, description, to }], ...(tabs ? { tabs } : {}) });
 
-/** Buyer journey named by the job: My work → Requests → Drafts → Contracts (approve & sign via filters). */
-export const OBLIGATION_TABS: NonNullable<NavGroup["tabs"]> = [{ label: "Obligations", to: "/obligations" }, { label: "Consumption", to: "/consumption" }];
-
 export const NAV_GROUPS: NavGroup[] = [
   one("My work", "Everything waiting on you", Home, "/"),
   one("Contracts", "All contracts & renewals", FileText, "/my-contracts"),
   one("Outline agreements", "OLAs, releases and consumption", ScrollText, "/outline-agreements"),
-  one("Obligations & consumption", "Obligations, evidence and contract consumption", ListChecks, "/obligations", OBLIGATION_TABS),
 ];
 
 const SECTION: Record<string, string> = {

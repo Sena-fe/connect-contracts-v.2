@@ -2,7 +2,7 @@
 
 ## Current product
 
-Connect Contracts is the standalone contract lifecycle experience extracted from One Connect Platform. Its current scope includes contract intake, authoring, negotiation, approvals, signatures, repository, clauses, suppliers, obligations, renewals, and commercial management. The repository is intentionally focused on Contracts and should not grow into the other One Connect apps.
+Connect Contracts is the standalone contract lifecycle experience extracted from One Connect Platform. Its current scope includes contract intake, authoring, negotiation, approvals, signatures, repository, clauses, suppliers, renewals, and commercial management. Dedicated obligation tracking is currently excluded from the product UI; legacy session data and internal workflow records may remain for compatibility. The repository is intentionally focused on Contracts and should not grow into the other One Connect apps.
 
 ## V2 direction
 

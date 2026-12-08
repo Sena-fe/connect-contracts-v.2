@@ -19,7 +19,7 @@ const JOURNEY = [
   { step: "1", title: "Requests", note: "A requester submits a new demand, or the buyer raises a recurring need from the Sourcing Plan.", to: "/requests", label: "Open Requests" },
   { step: "2", title: "Drafts", note: "Draft the agreement, apply clause standards, then redline and negotiate with the supplier.", to: "/contract-creation", label: "Open Drafts" },
   { step: "3", title: "Approve & Sign", note: "Reviewers decide on the locked version, then the packet is prepared and signed.", to: "/approvals-signature", label: "Open Approve & Sign" },
-  { step: "4", title: "Contracts", note: "Store the executed record, then track obligations, renewals and agreement prices.", to: "/manage", label: "Open Contracts" },
+  { step: "4", title: "Contracts", note: "Store the executed record, then review renewals and agreement prices.", to: "/manage", label: "Open Contracts" },
 ] as const;
 
 const ROLE_JOURNEY = {
@@ -30,16 +30,16 @@ const ROLE_JOURNEY = {
     { step: "4", title: "Clause library", note: "Approve standard and fallback wording.", to: "/clauses", label: "Open Clause library" },
   ],
   Ops: [
-    { step: "1", title: "My work", note: "Obligations and price sheet dates due soon.", to: "/", label: "Open My work" },
-    { step: "2", title: "Obligations", note: "Add evidence and mark commitments done.", to: "/obligations", label: "Open Obligations" },
-    { step: "3", title: "Price sheets", note: "Upload a CSV; every row is checked before prices change.", to: "/price-sheet", label: "Open Price sheets" },
+    { step: "1", title: "My work", note: "Renewal notices and price sheet dates due soon.", to: "/", label: "Open My work" },
+    { step: "2", title: "Price sheets", note: "Upload a CSV; every row is checked before prices change.", to: "/price-sheet", label: "Open Price sheets" },
+    { step: "3", title: "Consumption", note: "Review contract and agreement usage.", to: "/consumption", label: "Open Consumption" },
     { step: "4", title: "Requests", note: "Raise a new need for the Buyer.", to: "/requests", label: "Open Requests" },
   ],
   Supplier: [
     { step: "1", title: "My work", note: "Everything waiting on your organisation.", to: "/", label: "Open My work" },
     { step: "2", title: "Supplier reviews", note: "Review the shared contract, add comments and propose wording for the Buyer.", to: "/negotiation", label: "Open supplier review" },
     { step: "3", title: "Signatures", note: "Sign your side once the packet arrives.", to: "/signature", label: "Open Signatures" },
-    { step: "4", title: "My contracts", note: "Signed agreements, obligations and prices.", to: "/my-contracts", label: "Open My contracts" },
+    { step: "4", title: "My contracts", note: "Signed agreements and prices.", to: "/my-contracts", label: "Open My contracts" },
   ],
 } as const;
 
@@ -49,7 +49,6 @@ const TOPICS = [
   { title: "Redline & negotiation", note: "Tracked counters, discussion rounds and approval handoff.", to: "/contract-creation" },
   { title: "Approval & signature", note: "Reviewer decisions, signature packets and executed copies.", to: "/approvals-signature" },
   { title: "Repository & audit", note: "Files, versions, amendments and the contract audit timeline.", to: "/repository" },
-  { title: "Obligations", note: "Owners, due dates, evidence revisions and completion review.", to: "/obligations" },
   { title: "Renewals", note: `Notice deadlines inside ${BUYER_POLICY.renewalAlertDays} days, renew or exit decisions.`, to: "/renewals" },
   { title: "Price Sheets", note: "Materials priced per agreement with applicability and validity.", to: "/price-sheet" },
   { title: "Governance", note: "Review responsibilities, buyer policy and templates.", to: "/governance" },

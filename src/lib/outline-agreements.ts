@@ -1,25 +1,32 @@
-import { CONTRACTS, DEMO_AS_OF, isCommercial, isExecuted, type Contract } from '@/data/contracts';
+import { CATEGORIES, CONTRACTS, DEMO_AS_OF, SUBCATEGORIES, isCommercial, isExecuted, type Contract } from '@/data/contracts';
 
 /** ERP outline agreement: value or quantity contract; optionally linked to one contract. */
 export type OaType = 'Value' | 'Quantity';
-export type OaStatus = 'Active' | 'Expired' | 'Consumed';
+export type OaStatus = 'Draft' | 'Pending Approval' | 'Pending SAP' | 'Active' | 'Expired' | 'Consumed';
 export type OaApproval = 'Pending' | 'Approved' | 'Rejected';
 /** Missing approval means approved (ERP-synced seed lines). */
-export interface OaLine { material: string; unit: string; targetQty: number; unitPrice: number; approval?: OaApproval; proposedBy?: string; reason?: string | undefined }
+export interface OaLine {
+  material: string; unit: string; targetQty: number; unitPrice: number; approval?: OaApproval; proposedBy?: string; reason?: string | undefined;
+  itemNumber?: string; description?: string; itemCategory?: string; plant?: string; materialGroup?: string; priceUnit?: number; priceUnitOfMeasure?: string; currency?: string;
+  pricingConditions?: { conditionType: string; amount: number; calculationType: string; pricingUnit: number; validFrom: string; validTo: string; scales: string; referenceFormula: string; contractualSource: string }[];
+  accountAssignment?: string; validationStatus?: string;
+}
 export interface OaClause { id: string; title: string; text: string; approval: OaApproval; proposedBy: string; decidedBy?: string; reason?: string | undefined }
 export interface OaRelease { id: string; date: string; reference: string; amount: number; by: string }
 export interface OaParty { role: string; name: string; contact: string }
 export interface OaEvent { at: string; by: string; text: string }
 export interface OutlineAgreement {
   id: string; supplier: string; contractId: string | null; type: OaType; description: string;
-  start: string; end: string; targetValue: number; currency: 'USD';
-  lines: OaLine[]; clauses?: OaClause[]; parties?: OaParty[]; plant?: string; purchasingOrg?: string; incoterms?: string; paymentTerms?: string; releases: OaRelease[]; history: OaEvent[];
+  start: string; end: string; targetValue: number; currency: string;
+  lines: OaLine[]; clauses?: OaClause[]; parties?: OaParty[]; plant?: string; supplierId?: string; purchasingOrg?: string; purchasingGroup?: string; companyCode?: string; category?: string; subcategory?: string; zone?: string; country?: string; incoterms?: string; paymentTerms?: string; lifecycleStatus?: 'Draft'; syncStatus?: 'Pending Approval' | 'Pending SAP'; sourceKind?: 'scratch' | 'copy' | 'ai'; amendmentSync?: 'Required'; releases: OaRelease[]; history: OaEvent[];
 }
 type ContractLike = Pick<Contract, 'id' | 'supplier' | 'start' | 'end' | 'value'>;
 
 export const released = (oa: OutlineAgreement) => oa.releases.reduce((s, r) => s + r.amount, 0);
 export const consumedPct = (oa: OutlineAgreement) => oa.targetValue > 0 ? Math.round(released(oa) / oa.targetValue * 100) : 0;
 export function oaStatus(oa: OutlineAgreement, asOf = DEMO_AS_OF): OaStatus {
+  if (oa.lifecycleStatus === 'Draft') return 'Draft';
+  if (oa.syncStatus) return oa.syncStatus;
   if (released(oa) >= oa.targetValue) return 'Consumed';
   return oa.end < asOf ? 'Expired' : 'Active';
 }
@@ -132,6 +139,11 @@ function dateAdd(start: string, days: number) { const d = new Date(start + 'T00:
 function build(n: number, supplier: string, contractId: string | null, start: string, end: string, target: number, consumed: number, i: number, description?: string): OutlineAgreement {
   const id = String(n); const type: OaType = i % 3 === 2 ? 'Value' : 'Quantity';
   const plant = at(PLANTS, i); const buyer = at(BUYERS, i);
+  const contract = CONTRACTS.find(item => item.id === contractId);
+  const category = contract?.category ?? at(CATEGORIES, i);
+  const subcategory = contract?.subcategory ?? at(SUBCATEGORIES[category] ?? [], i);
+  const zone = plant[1].split(' ')[0] ?? 'GLOBAL';
+  const country = ({ SAZ: 'Brazil', MAZ: 'Mexico', NAZ: 'United States', EUR: 'Belgium', AFR: 'South Africa', APAC: 'China' } as Record<string,string>)[zone] ?? '';
   const mats = [at(MATERIALS, i), at(MATERIALS, i + 5), at(MATERIALS, i + 7)].slice(0, 1 + (i % 3));
   const share = target / mats.length;
   const lines: OaLine[] = type === 'Quantity' ? mats.map(m => ({ material: m[0], unit: m[1], targetQty: Math.max(1, Math.round(share / m[2])), unitPrice: m[2] })) : [];
@@ -140,7 +152,7 @@ function build(n: number, supplier: string, contractId: string | null, start: st
   const releases: OaRelease[] = total > 0 ? Array.from({ length: count }, (_, k) => ({ id: `${id}-R${k + 1}`, date: dateAdd(start, Math.round(span * (k + 1) / (count + 1))), reference: `45${String(n).slice(-5)}${k}`, amount: k === count - 1 ? total - Math.round(total / count) * (count - 1) : Math.round(total / count), by: k % 2 ? 'Ops' : 'ERP sync' })) : [];
   const clauses: OaClause[] = [0, 1, 2, 3, 4, 5].filter(k => (k + i) % 2 === 0 || k < 2).slice(0, 2 + (i % 3)).map((k, j) => ({ id: `${id}-CL${j + 1}`, title: CLAUSES[k]![0], text: CLAUSES[k]![1], approval: 'Approved', proposedBy: buyer[0], decidedBy: 'Legal · R. Martins' }));
   if (i % 7 === 3) clauses.push({ id: `${id}-CL${clauses.length + 1}`, title: 'Fuel surcharge', text: 'Supplier may apply a monthly fuel surcharge when diesel exceeds the agreed base price by more than 10%.', approval: 'Pending', proposedBy: `${supplier} · Supplier` });
-  return { id, supplier, contractId, type, description: description ?? `${mats[0]![0]} ${type === 'Quantity' ? 'scheduling agreement' : 'call-offs'}`, start, end, targetValue: Math.round(target), currency: 'USD', lines, clauses, releases,
+  return { id, supplier, contractId, type, description: description ?? `${mats[0]![0]} ${type === 'Quantity' ? 'scheduling agreement' : 'call-offs'}`, start, end, targetValue: Math.round(target), currency: 'USD', category, subcategory, zone, country, lines, clauses, releases,
     parties: [{ role: 'Buyer entity', name: `Anheuser-Busch InBev · ${plant[1]}`, contact: `${buyer[0]} · ${buyer[1]}` }, { role: 'Supplier', name: supplier, contact: `${at(SUP_CONTACT, i)} · sales@${supplier.toLowerCase().replace(/[^a-z]/g, '')}.com` }, { role: 'Receiving plant', name: plant[0], contact: 'Warehouse goods receipt' }],
     plant: plant[0], purchasingOrg: plant[1], incoterms: plant[2], paymentTerms: at(['60 days net', '90 days net', '30 days 2% / 60 net', '120 days net'], i),
     history: [{ at: start, by: 'ERP sync', text: contractId ? `Created in SAP S/4 and linked to ${contractId}` : 'Created in SAP S/4 without a contract' }, ...clauses.filter(c => c.approval === 'Approved').map(c => ({ at: start, by: c.decidedBy!, text: `Clause ${c.title} approved` })), ...releases.map(r => ({ at: r.date, by: r.by, text: `Release ${r.reference} · ${r.amount.toLocaleString('en-US')} USD` }))] };
@@ -150,7 +162,11 @@ function seed(): OutlineAgreement[] {
   const list: OutlineAgreement[] = []; let n = 4600000100; let i = 0;
   linked.forEach((c, ci) => {
     const count = 1 + (ci % 3);
-    for (let k = 0; k < count; k++, i++) list.push(build(n++, c.supplier, c.id, c.start, c.end, c.value / (count + 1), [0.35, 0.92, 0.6, 0.15, 0.78, 1, 0.48][i % 7]!, i));
+    for (let k = 0; k < count; k++, i++) {
+      const row = build(n++, c.supplier, c.id, c.start, c.end, c.value / (count + 1), ci === 3 && k === 0 ? 1 : [0.35, 0.92, 0.6, 0.15, 0.78, 1, 0.48][i % 7]!, i);
+      if (ci === 4 && k === 0) row.amendmentSync = 'Required';
+      list.push(row);
+    }
   });
   const standalone: [string, number, number, string, string][] = [['Wayne Packaging', 2_100_000, 0.4, '2026-01-01', 'Spot buys without a framework contract'], ['Hooli Cloud', 380_000, 0.2, '2026-02-01', 'Burst cloud capacity'], ['Vandelay Imports', 1_750_000, 0.1, '2026-03-01', 'Imported hop pellets spot buys'], ['Acme Logistics', 640_000, 0.55, '2025-07-01', 'Peak-season freight lanes'], ['Stark Industrial', 220_000, 0.95, '2026-01-15', 'Forklift maintenance call-offs'], ['Tyrell Components', 95_000, 0, '2026-09-01', 'Shrink sleeve label trial']];
   standalone.forEach(([s, t, p, st, d]) => list.push(build(n++, s, null, st, dateAdd(st, 364), t, p, i++, d)));

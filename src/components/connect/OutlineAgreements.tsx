@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { CalendarRange, ListFilter, Plus } from 'lucide-react';
+import { CalendarRange, ChevronDown, ListFilter, Plus, ScrollText } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,6 +14,7 @@ import { usePersona } from '@/components/connect/PersonaContext';
 import { canAct } from '@/lib/personas';
 import { CONTRACTS, DEMO_AS_OF, SUPPLIERS, SUPPLIER_PROFILES, MATERIAL_PRICES, currentMaterialPrice, fmtMoney, type AuthoringDraft } from '@/data/contracts';
 import { consumedPct, linkOa, linesTotal, nextOaId, oaErrors, oaStatus, oaWarnings, released, type OaLine, type OaType, type OutlineAgreement } from '@/lib/outline-agreements';
+import { CreateOaWorkflow } from '@/components/connect/OutlineAgreementAuthoring';
 
 const contractById = (id: string | null) => (id ? CONTRACTS.find(c => c.id === id) ?? null : null);
 export const oaContract = contractById;
@@ -111,9 +112,43 @@ export function OaTable({ rows, tableId, hideContract, toolbar, durationFilter, 
     { id: 'target', header: 'Target', hidden: true, sort: r => r.targetValue, filterKind: 'number', filterValue: r => r.targetValue, cell: r => <span className="tabular-nums">{fmtMoney(r.targetValue)}</span> },
     { id: 'released', header: 'Released', hidden: true, sort: r => released(r), filterKind: 'number', filterValue: r => released(r), cell: r => <span className="tabular-nums">{fmtMoney(released(r))}</span> },
     { id: 'consumed-pct', header: 'Consumed %', hidden: true, sort: r => consumedPct(r), filterKind: 'number', filterValue: r => consumedPct(r), cell: r => <span className="tabular-nums">{consumedPct(r)}%</span> },
-    { id: 'status', header: 'Status', sort: r => oaStatus(r), filterKind: 'text', filterValue: r => oaStatus(r), cell: r => { const s = oaStatus(r); return <Pill tone={s === 'Active' ? 'favorable' : s === 'Consumed' || s === 'Expired' ? 'unfavorable' : 'neutral'}>{s}</Pill>; } },
+    { id: 'status', header: 'Status', sort: r => r.amendmentSync === 'Required' ? 'Amendment update needed' : oaStatus(r), filterKind: 'text', filterValue: r => r.amendmentSync === 'Required' ? 'Amendment update needed' : oaStatus(r), cell: r => { const s = r.amendmentSync === 'Required' ? 'Amendment update needed' : oaStatus(r); return <Pill tone={s === 'Active' ? 'favorable' : s === 'Consumed' || s === 'Expired' || s === 'Amendment update needed' ? 'unfavorable' : 'neutral'}>{s}</Pill>; } },
   ];
   return <DataTable tableId={tableId} rows={filteredRows} columns={cols} rowKey={r => r.id} enableHeaderFilters hideTableMeta showColumnTabs={false} {...(filterResetKey !== undefined ? { filterResetKey } : {})} {...(sortResetKey !== undefined ? { sortResetKey } : {})} empty="No outline agreements match these filters." toolbar={toolbar} onRowClick={row => navigate({ to: '/outline-agreements/$id', params: { id: row.id } })} onRowOpen={row => navigate({ to: '/outline-agreements/$id', params: { id: row.id } })} />;
+}
+
+/** Agreement-first hierarchy: legal contracts group their linked outline agreements. */
+export function OaGroupedList({ rows }: { rows: OutlineAgreement[] }) {
+  const groups = new Map<string, OutlineAgreement[]>();
+  rows.forEach(row => { const key = row.contractId ?? '__unlinked'; groups.set(key, [...(groups.get(key) ?? []), row]); });
+  const renderAgreement = (row: OutlineAgreement) => {
+    const pct = consumedPct(row); const state = row.amendmentSync === 'Required' ? 'Amendment update needed' : oaStatus(row);
+    return <Link key={row.id} to="/outline-agreements/$id" params={{ id: row.id }} className="grid gap-3 border-t px-4 py-3 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:grid-cols-[minmax(14rem,1.3fr)_minmax(13rem,1fr)_minmax(10rem,.7fr)_8rem] md:items-center">
+      <span className="min-w-0"><span className="block truncate text-sm font-medium">{row.description}</span><span className="mt-0.5 block text-xs text-muted-foreground">{row.id} · {row.supplier}</span></span>
+      <span className="min-w-0"><span className="flex justify-between gap-2 text-xs tabular-nums"><span>{fmtMoney(released(row))} of {fmtMoney(row.targetValue)}</span><span className="font-semibold">{pct}%</span></span><span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted"><span className={`block h-full ${pct >= 100 ? 'bg-unfavorable' : pct >= 90 ? 'bg-primary' : 'bg-favorable'}`} style={{width:`${Math.min(100,pct)}%`}}/></span></span>
+      <span className="text-xs text-muted-foreground">{row.start} → {row.end}</span>
+      <span className="flex items-center justify-between gap-2"><Pill tone={state === 'Active' ? 'favorable' : state === 'Consumed' || state === 'Expired' ? 'unfavorable' : 'neutral'}>{state}</Pill><span className="text-xs text-muted-foreground">{row.type}</span></span>
+    </Link>;
+  };
+  return <div className="space-y-3">
+    {[...groups.entries()].map(([key, agreements]) => {
+      const contract = key !== '__unlinked' ? contractById(key) : null;
+      const title = contract?.title ?? key;
+      const total = agreements.reduce((sum, row) => sum + row.targetValue, 0);
+      const releasedTotal = agreements.reduce((sum, row) => sum + released(row), 0);
+      const pct = total ? Math.round(releasedTotal / total * 100) : 0;
+      return <details key={key} open className="overflow-hidden rounded-md border bg-card">
+        <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform [details:not([open])_&]:-rotate-90"/>
+          <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{contract ? title : 'Without a legal contract'}</span><span className="mt-0.5 block truncate text-xs text-muted-foreground">{contract ? `${contract.id} · ${contract.supplier}` : 'Standalone agreements'}</span></span>
+          <span className="hidden text-right sm:block"><span className="block text-xs font-medium tabular-nums">{fmtMoney(releasedTotal)} released · {pct}%</span><span className="text-[11px] text-muted-foreground">{agreements.length} outline agreement{agreements.length === 1 ? '' : 's'}</span></span>
+          {contract && <Link onClick={event => event.stopPropagation()} to="/repository/$id" params={{id:contract.id}} className="hidden text-xs text-primary hover:underline md:block">Open legal contract</Link>}
+        </summary>
+        {agreements.map(renderAgreement)}
+      </details>;
+    })}
+    {!groups.size && <p className="rounded-md border p-10 text-center text-sm text-muted-foreground">No outline agreements match these filters.</p>}
+  </div>;
 }
 
 /** Create an OA, optionally pre-linked to a contract. */
@@ -215,12 +250,35 @@ export function ContractOutlineAgreements({ contractId, value }: { contractId: s
   const total = rows.reduce((s, a) => s + a.targetValue, 0);
   return (
     <section className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">{rows.length} outline agreement{rows.length === 1 ? '' : 's'} · targets {fmtMoney(total)} of {fmtMoney(value)} committed · released {fmtMoney(rows.reduce((s, a) => s + released(a), 0))}</p>
-        <div className="flex gap-2"><LinkOaDialog contractId={contractId} /><CreateOaDialog contractId={contractId} trigger={<Button><Plus className="size-4" />Add outline agreement</Button>} /></div>
-      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">{rows.length} outline agreement{rows.length === 1 ? '' : 's'}</p><p className="mt-0.5 text-xs text-muted-foreground">{fmtMoney(rows.reduce((s, a) => s + released(a), 0))} released of {fmtMoney(total)} target · {fmtMoney(value)} contract spend</p></div><div className="flex gap-2"><LinkOaDialog contractId={contractId} /><CreateOaWorkflow contractId={contractId} trigger={<Button size="sm"><Plus className="size-3.5" />Add outline agreement</Button>} /></div></div>
       {value > 0 && total > value && <p className="text-xs text-primary">Linked targets exceed the contract committed value.</p>}
-      <OaTable rows={rows} tableId={`oa-contract-v2`} hideContract />
+      {rows.length ? <div className="space-y-2">{rows.map(row => {
+        const pct = consumedPct(row); const status = oaStatus(row);
+        return <Link key={row.id} to="/outline-agreements/$id" params={{id:row.id}} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 rounded-md border bg-card p-3 transition-colors hover:bg-muted/30 sm:p-4">
+          <span className="min-w-0"><span className="block truncate text-sm font-medium">{row.description}</span><span className="mt-0.5 block text-xs text-muted-foreground">{row.id} · {row.type} contract</span></span>
+          <span className="justify-self-end"><Pill tone={status==='Active'?'favorable':status==='Consumed'||status==='Expired'?'unfavorable':'neutral'}>{status}</Pill></span>
+          <span className="col-span-2 grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-4"><span className="min-w-0"><span className="flex justify-between gap-2 text-xs tabular-nums"><span className="truncate">{fmtMoney(released(row))} / {fmtMoney(row.targetValue)}</span><span className="shrink-0 font-semibold">{pct}%</span></span><span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted"><span className={`block h-full ${pct>=100?'bg-unfavorable':pct>=90?'bg-primary':'bg-favorable'}`} style={{width:`${Math.min(100,pct)}%`}}/></span></span><span className="min-w-0 text-xs text-muted-foreground"><span className="block text-[10px] font-medium uppercase tracking-wide">Validity</span><span className="block truncate">{row.start} → {row.end}</span></span></span>
+        </Link>;
+      })}</div> : <div className="rounded-md border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">No outline agreements are linked yet. Create one or link a standalone agreement.</div>}
     </section>
   );
+}
+
+export function ContractOaSummary({ contractId, value }: { contractId: string; value: number }) {
+  const { outlineAgreements } = useRequests();
+  const rows = outlineAgreements.filter(row => row.contractId === contractId);
+  const target = rows.reduce((sum, row) => sum + row.targetValue, 0);
+  const releasedValue = rows.reduce((sum, row) => sum + released(row), 0);
+  const pct = target ? Math.round(releasedValue / target * 100) : 0;
+  const issue = rows.some(row => row.amendmentSync === 'Required');
+  const consumed = rows.some(row => oaStatus(row) === 'Consumed');
+  const label = issue ? 'Amendment update needed' : consumed ? 'Consumed' : rows.length ? 'On track' : 'No agreements linked';
+  return <div className="border-t px-4 py-3 sm:col-span-2 xl:col-span-5">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-md bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-200"><ScrollText className="size-5" aria-hidden="true"/></span><div className="min-w-0"><p className="text-xs text-muted-foreground">Outline agreements</p><p className="mt-0.5 truncate text-sm font-semibold">{label}<span className="ml-2 font-normal text-muted-foreground">{rows.length} linked · {fmtMoney(releasedValue)} released of {fmtMoney(target)} target</span></p></div></div>
+      <div className="flex min-w-40 flex-1 items-center gap-3 sm:max-w-md"><div className="h-2 flex-1 overflow-hidden rounded-full bg-muted"><div className={`h-full ${issue || consumed ? 'bg-unfavorable' : 'bg-favorable'}`} style={{width:`${Math.min(100,pct)}%`}}/></div><span className="text-xs font-semibold tabular-nums">{pct}%</span></div>
+      {target > value && <span className="text-xs text-primary">Agreement target exceeds contract spend.</span>}
+      {rows.length > 0 && <Link to="/outline-agreements" className="text-xs font-medium text-primary hover:underline">View agreements</Link>}
+    </div>
+  </div>;
 }

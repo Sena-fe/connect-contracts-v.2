@@ -2,28 +2,28 @@ import { HandshakeLoader } from '@/components/connect/HandshakeLoader';
 import { usePersona } from "@/components/connect/PersonaContext";
 import { SUPPLIER_ORG } from "@/lib/personas";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState, useRef } from "react";
-import { Download, Upload, Plus, Archive, FileText, FilePlus2, Copy, Sparkles, ArrowLeft, Building2, MoreHorizontal, Pencil, PenTool, RefreshCw, Signature, Zap } from "lucide-react";
+import { useEffect, useState, useRef } from "react";
+import { Download, Upload, Archive, FileText, FilePlus2, Copy, Sparkles, ArrowLeft, MoreHorizontal, PenTool, Zap, CalendarDays, Columns3 } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { CreateObligationDialog } from "@/components/connect/workspaces/CreateObligationDialog";
-import { ObligationDetailWorkspace } from "@/components/connect/workspaces/ObligationDetailWorkspace";
 import { ContractAuditWorkspace } from "@/components/connect/workspaces/ContractAuditWorkspace";
 import { contractRecords } from "@/lib/contract-records";
 import { ContractDocument } from "@/components/connect/ContractDocument";
 import { ContractJourney } from "@/components/connect/ContractJourney";
 import { CloseOutCard } from "@/components/connect/CloseOutCard";
-import { ContractOutlineAgreements } from "@/components/connect/OutlineAgreements";
+import { ContractOaSummary, ContractOutlineAgreements } from "@/components/connect/OutlineAgreements";
 import {
   PageHeader,
-  KpiCard,
   Pill,
-  RiskPill,
   AgentStrip,
   Bar,
   EmptyState,
@@ -32,6 +32,7 @@ import { useRequests } from "@/components/connect/RequestContext";
 import { WaitingOnStrip, waitingForRow } from "@/components/connect/WaitingOn";
 import {
   CONTRACTS,
+  clausePlainText,
   TEMPLATES,
   SUPPLIER_PROFILES,
   BUSINESS_UNITS,
@@ -47,10 +48,9 @@ import {
   transitionRepositoryAmendment,
   signaturePacketText,
   simulateAI,
-  newObligation,
-  type ObligationRecord,
   type RepositoryRow,
   type RepositoryState,
+  DEMO_AS_OF,
 } from "@/data/contracts";
 import { toast } from "sonner";
 export const Route = createFileRoute("/repository/$id")({
@@ -84,6 +84,9 @@ function download(name: string, text: string, dataUrl = "") {
   a.click();
   if (!dataUrl) URL.revokeObjectURL(url);
 }
+const dateLabel = (date: string) => date ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`)) : "Not set";
+const shortMoney = (value: number, currency: string) => new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 }).format(value);
+const exactMoney = (value: number, currency: string) => new Intl.NumberFormat("en-US", { style: "currency", currency, currencyDisplay: "code", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 function Detail() {
   const { id } = Route.useParams();
   const context = useRequests();
@@ -107,19 +110,20 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
     negotiations,
     approvals,
     saveApproval,
-    prices,
-    obligations:trackedObligations,
-    renewals,
   } = useRequests();
   const state = repositoryRecords.find((r) => r.id === row.id) ?? newRepositoryState(row);
   const c = row.contract;
   const packet = signaturePackets.find((p) => p.contractId === row.id && p.status === "Executed");
+  const sourceClauses = row.draft?.clauses?.length ? row.draft.clauses : packet?.document ?? [];
+  const clauseText = (...names: string[]) => {
+    const clause = sourceClauses.find((item) => names.includes(item.name.trim().toLowerCase()));
+    return clause ? clausePlainText(clause.text).trim() || undefined : undefined;
+  };
   const negotiation = negotiations.find((n) => n.id === row.id);
   const approval = approvals.find((a) => a.id === row.id);
   const supportingDocuments = state.supportingDocuments ?? approval?.supportingDocuments ?? row.draft?.supportingDocuments ?? [];
   const canAmend = ["Active", "Renewal"].includes(row.stage);
   const amendmentRecordCount = state.amendments.length + (state.changes?.length ?? 0);
-  const obligations = trackedObligations.filter((o) => o.contract.id === row.id);
   const context = useRequests();
   const record = contractRecords(context).contracts.find(r => r.id === row.id);
   function duplicateContract() {
@@ -159,9 +163,16 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
   }
   const supplier = SUPPLIER_PROFILES.find((s) => s.id === record?.supplierId);
   const linked = CONTRACTS.filter((r) => r.id === c?.parentId || r.parentId === row.id);
-  const [tab, setTab] = useState("contract");
-  const [obligationDraft, setObligationDraft] = useState<ObligationRecord | null>(null);
-  const [selectedObligation, setSelectedObligation] = useState<string | null>(null);
+  const lifecycleRecord = ["Active", "Renewal", "Expired"].includes(row.stage);
+  const [tab, setTab] = useState(lifecycleRecord ? "overview" : "contract");
+  const [visibleSummaryTerms, setVisibleSummaryTerms] = useState<string[]>(() => {
+    if (typeof window === "undefined") return ["paymentTerms", "governingLaw", "rebate"];
+    try {
+      const stored = window.localStorage.getItem(`connect-contracts:contract-summary:v1:${row.id}`);
+      const parsed = stored ? JSON.parse(stored) : null;
+      return Array.isArray(parsed) && parsed.every((value) => typeof value === "string") ? parsed : ["paymentTerms", "governingLaw", "rebate"];
+    } catch { return ["paymentTerms", "governingLaw", "rebate"]; }
+  });
   const [edit, setEdit] = useState<RepositoryState | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [supportingCategory, setSupportingCategory] = useState<NonNullable<RepositoryState["supportingDocuments"]>[number]["category"]>("Other");
@@ -171,8 +182,9 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState("");
   const [profileOpen, setProfileOpen] = useState(false);
-  const [profileType, setProfileType] = useState<"supplier" | "owner">("supplier");
-  const lifecycleRecord = ["Active", "Renewal", "Expired"].includes(row.stage);
+  useEffect(() => {
+    try { window.localStorage.setItem(`connect-contracts:contract-summary:v1:${row.id}`, JSON.stringify(visibleSummaryTerms)); } catch { /* Keep the selection for this session when storage is unavailable. */ }
+  }, [row.id, visibleSummaryTerms]);
   const terms: [string, string][] = [
     ["Record type", record?.recordKind ?? "Contract"],
     ["Supplier ID", record?.supplierId ?? "Unresolved"],
@@ -183,7 +195,6 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
     ["Currency", row.currency],
     ["Committed value", fmtMoney(row.value)],
     ["Term", `${row.start || "Not set"} → ${row.end || "Not set"}`],
-    ["Contract owner", state.owner],
     ["Business unit", state.businessUnit],
     ["Cost center", state.costCenter || "Unassigned"],
     ["Confidentiality", state.confidentiality],
@@ -229,6 +240,17 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
           ["Origin", row.draft?.origin ?? "Buyer template"],
         ] as [string, string][])),
   ];
+  const rebate = row.draft?.rebateTerms;
+  const summaryTermOptions = [
+    { id: "paymentTerms", label: "Payment term", value: row.draft?.paymentDays ? `${row.draft.paymentDays} days` : row.draft?.paymentTermsClause ?? clauseText("payment terms", "payment term") ?? (c ? `${c.paymentTerms} days` : "Not recorded") },
+    { id: "governingLaw", label: "Governing law", value: row.draft?.law ?? c?.law ?? clauseText("governing law") ?? "Not recorded" },
+    { id: "rebate", label: "Rebate", value: rebate ? `${rebate.rate}% · ${rebate.frequency} · ${rebate.threshold ? `from ${rebate.threshold}` : "no threshold recorded"}` : clauseText("rebate", "rebates") ?? "Not recorded" },
+    { id: "liabilityCap", label: "Liability cap", value: clauseText("limitation of liability", "liability cap") ?? c?.liabilityCap ?? "Not recorded" },
+    { id: "terminationNotice", label: "Termination notice", value: row.draft?.terminationNoticeDays ? `${row.draft.terminationNoticeDays} days` : clauseText("termination", "termination notice") ?? (c ? `${c.terminationNoticeDays} days` : "Not recorded") },
+    { id: "renewalTerm", label: "Renewal term", value: c ? `${c.autoRenew ? "Automatic · " : "Manual · "}${c.renewalTermMonths} months` : row.draft?.renewalTermMonths ? `${row.draft.renewalTermMonths} months` : "Not recorded" },
+    { id: "effectiveDate", label: "Effective date", value: dateLabel(row.start) },
+    { id: "endDate", label: "End date", value: dateLabel(row.end) },
+  ];
   function addSupportingDocuments(files: FileList | null) {
     if (!files?.length || state.archived) return;
     const additions = Array.from(files).map((file, index) => ({
@@ -249,7 +271,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
     try {
       setSummary(
         await simulateAI(
-          `${row.title} · ${row.stage}. Committed value: ${fmtMoney(row.value)} USD. Term: ${row.start} to ${row.end}. ${c ? `Liability: ${c.liabilityCap}. ${dpaStatus({ ...c, stage: row.stage })}. Renewal ${renewalNotice(c).date}.` : (row.draft?.scope ?? "Scope not set.")} ${obligations.filter((o) => o.status === "Overdue").length} overdue obligations. ${state.amendments.length} tracked amendment drafts; these do not alter executed terms.`,
+          `${row.title} · ${row.stage}. Committed value: ${fmtMoney(row.value)} USD. Term: ${row.start} to ${row.end}. ${c ? `Liability: ${c.liabilityCap}. ${dpaStatus({ ...c, stage: row.stage })}. Renewal ${renewalNotice(c).date}.` : (row.draft?.scope ?? "Scope not set.")} ${state.amendments.length} tracked amendment drafts; these do not alter executed terms.`,
         ),
       );
     } finally {
@@ -266,75 +288,94 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
   ];
   const utilization = c && c.value > 0 ? Math.round((c.invoiced / c.value) * 100) : 0;
   const notice = c && ['Active','Renewal'].includes(row.stage) ? renewalNotice(c) : null;
-  const daysLeft = row.end ? daysUntil(row.end) : null;
-  const overdue = obligations.filter((o) => o.status === "Overdue").length;
-  const openObligations = obligations.filter((o) => o.status !== "Done").length;
+  const lifecycleNotice = c && row.stage !== "Terminated" ? renewalNotice(c) : null;
+  const nextRenewalDate = lifecycleNotice?.date && lifecycleNotice.date !== "No expiry" && lifecycleNotice.date >= DEMO_AS_OF ? lifecycleNotice.date : row.end;
+  const daysLeft = nextRenewalDate ? daysUntil(nextRenewalDate) : null;
   const nextActions: { label: string; run: () => void }[] = [
-    ...(overdue ? [{ label: `Resolve ${overdue} overdue obligation${overdue > 1 ? "s" : ""}`, run: () => setTab("obligations") }] : []),
     ...(notice && notice.days >= 0 && notice.days <= 90 ? [{ label: notice.days === 0 ? "Decide renewal · due today" : `Decide renewal · ${notice.days} days left`, run: () => setTab("workflow") }] : []),
     ...(c && c.gdpr && !c.dpa ? [{ label: "Attach data processing agreement", run: () => setTab("documents") }] : []),
     ...(c && c.value > 0 && c.invoiced > c.value ? [{ label: "Review spend over contract value", run: () => setTab("overview") }] : []),
     ...(!lifecycleRecord && !summary ? [{ label: "Get AI summary", run: () => { void review(); } }] : []),
   ];
+  const termStart = row.start ? new Date(`${row.start}T00:00:00Z`).getTime() : 0;
+  const termEnd = row.end ? new Date(`${row.end}T00:00:00Z`).getTime() : 0;
+  const termToday = new Date(`${DEMO_AS_OF}T00:00:00Z`).getTime();
+  const termProgress = termStart && termEnd > termStart ? Math.max(0, Math.min(100, ((termToday - termStart) / (termEnd - termStart)) * 100)) : 0;
+  const noticeDays = c?.noticeDays ?? (row.draft?.termType === "Automatic Renewal" ? Number(row.draft.terminationNoticeDays) || null : null);
+  const noticePosition = noticeDays != null && termStart && termEnd > termStart ? Math.max(0, Math.min(100, ((termEnd - noticeDays * 86400000 - termStart) / (termEnd - termStart)) * 100)) : null;
+  const noticeDate = noticeDays != null && termEnd ? new Date(termEnd - noticeDays * 86400000).toISOString().slice(0, 10) : null;
+  const milestones = [
+    ...(row.start && row.start >= DEMO_AS_OF ? [{ date: row.start, label: "Contract starts" }] : []),
+    ...(lifecycleNotice?.date && lifecycleNotice.date !== "No expiry" && lifecycleNotice.date >= DEMO_AS_OF ? [{ date: lifecycleNotice.date, label: c?.autoRenew ? "Non-renewal notice" : "Renewal review" }] : []),
+    ...(row.end && row.end >= DEMO_AS_OF ? [{ date: row.end, label: "Contract end" }] : []),
+  ].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+  const agreementFile = state.files.find((file) => file.kind === "Agreement");
+  const agreementRevision = agreementFile?.revisions.at(-1);
   return (
     <>
       <Link to="/my-contracts" className="mb-3 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft className="size-3.5" />Contracts / {row.id}</Link>
-      {!lifecycleRecord && <WaitingOnStrip waiting={waitingForRow(row, context)} onAction={() => { const w = waitingForRow(row, context); window.location.assign(w.party === "Legal" || row.stage === "Authoring" ? `/contract-creation?contractId=${row.id}` : w.next === "Review obligations" ? "/obligations" : ["Approval", "Signature"].includes(row.stage) ? "/contract-creation?step=approvals&contractId=" + row.id : `/contract-creation?step=supplier-review&contractId=${row.id}`); }} />}
+      {!lifecycleRecord && <WaitingOnStrip waiting={waitingForRow(row, context)} onAction={() => { const w = waitingForRow(row, context); window.location.assign(w.party === "Legal" || row.stage === "Authoring" ? `/contract-creation?contractId=${row.id}` : ["Approval", "Signature"].includes(row.stage) ? "/contract-creation?step=approvals&contractId=" + row.id : `/contract-creation?step=supplier-review&contractId=${row.id}`); }} />}
       <section className="mb-5 overflow-hidden rounded-md border bg-card">
         <div className="flex flex-wrap items-start justify-between gap-4 p-5 pb-4">
-          <div className="min-w-0">
-            <div className="mb-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="font-mono">{row.id}</span><span>·</span><span>{row.type}</span><span>·</span><span>{row.legalEntity}</span></div>
-            <h1 className="text-xl font-semibold tracking-tight">{row.title}</h1>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              {supplier && lifecycleRecord ? <button type="button" onClick={() => { setProfileType("supplier"); setProfileOpen(true); }} className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium hover:bg-muted"><Building2 className="size-3.5" />{row.supplier}</button> : supplier ? <Link to="/suppliers/$id" params={{ id: supplier.id }} className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium hover:bg-muted"><Building2 className="size-3.5" />{row.supplier}</Link> : <span className="text-xs">{row.supplier}</span>}
-              <Pill tone={["Active", "Renewal"].includes(row.stage) ? "favorable" : "neutral"}>{row.stage}</Pill>
-              {!lifecycleRecord && (row.risk ? <RiskPill risk={row.risk} /> : <Pill>Risk not assessed</Pill>)}
-              {state.archived && <Pill tone="unfavorable">Archived</Pill>}
-              {c?.autoRenew && !['Terminated','Closed'].includes(row.stage) && <Pill tone="primary">Auto-renews</Pill>}
-            </div>
+          <div className="min-w-0 flex-1">
+            <p className="mb-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="font-mono">{row.id}</span><span aria-hidden="true">·</span><span>{row.type}</span><span aria-hidden="true">·</span><span>{row.legalEntity}</span></p>
+            <div className="flex flex-wrap items-center gap-2"><h1 className="text-xl font-semibold tracking-tight">{row.title}</h1><Pill tone={["Active", "Renewal"].includes(row.stage) ? "favorable" : "neutral"}>{row.stage}</Pill>{state.archived && <Pill tone="unfavorable">Archived</Pill>}</div>
+            <button type="button" onClick={() => setProfileOpen(true)} className="mt-2 inline-flex max-w-full items-center gap-2 rounded-sm text-sm font-medium hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <Avatar className="size-7"><AvatarFallback className="text-[10px] font-semibold">{row.supplier.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase()}</AvatarFallback></Avatar>
+              <span className="truncate">{row.supplier}</span>
+            </button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {canAmend && <Button asChild variant="outline" disabled={state.archived}><Link to="/amendments" search={{ contractId: row.id }}><FilePlus2 className="size-4" />Start amendment</Link></Button>}
             {!lifecycleRecord && <Button disabled={busy} onClick={review}>{busy?<HandshakeLoader size="sm" />:<Sparkles className="size-4"/>}{busy ? "Reviewing…" : "Review with Connect"}</Button>}
             {["Authoring", "Negotiation", "Approval"].includes(row.stage) && <Button asChild variant="outline"><Link to="/contract-creation" search={{ contractId: row.id, step: row.draft && row.stage === "Authoring" ? "authoring" : "supplier-review" }}><PenTool className="size-4" />Continue in Create</Link></Button>}
             <DropdownMenu modal={false}>
-              <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="More actions"><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
+              <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="More contract actions"><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {lifecycleRecord ? <>
-                  <DropdownMenuItem disabled={state.archived} onSelect={duplicateContract}><Copy className="size-4" />Duplicate as a new draft</DropdownMenuItem>
-                  {row.stage !== 'Expired' && <DropdownMenuItem asChild disabled={state.archived}><Link to="/amendments" search={{contractId:row.id}}><Pencil className="size-4" />Start an amendment</Link></DropdownMenuItem>}
-                  {row.stage === 'Expired' && <DropdownMenuItem asChild disabled={state.archived}><Link to="/renewals" search={{contractId:row.id}}><RefreshCw className="size-4" />Start renewal</Link></DropdownMenuItem>}
-                  <DropdownMenuItem asChild disabled={state.archived}><Link to="/amendments" search={{contractId:row.id}}><Archive className="size-4" />Request termination</Link></DropdownMenuItem>
-                </> : <>
-                  <DropdownMenuItem disabled={state.archived} onSelect={() => { setEdit({ ...state }); setErrors([]); }}><Pencil className="size-4" />Edit metadata</DropdownMenuItem>
-                  <DropdownMenuItem asChild disabled={state.archived || !['Active','Renewal'].includes(row.stage)}><Link to="/amendments" search={{contractId:row.id}}><Pencil className="size-4" />Amend or terminate</Link></DropdownMenuItem>
-                  <DropdownMenuItem asChild><Link to="/close-out/$id" params={{id:row.id}}><Archive className="size-4" />{row.stage === 'Closed' ? 'Close-out statement' : 'Close-out'}</Link></DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setObligationDraft(newObligation(`O-DEMO-${trackedObligations.length + 1}`, row))}><Plus className="size-4" />New obligation</DropdownMenuItem>
-                  <DropdownMenuItem asChild><Link to="/contract-creation" search={{contractId:row.id,step:'approvals'}}><Signature className="size-4" />DAG and Signature</Link></DropdownMenuItem>
-                  {c && <DropdownMenuItem asChild><Link to="/renewals" search={{ contractId: row.id }}><RefreshCw className="size-4" />Renewal workspace</Link></DropdownMenuItem>}
-                </>}
-                <DropdownMenuItem onSelect={() => download(`${row.id}-record.txt`, `${row.title}\nDEMO RECORD\n${terms.map((t) => t.join(": ")).join("\n")}\n\nACTIVITY\n${activity.join("\n")}`)}><Download className="size-4" />Export record</DropdownMenuItem>
+                {!state.archived && !["Terminated", "Closed"].includes(row.stage) && <DropdownMenuItem asChild><Link to="/amendments" search={{ contractId: row.id }}><Archive className="size-4" />Termination</Link></DropdownMenuItem>}
+                <DropdownMenuItem onSelect={() => download(`${row.id}-record.txt`, `${row.title}\nDEMO RECORD\n${terms.map((t) => t.join(": ")).join("\n")}\n\nACTIVITY\n${activity.join("\n")}`)}><Download className="size-4" />Export</DropdownMenuItem>
+                <DropdownMenuItem disabled={state.archived} onSelect={duplicateContract}><Copy className="size-4" />Duplicate contract</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => { setArchive(true); setReason(""); setErrors([]); }}><Archive className="size-4" />{state.archived ? "Restore" : "Archive"}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
         </div>
-        <dl className="grid grid-cols-2 divide-x divide-y border-t sm:grid-cols-3 sm:divide-y-0 xl:grid-cols-5">
-          <div className="p-4"><dt className="text-xs text-muted-foreground">Committed value · {row.currency}</dt><dd className="mt-1 text-lg font-semibold tabular-nums">{fmtMoney(row.value)}</dd>{!lifecycleRecord && c && c.value > 0 && <><div className="mt-2"><Bar value={Math.min(100, utilization)} tone={utilization > 100 ? "unfavorable" : "primary"} /></div><p className="mt-1 text-xs text-muted-foreground">{utilization}% invoiced · {fmtMoney(c.invoiced)}</p></>}</div>
-          <div className="p-4"><dt className="text-xs text-muted-foreground">Term</dt><dd className="mt-1 text-sm font-semibold">{row.start || "—"} → {row.end || "—"}</dd><p className="mt-1 text-xs text-muted-foreground">{daysLeft !== null && daysLeft >= 0 ? `${daysLeft} days remaining` : "Term ended"}</p></div>
-          <div className="p-4"><dt className="text-xs text-muted-foreground">{row.stage==='Terminated'?'Lifecycle closed':c?.autoRenew ? "Non-renewal notice" : "Renewal review"}</dt><dd className={`mt-1 text-lg font-semibold ${notice && notice.days < 0 ? "text-unfavorable" : notice && notice.days <= 30 ? "text-primary" : ""}`}>{row.stage==='Terminated'?'Terminated':notice ? (notice.days < 0 ? "Passed" : notice.days === 0 ? "Today" : `${notice.days} days`) : "—"}</dd><p className="mt-1 text-xs text-muted-foreground">{row.stage==='Terminated'?`Effective ${row.end}`:notice ? `by ${notice.date}` : "No active renewal"}</p></div>
-          <div className="p-4"><dt className="text-xs text-muted-foreground">Obligations</dt><dd className="mt-1 text-lg font-semibold">{openObligations}<span className="text-sm font-normal text-muted-foreground"> open</span></dd><p className={`mt-1 text-xs ${overdue ? "text-unfavorable" : "text-muted-foreground"}`}>{overdue ? `${overdue} overdue` : "None overdue"}</p></div>
-          <div className="p-4"><dt className="text-xs text-muted-foreground">Contract owner</dt><dd className="mt-1"><button type="button" onClick={() => { setProfileType("owner"); setProfileOpen(true); }} className="inline-flex max-w-full items-center gap-2 rounded-sm text-sm font-semibold hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-[10px] font-semibold text-primary">{state.owner.split(/\s+/).map(part => part[0]).join("").slice(0,2).toUpperCase()}</span><span className="truncate">{state.owner}</span></button></dd><p className="mt-1 truncate pl-9 text-xs text-muted-foreground">{state.businessUnit}</p></div>
-        </dl>
+        <div className="grid gap-5 border-t px-5 py-4 md:grid-cols-[minmax(13rem,0.75fr)_minmax(0,1.25fr)] md:items-center">
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">Committed value</p>
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-2"><span className="text-3xl font-semibold tracking-tight tabular-nums">{shortMoney(row.value, row.currency)}</span><span className="text-sm text-muted-foreground">{row.currency}</span></div>
+            <p className="mt-1 text-xs tabular-nums text-muted-foreground">{exactMoney(row.value, row.currency)}</p>
+            {!lifecycleRecord && c && c.value > 0 && <div className="mt-3"><Bar value={Math.min(100, utilization)} tone={utilization > 100 ? "unfavorable" : "primary"} /><p className="mt-1 text-xs text-muted-foreground">{utilization}% invoiced · {fmtMoney(c.invoiced)} {row.currency}</p></div>}
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+              <div><p className="text-sm font-semibold">Term &amp; renewal</p><p className="mt-0.5 text-xs text-muted-foreground">{c?.autoRenew ? `${c.noticeDays}-day non-renewal notice` : "Renewal review"}</p></div>
+              <p className="text-sm font-medium tabular-nums">{row.stage === "Terminated" ? "Terminated" : daysLeft !== null && daysLeft >= 0 ? `${c?.autoRenew ? "Renewal" : "Renewal review"} in ${daysLeft} days` : "Term ended"}</p>
+            </div>
+            <HoverCard openDelay={120}>
+              <HoverCardTrigger asChild><button type="button" aria-label="View contract term and renewal dates" className="mt-2 block w-full rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <div className="relative h-2 overflow-visible rounded-full bg-muted"><div className="h-full overflow-hidden rounded-full"><div className="h-full rounded-full bg-primary" style={{ width: `${termProgress}%` }} /></div>{noticePosition !== null && <span aria-label={`Notice period marker · ${dateLabel(noticeDate!)}`} title={`Notice period · ${dateLabel(noticeDate!)}`} className="absolute -top-1 -bottom-1 border-l-2 border-dashed border-red-600" style={{ left: `${noticePosition}%` }} />}</div>
+                <div className="mt-1.5 flex justify-between gap-3 text-xs text-muted-foreground"><span>Start · {dateLabel(row.start)}</span><span className="text-right">End · {dateLabel(row.end)}</span></div>
+                {noticePosition !== null && <p className="mt-1.5 flex items-center gap-2 text-[11px] text-muted-foreground"><span aria-hidden="true" className="h-3 w-0 border-l-2 border-dashed border-red-600" />Notice period · {dateLabel(noticeDate!)}</p>}
+              </button></HoverCardTrigger>
+              <HoverCardContent align="end" className="w-80 space-y-3 p-4">
+                <p className="text-sm font-semibold">Term &amp; renewal dates</p>
+                <dl className="space-y-2 text-xs"><div className="flex justify-between gap-4"><dt className="text-muted-foreground">Effective date</dt><dd className="text-right font-medium tabular-nums">{dateLabel(row.start)}</dd></div><div className="flex justify-between gap-4"><dt className="text-muted-foreground">Contract end</dt><dd className="text-right font-medium tabular-nums">{dateLabel(row.end)}</dd></div>{lifecycleNotice && lifecycleNotice.date !== "No expiry" && <div className="flex justify-between gap-4"><dt className="text-muted-foreground">{c?.autoRenew ? "Non-renewal notice date" : "Renewal review date"}</dt><dd className="text-right font-medium tabular-nums">{dateLabel(lifecycleNotice.date)}</dd></div>}<div className="flex justify-between gap-4"><dt className="text-muted-foreground">Notice period</dt><dd className="text-right font-medium">{noticeDays != null ? `${noticeDays} days` : "Not recorded"}</dd></div><div className="flex justify-between gap-4"><dt className="text-muted-foreground">Renewal terms</dt><dd className="text-right font-medium">{c ? `${c.autoRenew ? "Automatic" : "Manual"} · ${c.renewalTermMonths} months` : row.draft?.renewalTermMonths ? `${row.draft.renewalTermMonths} months` : "Not recorded"}</dd></div></dl>
+              </HoverCardContent>
+            </HoverCard>
+          </div>
+        </div>
+        <ContractOaSummary contractId={row.id} value={row.value}/>
         {nextActions.length > 0 && !lifecycleRecord && <div className="flex flex-wrap items-center gap-2 border-t bg-primary-soft/40 px-5 py-3"><span className="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold"><Zap className="size-3.5 text-primary" />Next best actions</span>{nextActions.map((a) => <Button key={a.label} size="sm" variant="outline" className="h-7 bg-card text-xs" onClick={a.run}>{a.label}</Button>)}</div>}
       </section>
-      {!lifecycleRecord && <><ContractJourney row={row} onObligations={() => setTab("obligations")} /><CloseOutCard row={row} /></>}
+      {!lifecycleRecord && <><ContractJourney row={row} /><CloseOutCard row={row} /></>}
       {state.archived && <AgentStrip title="Archived record">{state.archiveReason}</AgentStrip>}
       {summary && !lifecycleRecord && <AgentStrip title="Connect review · simulated">{summary}</AgentStrip>}
       <Tabs value={tab} onValueChange={setTab}>
         <div className="mb-4 overflow-x-auto">
           <TabsList className="h-auto justify-start gap-2 bg-transparent p-0">
-            {(lifecycleRecord ? [["contract","Contract"],["overview","Details"],["documents","Documents"],["amendments","Amendments"],["outline","Outline Agreements"],["obligations","Obligations"],["activity","Activity"]] : [["contract","Contract"],["overview","Overview"],["documents","Documents"],["amendments","Amendments"],["outline","Outline Agreements"],["obligations","Obligations"],["workflow","Workflow"],["activity","Activity"]]).map(([id, label]) => (
+            {(lifecycleRecord ? [["overview","Overview"],["contract","Contract"],["documents","Documents"],["amendments","Amendments"],["outline","Outline agreements"],["activity","Activity"]] : [["contract","Contract"],["overview","Overview"],["documents","Documents"],["amendments","Amendments"],["outline","Outline agreements"],["workflow","Workflow"],["activity","Activity"]]).map(([id, label]) => (
               <TabsTrigger key={id} value={id ?? ""} className="rounded-none border-b-2 border-transparent px-3 py-2 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none">
                 {label}
               </TabsTrigger>
@@ -343,14 +384,27 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
         </div>
         <TabsContent value="contract"><ContractDocument row={row} /></TabsContent>
         <TabsContent value="overview">
-          <dl className="grid gap-x-10 gap-y-4 text-sm md:grid-cols-2 xl:grid-cols-3">
-            {terms.map(([label, value]) => (
-              <div key={label} className="min-w-0 border-b pb-3">
-                <dt className="text-xs text-muted-foreground">{label}</dt>
-                <dd className="mt-1 break-words font-medium">{value}</dd>
-              </div>
-            ))}
-          </dl>
+          {lifecycleRecord ? <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(18rem,0.9fr)]">
+            <section className="min-w-0 rounded-md border bg-card p-4 sm:p-5">
+              <header className="mb-3 flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">Contract terms</h2>
+                <Popover><PopoverTrigger asChild><Button type="button" size="sm" variant="outline" className="h-8"><Columns3 className="size-3.5" />Add important terms</Button></PopoverTrigger>
+                  <PopoverContent align="end" className="w-[min(23rem,calc(100vw-2rem))] p-3"><p className="mb-2 text-sm font-semibold">Choose terms for this summary</p><div className="max-h-72 space-y-1 overflow-y-auto">{summaryTermOptions.map(option => <div key={option.id} className="flex items-start gap-2 rounded-sm px-2 py-1.5 hover:bg-muted"><Checkbox id={`summary-term-${option.id}`} checked={visibleSummaryTerms.includes(option.id)} onCheckedChange={checked => setVisibleSummaryTerms(current => checked ? [...new Set([...current, option.id])] : current.filter(id => id !== option.id))} /><label htmlFor={`summary-term-${option.id}`} className="min-w-0 cursor-pointer text-sm"><span className="block font-medium">{option.label}</span><span className="block text-xs text-muted-foreground">{option.value}</span></label></div>)}</div></PopoverContent>
+                </Popover>
+              </header>
+              {visibleSummaryTerms.length ? <dl className="divide-y">{summaryTermOptions.filter(option => visibleSummaryTerms.includes(option.id)).map(option => <div key={option.id} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-5 gap-y-1 py-2.5 text-sm"><dt className="text-muted-foreground">{option.label}</dt><dd className="max-w-[65%] break-words text-right font-medium tabular-nums">{option.value}</dd></div>)}</dl> : <p className="rounded-sm border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">Choose terms to show in this summary.</p>}
+            </section>
+            <div className="grid min-w-0 gap-4">
+              <section className="min-w-0 rounded-md border bg-card p-4 sm:p-5">
+                <h2 className="font-semibold">Contract document</h2>
+                <div className="mt-3 flex min-w-0 items-center gap-3 rounded-sm bg-muted/40 p-3"><span className="grid size-9 shrink-0 place-items-center rounded-sm border bg-background"><FileText className="size-4 text-muted-foreground" /></span><div className="min-w-0"><p className="truncate text-sm font-medium">{agreementRevision?.name ?? "Contract agreement"}</p><p className="mt-0.5 text-xs text-muted-foreground">{agreementRevision ? `Version ${agreementRevision.version} · ${dateLabel(agreementRevision.at)}` : "No agreement file attached"}</p></div></div>
+                <div className="mt-2 flex items-center justify-between gap-3"><Button type="button" variant="link" className="h-8 px-0" onClick={() => setTab("contract")}>View document</Button><Button type="button" variant="ghost" size="sm" disabled={!agreementRevision} onClick={() => agreementRevision && download(agreementRevision.name, agreementRevision.text, agreementRevision.dataUrl)}><Download className="size-4" />Download</Button></div>
+              </section>
+              <section className="min-w-0 rounded-md border bg-card p-4 sm:p-5">
+                <h2 className="font-semibold">Upcoming milestones</h2>
+                {milestones.length ? <ul className="mt-2 divide-y">{milestones.map(milestone => { const date = new Date(`${milestone.date}T00:00:00Z`); return <li key={`${milestone.label}-${milestone.date}`} className="flex items-center gap-3 py-2.5 first:pt-1"><div className="grid size-12 shrink-0 content-center justify-items-center rounded-sm border bg-background"><span className="text-lg font-semibold leading-none tabular-nums">{new Intl.DateTimeFormat("en-GB", { day: "2-digit", timeZone: "UTC" }).format(date)}</span><span className="mt-1 text-[10px] font-medium uppercase text-muted-foreground">{new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" }).format(date)}</span></div><div className="min-w-0"><p className="text-sm font-medium">{milestone.label}</p><p className="mt-0.5 text-xs text-muted-foreground">{dateLabel(milestone.date)}</p></div><CalendarDays className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden="true" /></li>; })}</ul> : <p className="mt-3 text-sm text-muted-foreground">No upcoming milestones.</p>}
+              </section>
+            </div>
+          </div> : <dl className="grid gap-x-10 gap-y-4 text-sm md:grid-cols-2 xl:grid-cols-3">{terms.map(([label, value]) => <div key={label} className="min-w-0 border-b pb-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 break-words font-medium">{value}</dd></div>)}</dl>}
         </TabsContent>
         <TabsContent value="outline"><ContractOutlineAgreements contractId={row.id} value={row.value} /></TabsContent>
         <TabsContent value="documents">
@@ -473,71 +527,6 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
             </article>
           ))}
         </TabsContent>
-        <TabsContent value="obligations">
-          <div className="mb-6 flex flex-wrap gap-2">
-            <Button asChild variant="outline">
-              <Link to="/obligations" search={{contractId:row.id}}>Obligations</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link to="/renewals" search={{contractId:row.id}}>Renewals</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link to="/consumption" search={{contractId:row.id}}>Consumption</Link>
-            </Button>
-            {prices.some((p) => p.agreementId === row.id) && (
-              <Button asChild variant="outline">
-                <Link to="/price-sheet" search={{contractId: row.id}}>Price Sheet</Link>
-              </Button>
-            )}
-          </div>
-          {c && ['Active','Renewal'].includes(row.stage) && (
-            <div className="mb-6 grid gap-4 md:grid-cols-3">
-              <KpiCard
-                label={c.autoRenew ? "Non-renewal notice deadline" : "Renewal review date"}
-                value={renewalNotice(c).date}
-              />
-              <KpiCard label="Days to notice" value={String(renewalNotice(c).days)} />
-              <KpiCard
-                label="Renewal term"
-                value={c.autoRenew ? `${c.renewalTermMonths} months` : "No auto-renewal"}
-              />
-            </div>
-          )}
-          {renewals.some(r=>r.contractId===row.id)&&<p className="mb-5 text-sm">Renewal decision: {renewals.find(r=>r.contractId===row.id)?.assessment.decision||'Not selected'} · <Pill>{renewals.find(r=>r.contractId===row.id)?.status}</Pill>{renewals.find(r=>r.contractId===row.id)?.requestId&&<span className="ml-2">Request {renewals.find(r=>r.contractId===row.id)?.requestId}</span>}</p>}
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-semibold">Tracked obligations ({obligations.length})</h2>
-            <Button disabled={!['Active', 'Renewal'].includes(row.stage)} onClick={() =>
-              setObligationDraft(newObligation(`O-DEMO-${trackedObligations.length + 1}`, row))
-            }><Plus className="size-4" />New obligation</Button>
-          </div>
-          {!obligations.length && (
-            <p className="text-sm text-muted-foreground">No tracked obligations.</p>
-          )}
-          {obligations.map((o) => (
-            <div key={o.id} className="flex flex-wrap justify-between gap-3 border-b py-3 text-sm">
-              <div>
-                <Button variant="link" className="h-auto p-0" onClick={() => setSelectedObligation(o.id)}>{o.type} · {o.id}</Button>
-                <p>{o.detail}</p>
-                <p className="text-xs text-muted-foreground">
-                  {o.clauseRef} · {o.owner} · Due {o.due}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">Evidence: {o.evidence}</p>
-                <p className="mt-1 text-xs text-muted-foreground">Reviewer: {o.reviewer} · Completed: {o.completed ?? 'Not completed'}</p>
-              </div>
-              <Pill
-                tone={
-                  o.status === "Overdue"
-                    ? "unfavorable"
-                    : o.status === "Done"
-                      ? "favorable"
-                      : "neutral"
-                }
-              >
-                {o.status}
-              </Pill>
-            </div>
-          ))}
-        </TabsContent>
         {!lifecycleRecord && <TabsContent value="overview">
           <h2 className="mb-3 font-semibold">Agreement hierarchy</h2>
           {!linked.length && (
@@ -562,11 +551,10 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
         {!lifecycleRecord && <TabsContent value="overview">
           <h2 className="mb-2 mt-6 font-semibold">Recommended actions</h2>
           <ul className="list-disc space-y-1 pl-5 text-sm">
-            {obligations.some((o) => o.status === "Overdue") && <li>Resolve {obligations.filter((o) => o.status === "Overdue").length} overdue obligation(s).</li>}
             {c && ['Active','Renewal'].includes(row.stage) && renewalNotice(c).days <= 90 && renewalNotice(c).days >= 0 && <li>Decide renewal before notice date {renewalNotice(c).date}.</li>}
             {c && c.gdpr && !c.dpa && <li>Attach a data processing agreement.</li>}
             {c && c.invoiced > c.value && c.value > 0 && <li>Invoiced spend exceeds contract value by {fmtMoney(c.invoiced - c.value)} — review leakage.</li>}
-            <li>Review contract obligations and activity records.</li>
+            <li>Review contract activity records.</li>
           </ul>
         </TabsContent>}
         <TabsContent value="workflow">
@@ -580,30 +568,17 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
           <ContractAuditWorkspace row={row} state={state} />
         </TabsContent>
       </Tabs>
-      {obligationDraft && <CreateObligationDialog key={obligationDraft.id} value={obligationDraft}
-        contracts={[row]} locked onClose={() => setObligationDraft(null)} onCreated={setSelectedObligation} />}
       <Sheet open={profileOpen} onOpenChange={setProfileOpen}>
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
           <div className="space-y-5 pt-4">
-            <SheetTitle className="flex items-center gap-3"><span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-semibold text-primary">{(profileType === "supplier" ? row.supplier : state.owner).split(/\s+/).map(part => part[0]).join("").slice(0,2).toUpperCase()}</span>{profileType === "supplier" ? row.supplier : state.owner}</SheetTitle>
-            <SheetDescription>{profileType === "supplier" ? "Supplier profile" : "Contract owner profile"}</SheetDescription>
-            {profileType === "supplier" ? <>
-              {supplier && <dl className="grid grid-cols-2 gap-3 text-sm">{[["Category",supplier.category],["Headquarters",supplier.headquarters],["Contact",supplier.contact],["Relationship owner",supplier.owner]].map(([label,value])=><div key={label} className="min-w-0 border-b pb-2"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 break-words font-medium">{value}</dd></div>)}</dl>}
-              <section><h3 className="mb-2 text-sm font-semibold">Contracts with this supplier</h3><div className="divide-y rounded-sm border"><div className="p-3"><p className="text-sm font-medium">{row.title}</p><p className="mt-1 text-xs text-muted-foreground">{row.id} · {row.stage} · {fmtMoney(row.value)}</p></div></div></section>
-            </> : <>
-              <dl className="grid grid-cols-2 gap-3 text-sm"><div className="border-b pb-2"><dt className="text-xs text-muted-foreground">Role</dt><dd className="mt-1 font-medium">{state.owner === c?.legalOwner ? "Legal counsel" : "Contract owner"}</dd></div><div className="border-b pb-2"><dt className="text-xs text-muted-foreground">Email · demo</dt><dd className="mt-1 font-medium">{state.owner.toLowerCase().replace(/[^a-z0-9]+/g,".")}@connect.example</dd></div></dl>
-              <section><h3 className="mb-2 text-sm font-semibold">Contract owned</h3><div className="divide-y rounded-sm border"><div className="p-3"><p className="text-sm font-medium">{row.title}</p><p className="mt-1 text-xs text-muted-foreground">{row.id} · {row.supplier} · {row.stage}</p></div></div></section>
-            </>}
+            <SheetTitle className="flex items-center gap-3"><span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-semibold text-primary">{row.supplier.split(/\s+/).map(part => part[0]).join("").slice(0,2).toUpperCase()}</span>{row.supplier}</SheetTitle>
+            <SheetDescription>Supplier profile</SheetDescription>
+            {supplier && <dl className="grid grid-cols-2 gap-3 text-sm">{[["Category",supplier.category],["Headquarters",supplier.headquarters],["Contact",supplier.contact],["Relationship owner",supplier.owner]].map(([label,value])=><div key={label} className="min-w-0 border-b pb-2"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 break-words font-medium">{value}</dd></div>)}</dl>}
+            <section><h3 className="mb-2 text-sm font-semibold">Contracts with this supplier</h3><div className="divide-y rounded-sm border"><div className="p-3"><p className="text-sm font-medium">{row.title}</p><p className="mt-1 text-xs text-muted-foreground">{row.id} · {row.stage} · {fmtMoney(row.value)}</p></div></div></section>
           </div>
         </SheetContent>
       </Sheet>
-      <Sheet open={!!selectedObligation} onOpenChange={(open) => { if (!open) setSelectedObligation(null); }}>
-        <SheetContent className="w-full overflow-y-auto p-6 sm:max-w-3xl">
-          <SheetTitle>Obligation record</SheetTitle>
-          <SheetDescription className="mb-6">{row.id} · Contract commitment & acceptance</SheetDescription>
-          {selectedObligation && <ObligationDetailWorkspace key={selectedObligation} id={selectedObligation} />}
-        </SheetContent>
-      </Sheet>
+
       <Dialog
         open={!!edit}
         onOpenChange={(open) => {
@@ -701,7 +676,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
           <DialogDescription>
             {state.archived
               ? "Return this record to the current repository."
-              : "Archiving does not terminate the agreement or remove obligations."}
+              : "Archiving does not terminate the agreement or remove its files."}
           </DialogDescription>
           {!state.archived && (
             <label className="text-sm">

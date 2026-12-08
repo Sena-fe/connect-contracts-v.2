@@ -43,7 +43,7 @@ function ConsumptionPage() {
   ];
   const oaTarget = ctx.outlineAgreements.reduce((s, a) => s + a.targetValue, 0);
   return <>
-    <PageHeader eyebrow="Obligations & consumption" title="Consumption" description="How much of each contract and outline agreement has been used." />
+    <PageHeader eyebrow="Commercial tracking" title="Consumption" description="How much of each contract and outline agreement has been used." />
     <SummaryStrip label="Consumption" items={[
       { label: 'Committed', value: fmtMoney(rows.reduce((s, r) => s + r.value, 0)) },
       { label: 'Invoiced', value: fmtMoney(rows.reduce((s, r) => s + r.invoiced, 0)) },

@@ -64,6 +64,7 @@ const LAWS = ["England & Wales", "New York", "Delaware", "Germany", "Brazil"];
 
 export interface Contract {
   id: string;
+  createdAt?: string;
   title: string;
   supplier: string;
   type: ContractType;
@@ -112,7 +113,15 @@ export const DEMO_AS_OF = "2026-10-19";
 const today = new Date(DEMO_AS_OF);
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86400000);
-export const LEGAL_ENTITIES = ["Connect Corporation (US)", "Connect Europe GmbH", "Connect Brasil Ltda."];
+// Prototype entity directory: verified group names are combined with clearly labelled operational placeholders.
+export const LEGAL_ENTITIES = [
+  "United States · Anheuser-Busch Companies, LLC",
+  "United States · US operating entity (prototype)",
+  "Switzerland · GCC (prototype)",
+  "Belgium · Anheuser-Busch InBev SA/NV",
+  "Brazil · Ambev S.A.",
+  "Brazil · BEES operating entity (prototype)",
+];
 export const BUSINESS_UNITS = ["Technology", "Operations", "Corporate services"];
 // Illustrative buyer policy, not vendor defaults or external market benchmarks.
 export const BUYER_POLICY = { financeThresholdUSD: 1_000_000, paymentDays: 60, renewalAlertDays: 30, escalationBusinessDays: 5, renewalTermMonths: 12, renewalNoticeDays: 90 };
@@ -134,6 +143,7 @@ export const CONTRACTS: Contract[] = Array.from({ length: 40 }, (_, i) => {
   const category = at(SUPPLIER_CATEGORIES, i);
   return {
     id: `C-${1001 + i}`,
+    createdAt: iso(addDays(today, -(20 + i * 7))),
     title: `${supplier} ${type}${type === "SOW" ? " – Phase " + (1 + (i % 3)) : ""}`,
     supplier,
     type,
@@ -303,7 +313,7 @@ export const CLAUSES: Clause[] = Array.from({ length: 60 }, (_, i) => {
 export const TEMPLATES = [
   { id: "T-MSA", name: "Master Services Agreement", type: "MSA", clauses: 24, uses: 132, updated: "2026-08-12" },
   { id: "T-SOW", name: "Statement of Work", type: "SOW", clauses: 12, uses: 284, updated: "2026-09-02" },
-  { id: "T-NDA", name: "Mutual NDA", type: "NDA", clauses: 9, uses: 512, updated: "2026-05-21" },
+  { id: "T-NDA", name: "Non-Disclosure Agreement", type: "NDA", clauses: 9, uses: 512, updated: "2026-05-21" },
   { id: "T-DPA", name: "Data Processing Agreement", type: "DPA", clauses: 18, uses: 96, updated: "2026-07-30" },
   { id: "T-AMENDMENT", name: "Contract Amendment", type: "Amendment", clauses: 7, uses: 0, updated: "2026-11-30" },
   { id: "T-SHORT-TERM", name: "Short-term Agreement", type: "Short-term", clauses: 8, uses: 0, updated: "2026-12-02" },
@@ -577,13 +587,15 @@ export const ASK_ANSWERS: Record<string, string> = {
 export const simulateAI = <T,>(value: T, ms = 900) => new Promise<T>((r) => setTimeout(() => r(value), ms));
 
 /* ---------- Authoring demo ---------- */
-export interface DraftClause { id: string; name: string; text: string; position: "Standard" | "Fallback" | "Custom"; comments: string[] }
+export interface DraftClause { id: string; name: string; text: string; position: "Standard" | "Fallback" | "Custom"; comments: string[]; schedule?: 1 | 2 | 3 }
 export interface DraftContent {
   title: string; templateId: string; supplier: string; entity: string; parentId: string;
   origin: "Buyer template" | "Supplier paper" | "No contract"; sourceName: string; value: string; start: string; end: string;
   law: string; paymentDays: string; paymentTermMethod?: "Net" | "End of month"; paymentRunFrequency?: string; paymentTermsClause?: string; termType?: "Fixed Term" | "Automatic Renewal" | "Perpetual"; renewalTermMonths?: number; renewalLimit?: number | null; alertDays?: number[]; terminationNoticeDays?: string | undefined; rebateTerms?: { rate: string; threshold: string; frequency: string } | undefined; scope: string; personalData: boolean; clauses: DraftClause[]; clauseOrder?: string[]; currency?: string; paymentTiers?: import("@/lib/contract-extras").PaymentTiers | undefined;
-  noCommittedValue?: boolean; supplierToBeSelected?: boolean; approvalOnly?: boolean;
+  noCommittedValue?: boolean; spendReviewed?: boolean; supplierToBeSelected?: boolean; approvalOnly?: boolean;
   sapOutlineAgreement?: boolean;
+  ndaDirection?: "One-way" | "Two-way";
+  otherGoverningLaw?: boolean;
   category?: string; subcategory?: string; zone?: string; country?: string; parentSupplier?: string; legalEntities?: string[];
    businessUnit?: string; costCenter?: string; requiredSignatureDate?: string; sourcingEvent?: string; businessNeed?: string;
   businessOwnerName?: string; businessOwnerEmail?: string; businessOwnerReviewSelected?: boolean;
@@ -667,11 +679,11 @@ export function newAuthoringDraft(id: string, request?: DemoRequest, library: Cl
   const country = /Brasil/i.test(entity) ? "Brazil" : /Europe/i.test(entity) ? "Germany" : /\(US\)/i.test(entity) ? "United States" : "";
   const category = request?.category ?? "IT & Software";
   const origin = request?.supplierPaper ? "Supplier paper" : "Buyer template";
-  return { id, createdAt: DEMO_AS_OF, requestId: request?.id ?? null, owner: "L. Coelho", createdBy: "L. Coelho", contractEditors: [], status: "Draft", title: request?.title ?? "New master services agreement", templateId: template?.id ?? "T-MSA", supplier: request?.supplier ?? "Acme Logistics", entity, legalEntities: entity ? [entity] : [], parentId: request?.parentId ?? "", origin, sourceName: "", value: request?.value ?? "250000", start: "2026-12-01", end: "2027-11-30", law: "England and Wales", paymentDays: String(BUYER_POLICY.paymentDays), paymentTermMethod: "Net", termType: "Fixed Term", renewalTermMonths: 12, renewalLimit: null, alertDays: [120, 60, 30], scope: request?.purpose ?? "Regional service delivery, reporting and operational support.", personalData: request?.data ?? type === "DPA", category, subcategory: SUBCATEGORIES[category]?.[0] ?? "", zone: country === "Brazil" ? "SAZ" : country === "United States" ? "NAZ" : country ? "EUR" : "", country, parentSupplier: "", sapOutlineAgreement: true, businessUnit: request?.unit ?? BUSINESS_UNITS[0] ?? "", costCenter: request?.costCenter ?? "", requiredSignatureDate: request?.neededBy ?? "", sourcingEvent: request?.sourcingEvent ?? "", businessNeed: request?.purpose ?? "", clauses: draftTemplateClauses(type, library), versions: [], activity: [request ? `Created from ${request.id}` : "Draft workspace created"] };
+    return { id, createdAt: DEMO_AS_OF, requestId: request?.id ?? null, owner: "L. Coelho", createdBy: "L. Coelho", contractEditors: [], status: "Draft", title: request?.title ?? "New master services agreement", templateId: template?.id ?? "T-MSA", supplier: request?.supplier ?? "Acme Logistics", entity, legalEntities: entity ? [entity] : [], parentId: request?.parentId ?? "", origin, sourceName: "", value: request?.value ?? "250000", start: "2026-12-01", end: "2027-11-30", law: "England and Wales", paymentDays: String(BUYER_POLICY.paymentDays), termType: "Fixed Term", renewalTermMonths: 12, renewalLimit: null, alertDays: [120, 60, 30], scope: request?.purpose ?? "Regional service delivery, reporting and operational support.", personalData: request?.data ?? type === "DPA", category, subcategory: SUBCATEGORIES[category]?.[0] ?? "", zone: country === "Brazil" ? "SAZ" : country === "United States" ? "NAZ" : country ? "EUR" : "", country, parentSupplier: "", sapOutlineAgreement: true, businessUnit: request?.unit ?? BUSINESS_UNITS[0] ?? "", costCenter: request?.costCenter ?? "", requiredSignatureDate: request?.neededBy ?? "", sourcingEvent: request?.sourcingEvent ?? "", businessNeed: request?.purpose ?? "", clauses: draftTemplateClauses(type, library), versions: [], activity: [request ? `Created from ${request.id}` : "Draft workspace created"] };
 }
 export function draftContent(draft: AuthoringDraft): DraftContent {
-  const { title, templateId, supplier, entity, parentId, origin, sourceName, value, start, end, law, paymentDays, paymentTermMethod, paymentRunFrequency, paymentTermsClause, termType, renewalTermMonths, renewalLimit, alertDays, terminationNoticeDays, rebateTerms, noCommittedValue, supplierToBeSelected, approvalOnly, sapOutlineAgreement, scope, personalData, clauses, clauseOrder, currency = "USD", paymentTiers, pricingVolume, category, subcategory, zone, country, parentSupplier, legalEntities, businessUnit, costCenter, requiredSignatureDate, sourcingEvent, businessNeed, businessOwnerName, businessOwnerEmail, businessOwnerReviewSelected, businessOwners } = draft;
-  return { currency, ...(paymentTiers ? { paymentTiers: { mode: paymentTiers.mode, tiers: paymentTiers.tiers.map(t => ({ ...t })) } } : {}), ...(pricingVolume ? { pricingVolume: { columns: pricingVolume.columns.map(c => ({ ...c })), rows: pricingVolume.rows.map(r => [...r]) } } : {}), ...(clauseOrder ? { clauseOrder: [...clauseOrder] } : {}), title, templateId, supplier, entity, legalEntities: legalEntities ?? (entity ? [entity] : []), parentId, origin, sourceName, value, start, end, law, paymentDays, ...(paymentTermMethod?{paymentTermMethod}:{}), ...(paymentRunFrequency?{paymentRunFrequency}:{}), ...(paymentTermsClause?{paymentTermsClause}:{}), ...(termType?{termType}:{}), ...(renewalTermMonths!==undefined?{renewalTermMonths}:{}), ...(renewalLimit!==undefined?{renewalLimit}:{}), ...(alertDays?{alertDays:[...alertDays]}:{}), ...(terminationNoticeDays!==undefined?{terminationNoticeDays}:{}), ...(rebateTerms?{rebateTerms:{...rebateTerms}}:{}), ...(noCommittedValue!==undefined?{noCommittedValue}:{}), ...(supplierToBeSelected!==undefined?{supplierToBeSelected}:{}), ...(approvalOnly!==undefined?{approvalOnly}:{}), ...(sapOutlineAgreement!==undefined?{sapOutlineAgreement}:{}), ...(businessOwnerName!==undefined?{businessOwnerName}:{}), ...(businessOwnerEmail!==undefined?{businessOwnerEmail}:{}), ...(businessOwnerReviewSelected!==undefined?{businessOwnerReviewSelected}:{}), ...(businessOwners!==undefined?{businessOwners:businessOwners.map(owner=>({...owner}))}:{}), scope, personalData, ...(category!==undefined?{category}:{}), ...(subcategory!==undefined?{subcategory}:{}), ...(zone!==undefined?{zone}:{}), ...(country!==undefined?{country}:{}), ...(parentSupplier!==undefined?{parentSupplier}:{}), ...(businessUnit!==undefined?{businessUnit}:{}), ...(costCenter!==undefined?{costCenter}:{}), ...(requiredSignatureDate!==undefined?{requiredSignatureDate}:{}), ...(sourcingEvent!==undefined?{sourcingEvent}:{}), ...(businessNeed!==undefined?{businessNeed}:{}), clauses: clauses.map(c => ({ ...c, comments: [...c.comments] })) };
+    const { title, templateId, supplier, entity, parentId, origin, sourceName, value, start, end, law, paymentDays, paymentTermMethod, paymentRunFrequency, paymentTermsClause, termType, renewalTermMonths, renewalLimit, alertDays, terminationNoticeDays, rebateTerms, noCommittedValue, spendReviewed, supplierToBeSelected, approvalOnly, sapOutlineAgreement, scope, personalData, clauses, clauseOrder, currency = "USD", paymentTiers, pricingVolume, category, subcategory, zone, country, parentSupplier, legalEntities, businessUnit, costCenter, requiredSignatureDate, sourcingEvent, businessNeed, businessOwnerName, businessOwnerEmail, businessOwnerReviewSelected, businessOwners } = draft;
+    return { currency, ...(paymentTiers ? { paymentTiers: { mode: paymentTiers.mode, tiers: paymentTiers.tiers.map(t => ({ ...t })) } } : {}), ...(pricingVolume ? { pricingVolume: { columns: pricingVolume.columns.map(c => ({ ...c })), rows: pricingVolume.rows.map(r => [...r]) } } : {}), ...(clauseOrder ? { clauseOrder: [...clauseOrder] } : {}), title, templateId, supplier, entity, legalEntities: legalEntities ?? (entity ? [entity] : []), parentId, origin, sourceName, value, start, end, law, paymentDays, ...(paymentTermMethod?{paymentTermMethod}:{}), ...(paymentRunFrequency?{paymentRunFrequency}:{}), ...(paymentTermsClause?{paymentTermsClause}:{}), ...(termType?{termType}:{}), ...(renewalTermMonths!==undefined?{renewalTermMonths}:{}), ...(renewalLimit!==undefined?{renewalLimit}:{}), ...(alertDays?{alertDays:[...alertDays]}:{}), ...(terminationNoticeDays!==undefined?{terminationNoticeDays}:{}), ...(rebateTerms?{rebateTerms:{...rebateTerms}}:{}), ...(noCommittedValue!==undefined?{noCommittedValue}:{}), ...(spendReviewed!==undefined?{spendReviewed}:{}), ...(supplierToBeSelected!==undefined?{supplierToBeSelected}:{}), ...(approvalOnly!==undefined?{approvalOnly}:{}), ...(sapOutlineAgreement!==undefined?{sapOutlineAgreement}:{}), ...(businessOwnerName!==undefined?{businessOwnerName}:{}), ...(businessOwnerEmail!==undefined?{businessOwnerEmail}:{}), ...(businessOwnerReviewSelected!==undefined?{businessOwnerReviewSelected}:{}), ...(businessOwners!==undefined?{businessOwners:businessOwners.map(owner=>({...owner}))}:{}), scope, personalData, ...(category!==undefined?{category}:{}), ...(subcategory!==undefined?{subcategory}:{}), ...(zone!==undefined?{zone}:{}), ...(country!==undefined?{country}:{}), ...(parentSupplier!==undefined?{parentSupplier}:{}), ...(businessUnit!==undefined?{businessUnit}:{}), ...(costCenter!==undefined?{costCenter}:{}), ...(requiredSignatureDate!==undefined?{requiredSignatureDate}:{}), ...(sourcingEvent!==undefined?{sourcingEvent}:{}), ...(businessNeed!==undefined?{businessNeed}:{}), clauses: clauses.map(c => ({ ...c, comments: [...c.comments] })) };
 }
 export function saveDraftVersion(draft: AuthoringDraft, note: string): AuthoringDraft {
   const version = draft.versions.length + 1;
@@ -681,6 +693,8 @@ export function authoringErrors(draft: AuthoringDraft): string[] {
   const errors: string[] = [];
   const type = TEMPLATES.find(t => t.id === draft.templateId)?.type ?? "MSA";
   if (!draft.title.trim() || !clausePlainText(draft.scope).trim()) errors.push("Enter a contract title and scope.");
+  if (type === "NDA" && !draft.ndaDirection) errors.push("Choose whether this is a one-way or two-way NDA.");
+  if (draft.otherGoverningLaw && (!draft.law.trim() || draft.law === "Other")) errors.push("Enter the other governing law.");
   if (!draft.supplier) errors.push("Select a supplier.");
   if (!(draft.legalEntities?.length ?? (draft.entity ? 1 : 0))) errors.push("Select at least one buying legal entity.");
   if (draft.sapOutlineAgreement === false && !draft.parentSupplier) errors.push("Select a parent supplier or group for agreements that are not set up in SAP.");
@@ -926,6 +940,7 @@ export interface ApprovalBasis {
 export interface ApprovalSubmission { version:number; note:string; phase?:'Request'|'Contract'; requestSummary?:ApprovalRequestSummary; document:ApprovalDocumentClause[]; content?:ContractCopy }
 export interface ApprovalRecord {
   startedAt?: string; completedAt?: string | undefined;
+  workflowWithdrawal?: { at: string; reason: string };
   id:string; title:string; supplier:string; value:number; entity:string; owner:string;
   source:'Contract'|'Negotiation'; status:ApprovalStatus; reason:string; version:number;
   phase?:'Request'|'Contract'; requestSummary?:ApprovalRequestSummary; approvalBasis?:ApprovalBasis; legalReleaseReady?:boolean;

@@ -1,6 +1,6 @@
 import type { NotificationKind } from "@/lib/notifications";
-import { NAV_GROUPS, OBLIGATION_TABS, entryMatches, type NavGroup } from "@/lib/navigation";
-import { Home, FileText, BookOpen, ListChecks, Tags, PenTool, CheckSquare, ScrollText } from "lucide-react";
+import { NAV_GROUPS, entryMatches, type NavGroup } from "@/lib/navigation";
+import { Home, FileText, BookOpen, Tags, PenTool, CheckSquare, ScrollText } from "lucide-react";
 
 export const PERSONAS = ["Buyer", "Legal", "Ops", "Supplier"] as const;
 export type Persona = (typeof PERSONAS)[number];
@@ -17,16 +17,16 @@ export const PERSONA_SPECS: Record<Persona, Spec> = {
     notifications: ["Approval", "Signature", "System"],
   },
   Ops: {
-    description: "Upload price sheets, track obligations and supplier performance",
-    home: "Obligations due, renewal notices and price sheet due dates",
-    allowed: ["/", "/requests", "/obligations", "/renewals", "/price-sheet", "/outline-agreements", "/consumption", "/compliance", "/suppliers", "/supplier-performance", "/repository", "/close-out", "/notifications", "/help"],
-    notifications: ["Obligation", "Renewal", "Price sheet", "Outline agreement", "Request", "System"],
+    description: "Upload price sheets and review supplier performance",
+    home: "Renewal notices and price sheet due dates",
+    allowed: ["/", "/requests", "/renewals", "/price-sheet", "/outline-agreements", "/consumption", "/compliance", "/suppliers", "/supplier-performance", "/repository", "/close-out", "/notifications", "/help"],
+    notifications: ["Renewal", "Price sheet", "Outline agreement", "Request", "System"],
   },
   Supplier: {
-    description: "External supplier view: contract reviews, signatures and obligations",
-    home: "Your contract reviews, signature requests and obligations to evidence",
-    allowed: ["/", "/supplier-review", "/negotiation", "/signature", "/my-contracts", "/manage", "/repository", "/close-out", "/price-sheet", "/outline-agreements", "/obligations", "/consumption", "/notifications", "/help"],
-    notifications: ["Signature", "Obligation", "Price sheet"],
+    description: "External supplier view: contract reviews and signatures",
+    home: "Your contract reviews and signature requests",
+    allowed: ["/", "/supplier-review", "/negotiation", "/signature", "/my-contracts", "/manage", "/repository", "/close-out", "/price-sheet", "/outline-agreements", "/consumption", "/notifications", "/help"],
+    notifications: ["Signature", "Price sheet"],
   },
 };
 
@@ -40,8 +40,8 @@ const g = (label: string, description: string, icon: NavGroup["icon"], to: strin
 /** Each non-Buyer persona gets a short menu named by its own jobs. */
 const PERSONA_NAV: Record<Exclude<Persona, "Buyer">, NavGroup[]> = {
   Legal: [g("My work", "Contracts waiting on Legal", Home, "/"), g("Contracts", "All contracts", FileText, "/repository"), g("Templates", "Configure contract templates", BookOpen, "/templates"), g("Clause library", "Approve clause wording", BookOpen, "/clauses")],
-  Ops: [g("My work", "Deadlines waiting on you", Home, "/"), { ...g("Obligations & consumption", "Evidence, due dates and consumption", ListChecks, "/obligations"), tabs: OBLIGATION_TABS }, g("Price sheets", "Upload and maintain prices", Tags, "/price-sheet"), g("Outline agreements", "OLAs, releases and consumption", ScrollText, "/outline-agreements")],
-  Supplier: [g("My work", "Waiting on your organisation", Home, "/"), g("Supplier reviews", "Review shared contracts and comment", FileText, "/supplier-review/C-1001"), g("Signatures", "Your signature requests", CheckSquare, "/signature"), g("My contracts", "Agreements and obligations", FileText, "/my-contracts"), g("Outline agreements", "Your agreements and purchase orders", Tags, "/outline-agreements")],
+  Ops: [g("My work", "Deadlines waiting on you", Home, "/"), g("Price sheets", "Upload and maintain prices", Tags, "/price-sheet"), g("Outline agreements", "OLAs, releases and consumption", ScrollText, "/outline-agreements")],
+  Supplier: [g("My work", "Waiting on your organisation", Home, "/"), g("Supplier reviews", "Review shared contracts and comment", FileText, "/supplier-review/C-1001"), g("Signatures", "Your signature requests", CheckSquare, "/signature"), g("My contracts", "Agreements and prices", FileText, "/my-contracts"), g("Outline agreements", "Your agreements and purchase orders", ScrollText, "/outline-agreements")],
 };
 
 /** Menu for the persona: Buyer gets the full journey, others a job-named menu. */
@@ -51,7 +51,7 @@ export function navForPersona(persona: Persona): NavGroup[] {
 }
 
 /** Page each notification target opens, so alerts never lead outside the persona's view. */
-export const TARGET_PATH: Record<string, string> = { contract: "/repository", repository: "/repository", requests: "/requests", creation: "/contract-creation", execution: "/approvals-signature", manage: "/manage", obligations: "/obligations", renewals: "/renewals", prices: "/price-sheet", suppliers: "/suppliers", governance: "/governance", clauses: "/clauses", outline: "/outline-agreements", notifications: "/notifications", help: "/help" };
+export const TARGET_PATH: Record<string, string> = { contract: "/repository", repository: "/repository", requests: "/requests", creation: "/contract-creation", execution: "/approvals-signature", manage: "/manage", obligations: "/consumption", renewals: "/renewals", prices: "/price-sheet", suppliers: "/suppliers", governance: "/governance", clauses: "/clauses", outline: "/outline-agreements", notifications: "/notifications", help: "/help" };
 export function notificationsForPersona<T extends { kind: NotificationKind; target?: string; taskId?: string }>(persona: Persona, list: T[]) {
   const k = PERSONA_SPECS[persona].notifications;
   const opens = (n: T) => {
@@ -59,7 +59,7 @@ export function notificationsForPersona<T extends { kind: NotificationKind; targ
     if (n.target === "execution") return canSee(persona, "/approvals-signature") || canSee(persona, "/signature");
     return canSee(persona, TARGET_PATH[n.target] ?? "/");
   };
-  return list.filter((n) => (!n.taskId || persona === 'Buyer') && (k === "all" || k.includes(n.kind)) && opens(n));
+  return list.filter((n) => n.kind !== "Obligation" && (!n.taskId || persona === 'Buyer') && (k === "all" || k.includes(n.kind)) && opens(n));
 }
 
 /** Demo supplier organisation the Supplier persona represents. */
@@ -99,7 +99,7 @@ export function supplierSharedContracts<T extends { supplier: string; stage: str
 
 const perspectives = (): Record<Exclude<Persona, "Buyer">, [string, string][]> => ({
   Legal: [["/contract-creation", "Propose changes, return to Procurement or validate the submitted version."], ["/authoring", "Propose changes, return to Procurement or validate the submitted version."], ["/approvals", "Record the Legal review decision; signature setup stays with the Buyer."], ["/signature", "Sign as the company signatory when the packet reaches you."], ["/approvals-signature", "Record Legal decisions and company signatures."], ["/", "Contracts waiting on Legal."]],
-  Ops: [["/requests", "Raise new requests; triage and approvals stay with the Buyer."], ["/suppliers", "Keep supplier details current and follow performance."], ["/obligations", "Track obligations, evidence and due dates."], ["/renewals", "Watch notice dates and flag renewals."], ["/price-sheet", "Upload price sheets and follow validity and due dates."], ["/", "Operational deadlines across the portfolio."]],
+  Ops: [["/requests", "Raise new requests; triage and approvals stay with the Buyer."], ["/suppliers", "Keep supplier details current and follow performance."], ["/renewals", "Watch notice dates and flag renewals."], ["/price-sheet", "Upload price sheets and follow validity and due dates."], ["/", "Operational deadlines across the portfolio."]],
   Supplier: [["/supplier-review", `Review shared contracts as ${SUPPLIER_ORG}.`], ["/signature", `Sign as ${SUPPLIER_ORG} — company-side actions are hidden.`], ["/", `Your work as ${SUPPLIER_ORG}.`], ["", `You only see ${SUPPLIER_ORG} contracts and records.`]],
 });
 

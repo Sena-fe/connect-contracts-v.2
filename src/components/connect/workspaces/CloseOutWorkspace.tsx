@@ -12,7 +12,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { DocumentPreview } from './DocumentPreview';
 import { repositoryRows } from '@/data/contracts';
-import { blockingObligations, closeOutState, newCloseOut, closureErrors, settlementBalance, settlementErrors, recordCloseOutPayment } from '@/lib/close-out';
+import { closeOutState, newCloseOut, closureErrors, settlementBalance, settlementErrors, recordCloseOutPayment } from '@/lib/close-out';
 import { SUPPLIER_ORG } from '@/lib/personas';
 
 export function CloseOutWorkspace({ id }: { id: string }) {
@@ -28,8 +28,7 @@ export function CloseOutWorkspace({ id }: { id: string }) {
   const closed = row.stage === 'Closed';
   const editable = !closed && ['Buyer', 'Ops'].includes(persona);
   const balance = settlementBalance(record);
-  const errors = closureErrors(row, ctx.obligations, record);
-  const open = blockingObligations(id, ctx.obligations);
+  const errors = closureErrors(row, [], record);
   const money = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: row.currency }).format(value);
   const update = (patch: Partial<typeof record>) => ctx.saveRepositoryRecord({ ...state, closeOut: { ...record, ...patch, reconciled: patch.reconciled ?? false } });
   const pay = () => {
@@ -55,10 +54,9 @@ export function CloseOutWorkspace({ id }: { id: string }) {
       <DocumentPreview title="Close-out statement" status={closed ? 'Closed' : 'Draft'}>
         <div className="mb-5 grid gap-2 border-b pb-4 text-sm"><p className={record.deliveryConfirmed ? 'text-favorable' : 'text-muted-foreground'}>Delivery · {record.deliveryConfirmed ? 'Delivered and accepted' : 'Confirmation pending'}</p><p className={record.invoicingConfirmed ? 'text-favorable' : 'text-muted-foreground'}>Final invoicing · {record.invoicingConfirmed ? 'All invoices received' : 'Confirmation pending'}</p></div>
         <p className="text-xs font-semibold text-muted-foreground">CONNECT CONTRACTS · {row.id}</p><h2 className="mt-3 text-xl font-semibold">{row.title}</h2><p className="mt-1 text-muted-foreground">{row.supplier}</p><dl className="mt-6 space-y-3">{[['Contract status', row.stage], ['Term ends', row.end || 'Not recorded'], ['Committed value', money(row.value)], ['Final invoice', money(record.finalInvoice)], ['Already paid', money(record.previouslyPaid)], ['Credits', money(record.credits)], ['Payments recorded', money(record.payments.reduce((s, p) => s + p.amount, 0))], ['Outstanding balance', money(balance)], ['Reconciliation', record.reference || 'Pending']].map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-2 border-b pb-2"><dt className="text-muted-foreground">{label}</dt><dd className="font-medium">{value}</dd></div>)}</dl>
-        <h3 className="mb-2 mt-6 font-semibold">Obligations · {open.length} open</h3>{open.map(o => <p key={o.id} className="mb-2 text-sm"><Link to="/obligations" search={{ obligationId: o.id }} className="underline">{o.detail}</Link><span className="block text-xs text-muted-foreground">{o.owner} · due {o.due}</span></p>)}{!open.length && <p className="text-sm text-favorable">All obligations completed</p>}
         {!closed && errors.length > 0 && <div className="mt-6 border-t pt-4"><h3 className="mb-2 font-semibold">Before closing</h3><ul className="list-disc space-y-2 pl-4 text-xs text-muted-foreground">{errors.map(e => <li key={e}>{e}</li>)}</ul>{!['Expired', 'Terminated'].includes(row.stage) && <Button className="mt-3" variant="link" asChild><Link to="/amendments" search={{ contractId: id }}>Amendments & termination</Link></Button>}</div>}{record.note && <p className="mt-6 whitespace-pre-wrap border-t pt-4">{record.note}</p>}
       </DocumentPreview>
     </div>
-    <Dialog open={confirm} onOpenChange={setConfirm}><DialogContent><DialogTitle>Close {row.id}?</DialogTitle><DialogDescription>Delivery and final invoicing are confirmed, payments are settled and all obligations are completed. The contract will be marked Closed and removed from My work; its documents and history remain available.</DialogDescription><div className="mt-3 flex justify-end gap-2"><Button variant="outline" onClick={() => setConfirm(false)}>Cancel</Button><Button onClick={() => { if (persona !== 'Buyer' || !ctx.closeContract(id, persona)) { toast.error('Close-out checks changed. Review the statement.'); return; } setConfirm(false); toast.success(`${id} closed · removed from My work`); }}>Confirm close contract</Button></div></DialogContent></Dialog>
+    <Dialog open={confirm} onOpenChange={setConfirm}><DialogContent><DialogTitle>Close {row.id}?</DialogTitle><DialogDescription>Delivery, final invoicing and payment reconciliation are confirmed. The contract will be marked Closed and removed from My work; its documents and history remain available.</DialogDescription><div className="mt-3 flex justify-end gap-2"><Button variant="outline" onClick={() => setConfirm(false)}>Cancel</Button><Button onClick={() => { if (persona !== 'Buyer' || !ctx.closeContract(id, persona)) { toast.error('Close-out checks changed. Review the statement.'); return; } setConfirm(false); toast.success(`${id} closed · removed from My work`); }}>Confirm close contract</Button></div></DialogContent></Dialog>
   </>;
 }

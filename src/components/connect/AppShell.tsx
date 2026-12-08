@@ -17,7 +17,7 @@ import headerLogo from "@/assets/one-connect-header.png.asset.json";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const isContractCreation = path.startsWith('/contract-creation');
+  const isHome = path === '/';
   const [expanded, setExpanded] = useState(false);
   const { persona, setPersona, supplierOrg } = usePersona();
   const appName = "Connect Contracts";
@@ -52,7 +52,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <aside
           onMouseEnter={() => setExpanded(true)}
           onMouseLeave={() => setExpanded(false)}
-          className={`sticky top-[76px] z-40 ${isContractCreation ? 'h-[calc(100vh-76px)]' : 'h-[calc(100vh-76px-64px)]'} shrink-0 overflow-y-auto overflow-x-hidden border-r bg-sidebar shadow-xl transition-[width] duration-200 ${expanded ? "w-[240px]" : "w-[76px]"}`}
+          className={`sticky top-[76px] z-40 ${isHome ? 'h-[calc(100vh-76px-64px)]' : 'h-[calc(100vh-76px)]'} shrink-0 overflow-y-auto overflow-x-hidden border-r bg-sidebar shadow-xl transition-[width] duration-200 ${expanded ? "w-[240px]" : "w-[76px]"}`}
           aria-expanded={expanded}
         >
           <nav className="flex flex-col py-2" aria-label="Main">
@@ -70,7 +70,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             })}
           </nav>
         </aside>
-        <main className={`min-w-0 flex-1 px-4 ${isContractCreation ? 'pb-6' : 'pb-24'} pt-3 sm:px-6 ${isContractCreation ? 'sm:pb-6' : 'sm:pb-24'} sm:pt-4`}>
+        <main className={`min-w-0 flex-1 px-4 ${isHome ? 'pb-24' : 'pb-6'} pt-3 sm:px-6 ${isHome ? 'sm:pb-24' : 'sm:pb-6'} sm:pt-4`}>
           {tabs && <nav aria-label={`${current} sections`} className="mb-6 flex flex-wrap gap-2 border-b pb-3">{tabs.map((t) => <Link key={t.to} to={t.to} className={`rounded-sm px-3 py-1.5 text-xs font-medium ${entryMatches(path === "/manage" ? "/my-contracts" : path, t.to) ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-muted"}`}>{t.label}</Link>)}</nav>}
           {allowed && perspectiveFor(persona, path) && <p role="note" className="mb-4 rounded-md border-l-2 border-primary bg-primary-soft px-3 py-2 text-xs"><strong>{persona} view</strong> · {perspectiveFor(persona, path)}</p>}
           {allowed ? <Fragment key={persona === "Supplier" ? supplierOrg : "org"}>{children}</Fragment> : (
@@ -81,11 +81,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
         </main>
       </div>
-      <footer className={`fixed inset-x-0 bottom-0 z-30 ${isContractCreation ? 'hidden' : 'flex'} h-16 items-center justify-center gap-8 border-t bg-card pl-[76px]`}>
+      {isHome && <footer className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-center gap-8 border-t bg-card pl-[76px]">
         <img src={abinbevLogo.url} alt="AB InBev" className="h-[18px] w-auto" />
         <span className="h-6 w-px bg-border" aria-hidden="true" />
         <img src={oneLogo.url} alt="One Supply Chain Platform" className="h-[18px] w-auto" />
-      </footer>
+      </footer>}
       <AskConnect />
       <JourneyMilestones />
     </div>
