@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export type InputSearchSize = 'large' | 'medium' | 'small';
+export type InputSearchSize = 'large' | 'medium' | 'small' | 'compact';
 
 export type I18nInputSearch = {
   placeholder: string;
@@ -33,6 +33,7 @@ const sizeClasses: Record<InputSearchSize, string> = {
   large: 'min-h-12 gap-3 rounded-lg px-4',
   medium: 'min-h-10 gap-2.5 rounded-md px-3',
   small: 'min-h-8 gap-2 rounded-sm px-2.5',
+  compact: 'h-9 min-h-9 gap-2 rounded-md px-3',
 };
 
 export const InputSearch = React.forwardRef<HTMLInputElement, InputSearchProps>(function InputSearch(

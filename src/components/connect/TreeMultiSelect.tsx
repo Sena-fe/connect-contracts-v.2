@@ -168,7 +168,7 @@ export function TreeMultiSelect({
 
   return <Popover open={open} onOpenChange={openPopover}>
     <PopoverTrigger asChild>
-      <Button type="button" variant="tertiary" disabled={disabled} aria-invalid={isInvalid || undefined} className={`${triggerSizeClass} w-full min-w-0 justify-between px-3 text-left ${triggerClassName}`}>
+      <Button type="button" variant="tertiary" disabled={disabled} aria-label={showLabelInTrigger ? undefined : `${label}: ${displayValue}`} aria-invalid={isInvalid || undefined} className={`${triggerSizeClass} w-full min-w-0 justify-between px-3 text-left ${triggerClassName}`}>
         {showLabelInTrigger
           ? <span className="flex min-w-0 flex-col items-start gap-0.5 leading-tight">
               <span className="text-[11px] font-medium text-muted-foreground">{label}</span>

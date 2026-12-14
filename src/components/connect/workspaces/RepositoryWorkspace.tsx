@@ -17,6 +17,7 @@ import { Tag, type TagTone } from "@/components/ui/tag";
 import { IdentityAvatar } from "@/components/ui/avatar";
 import {
   fmtMoney,
+  CONTRACT_TYPES,
   repositoryRows,
   newRepositoryState,
   daysUntil,
@@ -50,6 +51,7 @@ import { newRelatedContractDraft } from "@/lib/contract-creation-start";
 import { CreateOaWorkflow } from "@/components/connect/OutlineAgreementAuthoring";
 import { LinkOaDialog } from "@/components/connect/OutlineAgreements";
 import { CONTRACT_CATEGORY_GROUPS, CONTRACT_ZONE_GROUPS, matchesContractCategorySelection, matchesContractZoneSelection } from "@/data/contract-setup-options";
+const CONTRACT_TYPE_FILTER_GROUPS = [{ id: "contract-types", label: "Contract type", items: CONTRACT_TYPES.map(type => ({ id: type, label: type })) }];
 const columns = [
   "type",
   "duration",
@@ -324,6 +326,7 @@ export function RepositoryWorkspace() {
   const [query, setQuery] = useState("");
   const [categorySelection, setCategorySelection] = useState<string[]>([]);
   const [zoneSelection, setZoneSelection] = useState<string[]>([]);
+  const [contractTypeFilter, setContractTypeFilter] = useState<ContractType | "All">("All");
   const [filterResetKey, setFilterResetKey] = useState(0);
   const allRows = repositoryRows(drafts, approvals, signaturePackets, negotiations, repositoryRecords);
   const rows = (persona === "Supplier" ? supplierSharedContracts(allRows) : rowsForPersona(persona, allRows)).map((row) => {
@@ -377,6 +380,7 @@ export function RepositoryWorkspace() {
         (quick === "Archived" ? c.archived : !c.archived && (quick === "All" || (quick === "Approval" ? c.workflowStatus === "On DAG" : quick === "Signature" ? c.workflowStatus === "On Signature" : quick === "Owned" ? c.owner === "L. Coelho" : quick === "Expired" ? c.workflowStatus === "Expired" : true))) &&
         matchesContractCategorySelection(categorySelection, c.category, c.subcategory) &&
         matchesContractZoneSelection(zoneSelection, c.zone, c.country) &&
+        (contractTypeFilter === "All" || c.type === contractTypeFilter) &&
         `${c.id} ${c.title} ${c.supplier} ${c.legalEntity} ${c.contract?.purchaseOrder ?? ""} ${c.contract?.sourcingEvent ?? ""} ${c.tags} ${c.notes} ${c.fileNames} ${c.draft?.clauses.map((v) => v.text).join(" ") ?? ""} ${c.contract?.law ?? ""} ${c.contract?.liabilityCap ?? ""}`
           .toLowerCase()
           .includes(query.toLowerCase()),
@@ -410,9 +414,9 @@ export function RepositoryWorkspace() {
     return a.supplier.localeCompare(b.supplier, undefined, { numeric: true });
   });
   const timelineFilterCount = Object.values(timelineFilter).filter(Boolean).length;
-  const hasRepositoryFilters = Boolean(query.trim() || categorySelection.length || zoneSelection.length || quick !== "All" || timelineFilterCount);
-  const filterCount = categorySelection.length + zoneSelection.length + Number(timelineFilterCount > 0);
-  const resetRepositoryFilters = () => { setQuery(""); setCategorySelection([]); setZoneSelection([]); setQuick("All"); setTimelineFilter(EMPTY_TIMELINE_FILTER); setTimelineFilterDraft(EMPTY_TIMELINE_FILTER); setFilterResetKey((key) => key + 1); };
+  const hasRepositoryFilters = Boolean(query.trim() || categorySelection.length || zoneSelection.length || contractTypeFilter !== "All" || quick !== "All" || timelineFilterCount);
+  const filterCount = categorySelection.length + zoneSelection.length + Number(contractTypeFilter !== "All") + Number(timelineFilterCount > 0);
+  const resetRepositoryFilters = () => { setQuery(""); setCategorySelection([]); setZoneSelection([]); setContractTypeFilter("All"); setQuick("All"); setTimelineFilter(EMPTY_TIMELINE_FILTER); setTimelineFilterDraft(EMPTY_TIMELINE_FILTER); setFilterResetKey((key) => key + 1); };
   const applyTimelineFilters = (closeDrawer = true) => {
     if (timelineFilterDraft.startFrom && timelineFilterDraft.startTo && timelineFilterDraft.startFrom > timelineFilterDraft.startTo) { toast.error("Start date range is invalid", { description: "Choose an end date on or after the start date." }); return; }
     if (timelineFilterDraft.endFrom && timelineFilterDraft.endTo && timelineFilterDraft.endFrom > timelineFilterDraft.endTo) { toast.error("End date range is invalid", { description: "Choose an end date on or after the start date." }); return; }
@@ -750,13 +754,20 @@ export function RepositoryWorkspace() {
           <PillFilterGroup size="medium" ariaLabel="Filter contracts by status and ownership" value={quick} onValueChange={setQuick} options={REPOSITORY_QUICK_FILTERS} />
           <div className="flex shrink-0 items-center gap-2"><span className="text-xs text-muted-foreground">View settings</span>{columnCustomizer}</div>
         </div>
-        {(timelineFilterCount > 0 || activeFilterChips) && <div className="flex min-w-0 flex-wrap items-center gap-1.5">{timelineFilterCount > 0 && <span className="inline-flex items-center gap-1 rounded-sm border bg-background px-2 py-1 text-xs"><span>Dates & duration · {timelineFilterCount} {timelineFilterCount === 1 ? "filter" : "filters"}</span><button type="button" aria-label="Clear date and duration filters" className="text-muted-foreground hover:text-foreground" onClick={() => setTimelineFilter(EMPTY_TIMELINE_FILTER)}><X className="size-3.5" /></button></span>}{activeFilterChips}</div>}
-        <div className="flex min-w-0 flex-wrap items-center gap-2"><div className="min-w-48 flex-1"><InputSearch size="small" aria-label="Search repository" placeholder="Search contracts, terms or files" value={query} onChange={event => setQuery(event.target.value)} onClear={() => setQuery('')} /></div>
-          {repositoryView === "table" && <TertiaryToggleButton label="Show Outline Agreements Details" checked={showOutlineAgreements} onCheckedChange={setShowOutlineAgreements} trailing={linkedOutlineAgreementCount > 0 ? linkedOutlineAgreementCount : undefined} className="whitespace-nowrap" />}
-          {repositoryView === "table" && <TertiaryToggleButton label="Show Sub-agreements and Amendments" checked={showSubAgreements} onCheckedChange={setShowSubAgreements} trailing={linkedSubAgreementCount > 0 ? linkedSubAgreementCount : undefined} className="whitespace-nowrap" />}
-          <Button type="button" variant="tertiary" size="xSmall" onClick={() => { setTimelineFilterDraft(timelineFilter); setFiltersOpen(true); }}><Filter className="size-4"/>Filters{filterCount > 0 && <span className="ml-0.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">{filterCount}</span>}</Button>
-          <Popover><PopoverTrigger asChild><Button type="button" variant="tertiary" size="xSmall"><ArrowUpDown className="size-4"/>Sort<ChevronDown className="size-4"/></Button></PopoverTrigger><PopoverContent align="end" className="w-56 p-1"><p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">Order contracts by</p>{([["viewed", "Recently viewed"], ["changed", "Recently changed · version"], ["expiring", "Expiring soon"], ["value", "Highest value"], ["supplier", "Supplier A–Z"]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={ordering === key} onClick={() => setOrdering(key)} className={`block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-muted ${ordering === key ? "bg-muted font-medium" : ""}`}>{label}</button>)}</PopoverContent></Popover>
-          {(query || filterCount > 0 || quick !== "All") && <Button type="button" variant="ghost" size="xSmall" className="h-8 px-2" onClick={resetRepositoryFilters}><RotateCcw className="size-4"/>Clear</Button>}
+        {(timelineFilterCount > 0 || activeFilterChips || categorySelection.length > 0 || zoneSelection.length > 0 || contractTypeFilter !== "All") && <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {categorySelection.length > 0 && <span className="inline-flex items-center gap-1 rounded-sm border bg-background px-2 py-1 text-xs">Category · {categorySelection.length}<button type="button" aria-label="Clear category filter" onClick={() => setCategorySelection([])} className="text-muted-foreground hover:text-foreground"><X className="size-3.5"/></button></span>}
+          {zoneSelection.length > 0 && <span className="inline-flex items-center gap-1 rounded-sm border bg-background px-2 py-1 text-xs">Zone · {zoneSelection.length}<button type="button" aria-label="Clear zone filter" onClick={() => setZoneSelection([])} className="text-muted-foreground hover:text-foreground"><X className="size-3.5"/></button></span>}
+          {contractTypeFilter !== "All" && <span className="inline-flex items-center gap-1 rounded-sm border bg-background px-2 py-1 text-xs">Type · {contractTypeFilter}<button type="button" aria-label="Clear contract type filter" onClick={() => setContractTypeFilter("All")} className="text-muted-foreground hover:text-foreground"><X className="size-3.5"/></button></span>}
+          {timelineFilterCount > 0 && <span className="inline-flex items-center gap-1 rounded-sm border bg-background px-2 py-1 text-xs"><span>Dates & duration · {timelineFilterCount} {timelineFilterCount === 1 ? "filter" : "filters"}</span><button type="button" aria-label="Clear date and duration filters" className="text-muted-foreground hover:text-foreground" onClick={() => setTimelineFilter(EMPTY_TIMELINE_FILTER)}><X className="size-3.5" /></button></span>}{activeFilterChips}</div>}
+        <div className="flex min-w-0 flex-wrap items-center gap-2"><div className="min-w-[8rem] flex-1"><InputSearch size="compact" aria-label="Search repository" placeholder="Search contracts, terms or files" value={query} onChange={event => setQuery(event.target.value)} onClear={() => setQuery('')} /></div>
+          <div className="w-48 shrink-0"><TreeMultiSelect label="Category & subcategory" emptyLabel="All categories" fieldSize="small" triggerClassName="h-9" showLabelInTrigger={false} groups={CONTRACT_CATEGORY_GROUPS} value={categorySelection} onApply={setCategorySelection}/></div>
+          <div className="w-36 shrink-0"><TreeMultiSelect label="Zone & country" emptyLabel="All zones" fieldSize="small" triggerClassName="h-9" showLabelInTrigger={false} groups={CONTRACT_ZONE_GROUPS} value={zoneSelection} onApply={setZoneSelection}/></div>
+          <div className="w-36 shrink-0"><TreeMultiSelect label="Contract type" emptyLabel="All contract types" fieldSize="small" triggerClassName="h-9" showLabelInTrigger={false} groups={CONTRACT_TYPE_FILTER_GROUPS} value={contractTypeFilter === "All" ? [] : [`item:contract-types:${contractTypeFilter}`]} onApply={selection => setContractTypeFilter((selection[0]?.replace("item:contract-types:", "") as ContractType | undefined) ?? "All")} singleItemSelection allowGroupSelection={false} showGroupLabels={false}/></div>
+          {repositoryView === "table" && <TertiaryToggleButton label="Show Outline Agreements" checked={showOutlineAgreements} onCheckedChange={setShowOutlineAgreements} trailing={linkedOutlineAgreementCount > 0 ? linkedOutlineAgreementCount : undefined} className="h-9 whitespace-nowrap" />}
+          {repositoryView === "table" && <TertiaryToggleButton label="Show Sub Agreements" checked={showSubAgreements} onCheckedChange={setShowSubAgreements} trailing={linkedSubAgreementCount > 0 ? linkedSubAgreementCount : undefined} className="h-9 whitespace-nowrap" />}
+          <Button type="button" variant="tertiary" size="xSmall" className="h-9" onClick={() => { setTimelineFilterDraft(timelineFilter); setFiltersOpen(true); }}><Filter className="size-4"/>Filters{filterCount > 0 && <span className="ml-0.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">{filterCount}</span>}</Button>
+          <Popover><PopoverTrigger asChild><Button type="button" variant="tertiary" size="xSmall" className="h-9"><ArrowUpDown className="size-4"/>Sort<ChevronDown className="size-4"/></Button></PopoverTrigger><PopoverContent align="end" className="w-56 p-1"><p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">Order contracts by</p>{([["viewed", "Recently viewed"], ["changed", "Recently changed · version"], ["expiring", "Expiring soon"], ["value", "Highest value"], ["supplier", "Supplier A–Z"]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={ordering === key} onClick={() => setOrdering(key)} className={`block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-muted ${ordering === key ? "bg-muted font-medium" : ""}`}>{label}</button>)}</PopoverContent></Popover>
+          {(query || filterCount > 0 || quick !== "All") && <Button type="button" variant="ghost" size="xSmall" className="h-9 px-2" onClick={resetRepositoryFilters}><RotateCcw className="size-4"/>Clear</Button>}
         </div>
       </div>} sortResetKey={ordering} onRowClick={(c) => openPreview(c.id)} onRowOpen={(c) => openPreview(c.id)} rowClassName={(c) => previewId === c.id ? "bg-accent/40" : "hover:bg-muted/40"} columns={[
         { id: "cwNumber", header: "CW Number", locked: true, className: "whitespace-nowrap font-medium tabular-nums", sort: (c) => c.id, filterKind: "text", filterValue: (c) => c.id, cell: (c) => <span>{c.id}</span> },
@@ -807,7 +818,8 @@ export function RepositoryWorkspace() {
       ]} />
       <Sheet open={filtersOpen} onOpenChange={(open) => { if (open) setTimelineFilterDraft(timelineFilter); setFiltersOpen(open); }}><SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md"><SheetHeader className="pr-8"><SheetTitle>Filters</SheetTitle><SheetDescription>Filter contracts by category, zone and agreement term.</SheetDescription></SheetHeader><div className="mt-6 space-y-5"><TreeMultiSelect label="Category & subcategory" emptyLabel="All categories" groups={CONTRACT_CATEGORY_GROUPS} value={categorySelection} onApply={setCategorySelection}/><TreeMultiSelect label="Zone & country" emptyLabel="All zones" groups={CONTRACT_ZONE_GROUPS} value={zoneSelection} onApply={setZoneSelection}/>
         <fieldset className="space-y-3 border-t pt-4"><legend className="mb-1 text-sm font-medium">Contract dates and duration</legend><p className="text-xs text-muted-foreground">Combine start and end date ranges with the overall contract term.</p><ContractTimelineFilterFields value={timelineFilterDraft} onChange={setTimelineFilterDraft}/><p className="text-xs text-muted-foreground">Use date ranges for known dates, or choose an upcoming expiry window to plan renewals and notice periods.</p></fieldset>
-        <div className="flex items-center justify-between gap-3 border-t pt-4"><Button type="button" variant="ghost" onClick={()=>{setQuery('');setCategorySelection([]);setZoneSelection([]);setQuick('All');setTimelineFilter(EMPTY_TIMELINE_FILTER);setTimelineFilterDraft(EMPTY_TIMELINE_FILTER);setFilterResetKey(key=>key+1);}}>Reset filters</Button><Button type="button" onClick={()=>applyTimelineFilters()}>Apply filters</Button></div></div></SheetContent></Sheet>
+        <label className="grid gap-1.5 text-sm font-medium">Contract type<NativeSelect aria-label="Filter by contract type" value={contractTypeFilter} onChange={event => setContractTypeFilter(event.target.value as ContractType | "All")}><option value="All">All contract types</option>{CONTRACT_TYPES.map(type => <option key={type} value={type}>{type}</option>)}</NativeSelect></label>
+        <div className="flex items-center justify-between gap-3 border-t pt-4"><Button type="button" variant="ghost" onClick={()=>{setQuery('');setCategorySelection([]);setZoneSelection([]);setContractTypeFilter('All');setQuick('All');setTimelineFilter(EMPTY_TIMELINE_FILTER);setTimelineFilterDraft(EMPTY_TIMELINE_FILTER);setFilterResetKey(key=>key+1);}}>Reset filters</Button><Button type="button" onClick={()=>applyTimelineFilters()}>Apply filters</Button></div></div></SheetContent></Sheet>
       <Sheet open={previewId !== null} onOpenChange={(open) => { if (!open) setPreviewId(null); }}>
         <SheetContent side="right" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-2xl">
           {previewId && (() => {
