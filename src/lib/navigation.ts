@@ -24,6 +24,7 @@ const SECTION: Record<string, string> = {
   "/price-adjustments": "/my-contracts", "/commitments": "/my-contracts", "/opportunities": "/my-contracts",
   "/supplier-risk": "/my-contracts", "/supplier-performance": "/my-contracts",
   "/approval-matrix": "/governance", "/playbooks": "/governance", "/integrations": "/architecture", "/ai-config": "/access", "/analytics": "/governance",
+  "/dag-approvals": "/workflow-config",
 };
 
 export function entryMatches(path: string, to: string) {
@@ -32,7 +33,7 @@ export function entryMatches(path: string, to: string) {
 
 export function activeGroup(path: string) {
   const base = "/" + (path.split("/")[1] ?? "");
-  if (["/governance", "/workflow-config", "/architecture", "/access", "/supplier-risk", "/supplier-performance"].includes(base)) return "";
+  if (["/governance", "/workflow-config", "/dag-approvals", "/architecture", "/access", "/supplier-risk", "/supplier-performance"].includes(base)) return "";
   const p = SECTION[base] ?? path;
   return NAV_GROUPS.find((g) => [...g.entries, ...(g.tabs ?? [])].some((e) => entryMatches(p, e.to)))?.label ?? "My work";
 }

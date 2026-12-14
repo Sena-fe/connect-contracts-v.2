@@ -4,6 +4,7 @@ import { paymentTierErrors } from "@/lib/contract-extras";
 import type { ContractChange, ChangeTerms } from '@/lib/contract-changes';
 import type { RenewalActivation } from '@/lib/renewal-workspace';
 import type { CloseOutRecord } from '@/lib/close-out';
+import { collaborationModelFor, normalizeDagSpendToUsd, PROCUREMENT_CATEGORY_PACKAGES, resolveDagApprovalRoles } from '@/data/dag-reference-data';
 
 function seeded(seed: number) {
   let s = seed;
@@ -91,6 +92,14 @@ export interface Contract {
   currency: "USD";
   valueBasis: "Total committed value" | "Non-commercial";
   legalEntity: string;
+  zone?: string;
+  country?: string;
+  collaborationModel?: string;
+  parentSupplier?: string;
+  paymentTermMethod?: "Net" | "End of month";
+  paymentRunFrequency?: string;
+  dagValueBasis?: "Annual value" | "Total value";
+  legalEntities?: string[];
   businessUnit: string;
   costCenter: string;
   requester: string;
@@ -103,10 +112,14 @@ export interface Contract {
   renewalTermMonths: number;
   termType: ContractTermType;
   renewalLimit: number | null;
+  extensionOption?: boolean;
+  extensionDurationDefined?: boolean;
+  extensionMonths?: number | null;
   terminationNoticeDays: number;
   approvedBudget: number;
   documentOrigin: "Buyer template" | "Supplier paper";
   confidentiality: "Internal" | "Confidential";
+  businessNeed?: string;
 }
 
 export const DEMO_AS_OF = "2026-10-19";
@@ -124,7 +137,7 @@ export const LEGAL_ENTITIES = [
 ];
 export const BUSINESS_UNITS = ["Technology", "Operations", "Corporate services"];
 // Illustrative buyer policy, not vendor defaults or external market benchmarks.
-export const BUYER_POLICY = { financeThresholdUSD: 1_000_000, paymentDays: 60, renewalAlertDays: 30, escalationBusinessDays: 5, renewalTermMonths: 12, renewalNoticeDays: 90 };
+export const BUYER_POLICY = { paymentDays: 60, renewalAlertDays: 30, escalationBusinessDays: 5, renewalTermMonths: 12, renewalNoticeDays: 90 };
 const SUPPLIER_CATEGORIES = ["Logistics", "IT & Software", "Professional Services", "Raw Materials", "Facilities", "Packaging", "IT & Software", "Raw Materials", "Facilities", "Raw Materials", "Logistics", "Professional Services"];
 export const isExecuted = (c: Pick<Contract, "stage">) => ["Active", "Renewal", "Expired", "Terminated"].includes(c.stage);
 export const isCommercial = (type: string) => type !== "NDA" && type !== "DPA";
@@ -132,6 +145,7 @@ export const isCommercial = (type: string) => type !== "NDA" && type !== "DPA";
 export const CONTRACTS: Contract[] = Array.from({ length: 40 }, (_, i) => {
   const supplier = at(SUPPLIERS, i);
   const type = at(TYPES, i + Math.floor(i / SUPPLIERS.length));
+  const agreementName: Record<ContractType, string> = { MSA: "Master Services Agreement", SOW: "Statement of Work", NDA: "Non-Disclosure Agreement", DPA: "Data Processing Agreement", Amendment: "Contract Amendment", "Short-term": "Short-term Agreement", POC: "Proof of Concept" };
   const stage = at(STAGES, at([0, 1, 2, 2, 3, 4, 5, 5, 5, 5, 6, 6, 7], i));
   const riskScore = Math.round(20 + rnd() * 75);
   const risk: Risk = riskScore > 70 ? "high" : riskScore > 45 ? "medium" : "low";
@@ -140,15 +154,21 @@ export const CONTRACTS: Contract[] = Array.from({ length: 40 }, (_, i) => {
   const start = addDays(today, executed ? -Math.round(30 + rnd() * 900) : Math.round(30 + rnd() * 60));
   const end = addDays(today, stage === "Expired" ? -Math.round(rnd() * 60) : Math.round(15 + rnd() * 700));
   const value = isCommercial(type) ? Math.round((50 + rnd() * 4950) * 1000) : 0;
-  const category = at(SUPPLIER_CATEGORIES, i);
+  const classification = at(PROCUREMENT_CATEGORY_PACKAGES, i);
+  const category = classification.package;
+  const subcategory = at(classification.subcategories, i);
+  const legalEntity = at(LEGAL_ENTITIES, i);
+  const country = /Brazil/i.test(legalEntity) ? 'Brazil' : /United States/i.test(legalEntity) ? 'USA' : /Switzerland/i.test(legalEntity) ? 'Switzerland' : /Belgium/i.test(legalEntity) ? 'Belgium' : 'United Kingdom';
+  const zone = /Brazil/i.test(legalEntity) ? 'SAZ' : /United States/i.test(legalEntity) ? 'NAZ' : 'EUR';
+  const owner = pick(OWNERS);
   return {
     id: `C-${1001 + i}`,
     createdAt: iso(addDays(today, -(20 + i * 7))),
-    title: `${supplier} ${type}${type === "SOW" ? " – Phase " + (1 + (i % 3)) : ""}`,
+    title: `${supplier} – ${agreementName[type]}${type === "SOW" ? " · Phase " + (1 + (i % 3)) : ""}`,
     supplier,
     type,
     category,
-    subcategory: at(SUBCATEGORIES[category], i),
+    subcategory,
     stage,
     value,
     start: iso(start),
@@ -157,11 +177,11 @@ export const CONTRACTS: Contract[] = Array.from({ length: 40 }, (_, i) => {
     autoRenew,
     risk,
     riskScore,
-    owner: pick(OWNERS),
+    owner,
     law: pick(LAWS),
     liabilityCap: pick(["1x annual fees", "2x annual fees", "Uncapped", "USD 5M", "12 months fees"]),
     paymentTerms: pick([30, 45, 60, 90]),
-    gdpr: type === "DPA" || type === "SaaS" || (type === "MSA" && i % 2 === 0),
+    gdpr: type === "DPA" || (type === "MSA" && i % 2 === 0),
     dpa: rnd() > 0.35,
     compliance: Math.round(60 + rnd() * 40),
     invoiced: executed ? Math.round(value * (0.7 + rnd() * 0.45)) : 0,
@@ -169,7 +189,16 @@ export const CONTRACTS: Contract[] = Array.from({ length: 40 }, (_, i) => {
     version: 1 + Math.floor(rnd() * 6),
     currency: "USD",
     valueBasis: isCommercial(type) ? "Total committed value" : "Non-commercial",
-    legalEntity: at(LEGAL_ENTITIES, i),
+    legalEntity,
+    country,
+    zone,
+    parentSupplier: `${supplier} Group`,
+    collaborationModel: collaborationModelFor(country, subcategory) ?? 'Not Addressable',
+    paymentTermMethod: 'Net',
+    paymentRunFrequency: '1x month',
+    dagValueBasis: 'Total value',
+    legalEntities: [legalEntity],
+    businessNeed: `Maintain ${category.toLowerCase()} operations with ${supplier} services.`,
     businessUnit: at(SUPPLIER_CATEGORIES, i) === "IT & Software" ? "Technology" : at(SUPPLIER_CATEGORIES, i) === "Professional Services" ? "Corporate services" : "Operations",
     costCenter: `CC-${4100 + i % 6}`,
     requester: at(OWNERS, i + 1),
@@ -189,7 +218,7 @@ export const CONTRACTS: Contract[] = Array.from({ length: 40 }, (_, i) => {
   };
 });
 for (const c of CONTRACTS) {
-  if (c.type === "SOW" || c.type === "DPA") {
+  if (c.type === "SOW" || c.type === "DPA" || c.type === "Amendment") {
     c.parentId = CONTRACTS.find((p) => p.supplier === c.supplier && p.type === "MSA")?.id ?? null;
   }
   if (c.stage !== "Expired" && c.end <= c.start) c.end = iso(addDays(new Date(c.start), 365));
@@ -197,8 +226,22 @@ for (const c of CONTRACTS) {
 
 export const renewalNotice = (c: Contract) => c.termType === 'Perpetual' || !c.end ? { date: 'No expiry', days: Number.POSITIVE_INFINITY } : { date: iso(addDays(new Date(c.end), -c.noticeDays)), days: daysUntil(c.end) - c.noticeDays };
 export const dpaStatus = (c: Pick<Contract, "gdpr" | "dpa" | "stage">) => !c.gdpr ? "Not applicable" : c.dpa && isExecuted(c) ? "Signed DPA" : "DPA review required";
-export function approvalRoute(input: { value: number; data: boolean; critical: boolean; supplierPaper?: boolean; deviation?: boolean }) {
-  return ["Business owner", "Procurement", ...(input.supplierPaper || input.deviation || input.critical ? ["Legal · exception review"] : ["Legal · standard review"]), ...(input.value > BUYER_POLICY.financeThresholdUSD ? ["Finance"] : []), ...(input.data ? ["Privacy", "Information security"] : input.critical ? ["Information security"] : [])];
+function dagRolesForDraft(draft: AuthoringDraft, valueUsd = draft.noCommittedValue ? 0 : normalizeDagSpendToUsd(Number(String(draft.value).replace(/,/g, '')) || 0, draft.currency ?? 'USD', draft.valueBasis, draft.start, draft.end)) {
+  return resolveDagApprovalRoles({
+    category: draft.category ?? '', subcategory: draft.subcategory ?? '', zone: draft.zone ?? '', country: draft.country ?? '',
+    collaborationModel: draft.collaborationModel ?? '', valueUsd, paymentDays: draft.paymentDays,
+    contractEntity: (draft.legalEntities ?? []).join(', ') || draft.entity,
+    hierarchicalType: (()=>{const type=TEMPLATES.find(template=>template.id===draft.templateId)?.type??'';return type==='MSA'?'Master Agreement':type;})(),
+    templateAnswers: draft.templateQuestionAnswers ?? {},
+    approvalQuestions: { dataPrivacy: draft.complianceAnswers?.['data-privacy-relevant'] ?? '', 'touch-point-vendor': draft.complianceAnswers?.['touch-point-vendor'] ?? '', 'agro-annual-pricing-policy': draft.complianceAnswers?.['agro-annual-pricing-policy'] ?? '' },
+  });
+}
+function dagRolesForContract(contract: Contract, valueUsd = contract.value) {
+  return resolveDagApprovalRoles({
+    category: contract.category, subcategory: contract.subcategory, zone: contract.zone ?? '', country: contract.country ?? '', collaborationModel: contract.collaborationModel ?? '',
+    valueUsd, paymentDays: String(contract.paymentTerms), contractEntity: contract.legalEntity, hierarchicalType: contract.type === 'MSA' ? 'Master Agreement' : contract.type,
+    approvalQuestions: { dataPrivacy: contract.gdpr ? 'Yes' : 'No' },
+  });
 }
 export const allReviewsApproved = (steps: { role: string; status: string }[], decisions: string[]) => steps.every((s) => s.status === "skipped" || s.status === "approved" || decisions.includes(s.role));
 export const obligationStatus = (due: string, completed: string | null) => completed ? "Done" : daysUntil(due) < 0 ? "Overdue" : daysUntil(due) <= 14 ? "Due soon" : "Upcoming";
@@ -292,7 +335,8 @@ const CLAUSE_DEFS: [string, string, Risk, string, string[], string][] = [
     "Goods or Deliverables are provided as-is, with all warranties excluded."],
 ];
 
-export const CLAUSES: Clause[] = Array.from({ length: 60 }, (_, i) => {
+export const PARTY_IDENTIFICATION_CLAUSE_ID = "CL-061";
+export const CLAUSES: Clause[] = [...Array.from({ length: 60 }, (_, i) => {
   const d = at(CLAUSE_DEFS, i);
   const variant = Math.floor(i / CLAUSE_DEFS.length);
   return {
@@ -307,7 +351,18 @@ export const CLAUSES: Clause[] = Array.from({ length: 60 }, (_, i) => {
     usage: Math.round(5 + rnd() * 120),
     deviationRate: Math.round(rnd() * 45),
   };
-});
+}), {
+  id: PARTY_IDENTIFICATION_CLAUSE_ID,
+  name: "Identification",
+  family: "Boilerplate",
+  risk: "low",
+  owner: "Legal",
+  standard: "This agreement is made between {{Buyer}} (“Buyer”) and {{Supplier}} (“Supplier”){{ParentAgreement}}.",
+  fallbacks: [],
+  neverAccept: "",
+  usage: 0,
+  deviationRate: 0,
+}];
 
 /* ---------- Templates ---------- */
 export const TEMPLATES = [
@@ -420,7 +475,7 @@ export const REQUESTS = Array.from({ length: 9 }, (_, i) => ({
   submitted: iso(addDays(today, -i * 2)),
   status: at(["New", "Triage", "In authoring", "New", "Triage", "Approved", "New", "Triage", "In authoring"], i),
   aiTemplate: TEMPLATES.find((t) => t.type === at(["MSA", "SOW", "SOW", "SOW", "MSA", "NDA", "MSA", "MSA", "MSA"], i))?.name ?? "Master Services Agreement",
-  aiPath: at(["Standard + privacy review", "Commercial review", "Parent MSA review", "Commercial review", "Renewal + privacy review", "Standard NDA review", "Standard review", "Privacy review", "Commercial review"], i),
+  aiPath: at(["DAG route selected in Contract Creation", "Commercial DAG rule", "Parent agreement review", "DAG route selected in Contract Creation", "Renewal DAG rule", "NDA workflow", "DAG route selected in Contract Creation", "DAG route selected in Contract Creation", "Commercial DAG rule"], i),
 }));
 
 export const REQUEST_STATUSES = ["Draft", "New", "Triage", "Needs information", "In review", "Approved", "In authoring", "Rejected", "Withdrawn"] as const;
@@ -459,8 +514,8 @@ export function requestErrors(form: RequestForm): string[] {
 export function requestRecommendation(form: RequestForm) {
   return {
     template: TEMPLATES.find((t) => t.type === form.type)?.name ?? "Master Services Agreement",
-    path: form.supplierPaper || form.critical ? "Exception review" : form.data ? "Standard + privacy review" : "Standard review",
-    roles: approvalRoute({ value: isCommercial(form.type) ? Number(form.value) : 0, data: form.data, critical: form.critical, supplierPaper: form.supplierPaper }),
+    path: "Request intake review · DAG routing is selected in Contract Creation",
+    roles: ["Procurement", "Business owner"],
   };
 }
 export function makeRequest(form: RequestForm, id: string, draft = false): DemoRequest {
@@ -488,7 +543,7 @@ export function approveRequestReview(request: DemoRequest, role: string): DemoRe
 }
 export const DEMO_REQUESTS: DemoRequest[] = REQUESTS.map((r, i) => {
   const parent = CONTRACTS.find((c) => c.type === "MSA" && (c.stage === "Active" || c.stage === "Renewal"));
-  const form: RequestForm = { ...emptyRequest(), title: r.title, purpose: `Secure ${r.title.toLowerCase()} for the 2027 operating plan.`, supplier: r.type === "SOW" && parent ? parent.supplier : r.supplier, type: r.type, value: String(r.value), requester: r.requester, costCenter: `CC-${4100 + i}`, category: r.type === "SaaS" ? "IT & Software" : r.type === "SOW" ? "Professional Services" : r.type === "Supply" ? "Raw Materials" : "Facilities", data: r.type === "SaaS", critical: i === 4, parentId: r.type === "SOW" ? parent?.id ?? "" : "", attachments: [{ name: `${r.id}-business-requirements.pdf`, size: 48200 }] };
+  const form: RequestForm = { ...emptyRequest(), title: r.title, purpose: `Secure ${r.title.toLowerCase()} for the 2027 operating plan.`, supplier: r.type === "SOW" && parent ? parent.supplier : r.supplier, type: r.type, value: String(r.value), requester: r.requester, costCenter: `CC-${4100 + i}`, category: r.type === "MSA" ? "IT & Software" : r.type === "SOW" ? "Professional Services" : "Facilities", data: i % 3 === 0, critical: i === 4, parentId: r.type === "SOW" ? parent?.id ?? "" : "", attachments: [{ name: `${r.id}-business-requirements.pdf`, size: 48200 }] };
   const request = makeRequest(form, r.id);
   const status: RequestStatus = r.status === "Triage" ? "Triage" : r.status === "Approved" ? "Approved" : r.status === "In authoring" ? "In authoring" : "New";
   return { ...request, submitted: r.submitted, status, owner: status === "New" ? "Unassigned" : at(OWNERS, i), reviews: request.reviews.map((review) => ({ ...review, status: status === "Approved" || status === "In authoring" ? "approved" : "pending" })), activity: [{ message: `Request ${status === "New" ? "submitted" : status.toLowerCase()}`, actor: r.requester, at: r.submitted }] };
@@ -497,15 +552,8 @@ export const DEMO_REQUESTS: DemoRequest[] = REQUESTS.map((r, i) => {
 /* ---------- Approvals ---------- */
 export const APPROVALS = CONTRACTS.filter((c) => c.stage === "Approval").map((c) => ({
   contract: c,
-  steps: [
-    { role: "Business owner", who: c.requester, status: "approved" as const },
-    { role: "Procurement", who: c.procurementOwner, status: "approved" as const },
-    { role: "Legal", who: c.legalOwner, status: "pending" as const },
-    { role: "Finance", who: "J. Patel", status: (c.value > BUYER_POLICY.financeThresholdUSD ? "pending" : "skipped") as "pending" | "skipped" },
-    { role: "Privacy", who: "Privacy counsel", status: (c.gdpr ? "pending" : "skipped") as "pending" | "skipped" },
-    { role: "Information security", who: "IT Risk", status: (c.gdpr || c.category === "IT & Software" ? "pending" : "skipped") as "pending" | "skipped" },
-  ],
-  reason: [c.value > BUYER_POLICY.financeThresholdUSD && "Committed value > USD 1M", c.gdpr && "Personal-data processing", c.documentOrigin === "Supplier paper" && "Supplier paper"].filter(Boolean).join(" · ") || "Standard buyer policy",
+  steps: dagRolesForContract(c).roles.map(role => ({ role, who: "Approver to be assigned", status: "pending" as const })),
+  reason: dagRolesForContract(c).ruleIds.join(" · ") || "No matching DAG rule for this legacy demo category; classify the contract before starting DAG.",
 }));
 
 export const AUDIT = APPROVALS.map(({ contract: c }, i) => ({ at: `Oct 19 09:${String(i).padStart(2, "0")}`, who: c.procurementOwner, what: `Submitted ${c.id} for mandatory reviewer decisions` }));
@@ -587,24 +635,86 @@ export const ASK_ANSWERS: Record<string, string> = {
 export const simulateAI = <T,>(value: T, ms = 900) => new Promise<T>((r) => setTimeout(() => r(value), ms));
 
 /* ---------- Authoring demo ---------- */
-export interface DraftClause { id: string; name: string; text: string; position: "Standard" | "Fallback" | "Custom"; comments: string[]; schedule?: 1 | 2 | 3 }
+export type ReminderOffsetUnit = 'days' | 'weeks' | 'months';
+export interface ContractReminderOffset { amount: number; unit: ReminderOffsetUnit }
+export interface ClauseAlertDraft { title: string; date: string; offsets: ContractReminderOffset[]; emailEnabled: boolean; calendarEnabled: boolean }
+export interface DraftClause { id: string; name: string; text: string; position: "Standard" | "Fallback" | "Custom"; comments: string[]; schedule?: 1 | 2 | 3; reviewOwner?: 'Buyer' | 'Legal'; alert?: ClauseAlertDraft }
+export type ContractReminderKind = 'expiration' | 'notice' | 'priceReview' | 'rebate' | 'kpi' | 'custom' | 'clause' | 'spend' | 'paymentTerms';
+export interface ContractReminder {
+  id: string;
+  kind: ContractReminderKind;
+  title: string;
+  date: string;
+  clauseId?: string;
+  clauseName?: string;
+  offsets: ContractReminderOffset[];
+  recipients: string[];
+  emailEnabled: boolean;
+  calendarEnabled: boolean;
+  enabled: boolean;
+}
 export interface DraftContent {
   title: string; templateId: string; supplier: string; entity: string; parentId: string;
   origin: "Buyer template" | "Supplier paper" | "No contract"; sourceName: string; value: string; start: string; end: string;
   law: string; paymentDays: string; paymentTermMethod?: "Net" | "End of month"; paymentRunFrequency?: string; paymentTermsClause?: string; termType?: "Fixed Term" | "Automatic Renewal" | "Perpetual"; renewalTermMonths?: number; renewalLimit?: number | null; alertDays?: number[]; terminationNoticeDays?: string | undefined; rebateTerms?: { rate: string; threshold: string; frequency: string } | undefined; scope: string; personalData: boolean; clauses: DraftClause[]; clauseOrder?: string[]; currency?: string; paymentTiers?: import("@/lib/contract-extras").PaymentTiers | undefined;
-  noCommittedValue?: boolean; spendReviewed?: boolean; supplierToBeSelected?: boolean; approvalOnly?: boolean;
+  noCommittedValue?: boolean; spendReviewed?: boolean; valueBasis?: 'Annual value' | 'Total value'; collaborationModel?: 'GPO' | 'GPO-Led' | 'RPO' | 'Local' | 'Not Addressable' | undefined; collaborationModelManual?: boolean; complianceAnswers?: Record<string,string>; riskAnswers?: Record<string,string>; templateQuestionAnswers?:Record<string,string>; supplierToBeSelected?: boolean; supplierSelectionStatus?: 'Onboarded' | 'Selecting' | 'Onboarding'; approvalOnly?: boolean;
+  extensionOption?: boolean; extensionDurationDefined?: boolean; extensionMonths?: number | null;
   sapOutlineAgreement?: boolean;
   ndaDirection?: "One-way" | "Two-way";
   otherGoverningLaw?: boolean;
   category?: string; subcategory?: string; zone?: string; country?: string; parentSupplier?: string; legalEntities?: string[];
-   businessUnit?: string; costCenter?: string; requiredSignatureDate?: string; sourcingEvent?: string; businessNeed?: string;
-  businessOwnerName?: string; businessOwnerEmail?: string; businessOwnerReviewSelected?: boolean;
+   businessUnit?: string; costCenter?: string; requiredSignatureDate?: string; sourcingEvent?: string; businessNeed?: string; businessNeedManuallyEdited?: boolean;
+  businessOwnerName?: string; businessOwnerEmail?: string; businessOwnerReviewSelected?: boolean; businessOwnerReviewCompleted?: boolean;
   businessOwners?: { name: string; email: string; reviewSelected?: boolean }[];
   pricingVolume?: { columns: { id: string; label: string }[]; rows: string[][] } | undefined;
+  spendAlert?: ClauseAlertDraft | undefined;
+  paymentTermAlert?: ClauseAlertDraft | undefined;
 }
+export type WordClauseChange = {
+  id: string;
+  kind: 'Modified' | 'Removed' | 'Added';
+  clauseId?: string;
+  clauseName: string;
+  originalText: string;
+  proposedText: string;
+  resolution: 'Pending' | 'Accepted' | 'Rejected' | 'Counterproposed' | 'Reviewed';
+  owner?: 'Buyer' | 'Legal';
+  buyerCounterProposal?: string;
+  structuredField?: 'paymentDays' | 'value' | 'effectiveDate' | 'endDate' | 'supplier' | 'legalEntities' | 'currency' | 'law' | 'templateId' | 'title' | 'parentId' | 'paymentTermMethod' | 'paymentRunFrequency' | 'paymentStructure' | 'paymentTiers' | 'valueBasis' | 'pricingVolume' | 'termType' | 'renewalTermMonths' | 'renewalLimit' | 'terminationNoticeDays';
+  structuredValue?: string;
+};
+export type WordExportSnapshot = {
+  id: string;
+  version: number;
+  exportedAt: string;
+  clauseCount: number;
+  changeSummary: string[];
+  content: DraftContent;
+  acknowledgedLegalDeviation: boolean;
+};
+export type WordReturnImport = {
+  id: string;
+  fileName: string;
+  uploadedAt: string;
+  baselineExportId: string;
+  changes: WordClauseChange[];
+  status: 'Needs review' | 'Applied';
+};
+export type WordRedliningState = {
+  exports: WordExportSnapshot[];
+  imports: WordReturnImport[];
+  activeChannel?: 'Connect' | 'Word';
+  externalCopyOutstanding?: boolean;
+  suppressEditWarning?: boolean;
+  acknowledgedFingerprints?: string[];
+};
 export interface AuthoringDraft extends DraftContent {
   createdAt?: string; sharedAt?: string;
   id: string; requestId: string | null; owner: string; status: "Draft" | "Negotiation";
+  /** Marks drafts created by the session-only Excel bulk import. */
+  bulkImportBatchId?: string;
+  /** Custom clauses supplied in Excel but held back because the importing persona lacks clause creation access. */
+  importedPendingClauses?: { name: string; text: string }[];
   createdBy?: string; contractEditors?: string[];
   /** Entry task used by the local workflow demo contracts. */
   demoTask?: 'setup' | 'supporting' | 'clauses' | 'review' | 'approvals';
@@ -619,6 +729,7 @@ export interface AuthoringDraft extends DraftContent {
   activity: string[];
   /** Legal review of a specific saved version; stale once a newer version exists. */
   legal?: { status: "In review" | "Validated" | "Changes proposed"; version: number; note?: string; startedAt?: string; completedAt?: string };
+  wordRedlining?: WordRedliningState;
 }
 export const CURRENCIES = ["USD", "EUR", "GBP", "BRL", "CHF", "JPY", "CNY", "MXN", "CAD"] as const;
 /** Illustrative payment-term defaults per spend category (days). */
@@ -640,14 +751,15 @@ export function validateDraftByLegal(draft: AuthoringDraft): AuthoringDraft {
   return { ...draft, legal: { ...draft.legal, status: "Validated", completedAt: DEMO_AS_OF }, activity: [`Legal validated v${draft.legal.version} · simulated`, ...draft.activity] };
 }
 export const TEMPLATE_CLAUSE_NAMES: Record<string, string[]> = {
-  MSA: ["Limitation of Liability", "Indemnification", "Payment Terms", "Termination for Convenience", "Confidentiality", "Governing Law", "Insurance"],
-  SOW: ["Service Levels", "Payment Terms", "Intellectual Property", "Warranties", "Confidentiality", "Governing Law"],
-  NDA: ["Confidentiality", "Governing Law"],
-  DPA: ["Data Protection", "Confidentiality", "Audit Rights", "Governing Law"],
-  SaaS: ["Limitation of Liability", "Indemnification", "Payment Terms", "Termination for Convenience", "Data Protection", "Service Levels", "Auto-Renewal", "Confidentiality", "Governing Law"],
-  Supply: ["Payment Terms", "Price Adjustment", "Warranties", "Insurance", "Termination for Convenience", "Governing Law"],
-  "Short-term": ["Payment Terms", "Termination for Convenience", "Governing Law"],
-  POC: ["Payment Terms", "Confidentiality", "Governing Law", "Termination for Convenience"],
+  MSA: ["Identification", "Limitation of Liability", "Indemnification", "Payment Terms", "Termination for Convenience", "Confidentiality", "Governing Law", "Insurance"],
+  SOW: ["Identification", "Service Levels", "Payment Terms", "Intellectual Property", "Warranties", "Confidentiality", "Governing Law"],
+  NDA: ["Identification", "Confidentiality", "Governing Law"],
+  DPA: ["Identification", "Data Protection", "Confidentiality", "Audit Rights", "Governing Law"],
+  SaaS: ["Identification", "Limitation of Liability", "Indemnification", "Payment Terms", "Termination for Convenience", "Data Protection", "Service Levels", "Auto-Renewal", "Confidentiality", "Governing Law"],
+  Supply: ["Identification", "Payment Terms", "Price Adjustment", "Warranties", "Insurance", "Termination for Convenience", "Governing Law"],
+  Amendment: ["Identification", "Governing Law"],
+  "Short-term": ["Identification", "Payment Terms", "Termination for Convenience", "Governing Law"],
+  POC: ["Identification", "Payment Terms", "Confidentiality", "Governing Law", "Termination for Convenience"],
 };
 export const REQUIRED_CLAUSE_NAMES: Record<string, string[]> = {
   MSA: ["Payment Terms", "Governing Law"],
@@ -679,11 +791,13 @@ export function newAuthoringDraft(id: string, request?: DemoRequest, library: Cl
   const country = /Brasil/i.test(entity) ? "Brazil" : /Europe/i.test(entity) ? "Germany" : /\(US\)/i.test(entity) ? "United States" : "";
   const category = request?.category ?? "IT & Software";
   const origin = request?.supplierPaper ? "Supplier paper" : "Buyer template";
-    return { id, createdAt: DEMO_AS_OF, requestId: request?.id ?? null, owner: "L. Coelho", createdBy: "L. Coelho", contractEditors: [], status: "Draft", title: request?.title ?? "New master services agreement", templateId: template?.id ?? "T-MSA", supplier: request?.supplier ?? "Acme Logistics", entity, legalEntities: entity ? [entity] : [], parentId: request?.parentId ?? "", origin, sourceName: "", value: request?.value ?? "250000", start: "2026-12-01", end: "2027-11-30", law: "England and Wales", paymentDays: String(BUYER_POLICY.paymentDays), termType: "Fixed Term", renewalTermMonths: 12, renewalLimit: null, alertDays: [120, 60, 30], scope: request?.purpose ?? "Regional service delivery, reporting and operational support.", personalData: request?.data ?? type === "DPA", category, subcategory: SUBCATEGORIES[category]?.[0] ?? "", zone: country === "Brazil" ? "SAZ" : country === "United States" ? "NAZ" : country ? "EUR" : "", country, parentSupplier: "", sapOutlineAgreement: true, businessUnit: request?.unit ?? BUSINESS_UNITS[0] ?? "", costCenter: request?.costCenter ?? "", requiredSignatureDate: request?.neededBy ?? "", sourcingEvent: request?.sourcingEvent ?? "", businessNeed: request?.purpose ?? "", clauses: draftTemplateClauses(type, library), versions: [], activity: [request ? `Created from ${request.id}` : "Draft workspace created"] };
+    return { id, createdAt: DEMO_AS_OF, requestId: request?.id ?? null, owner: "L. Coelho", createdBy: "L. Coelho", contractEditors: [], status: "Draft", title: request?.title ?? "New master services agreement", templateId: template?.id ?? "T-MSA", supplier: request?.supplier ?? "Acme Logistics", entity, legalEntities: entity ? [entity] : [], parentId: request?.parentId ?? "", origin, sourceName: "", value: request?.value ?? "250000", start: "2026-12-01", end: "2027-11-30", law: "England and Wales", paymentDays: String(BUYER_POLICY.paymentDays), termType: "Fixed Term", renewalTermMonths: 12, renewalLimit: null, extensionOption: false, extensionDurationDefined: false, extensionMonths: null, supplierSelectionStatus: "Onboarded", supplierToBeSelected: false, alertDays: [120, 60, 30], scope: request?.purpose ?? "Regional service delivery, reporting and operational support.", personalData: request?.data ?? type === "DPA", category, subcategory: SUBCATEGORIES[category]?.[0] ?? "", zone: country === "Brazil" ? "SAZ" : country === "United States" ? "NAZ" : country ? "EUR" : "", country, parentSupplier: "", sapOutlineAgreement: true, businessUnit: request?.unit ?? BUSINESS_UNITS[0] ?? "", costCenter: request?.costCenter ?? "", requiredSignatureDate: request?.neededBy ?? "", sourcingEvent: request?.sourcingEvent ?? "", businessNeed: request?.purpose ?? "", complianceAnswers: {}, riskAnswers: {}, templateQuestionAnswers:{}, clauses: draftTemplateClauses(type, library), versions: [], activity: [request ? `Created from ${request.id}` : "Draft workspace created"] };
 }
 export function draftContent(draft: AuthoringDraft): DraftContent {
-    const { title, templateId, supplier, entity, parentId, origin, sourceName, value, start, end, law, paymentDays, paymentTermMethod, paymentRunFrequency, paymentTermsClause, termType, renewalTermMonths, renewalLimit, alertDays, terminationNoticeDays, rebateTerms, noCommittedValue, spendReviewed, supplierToBeSelected, approvalOnly, sapOutlineAgreement, scope, personalData, clauses, clauseOrder, currency = "USD", paymentTiers, pricingVolume, category, subcategory, zone, country, parentSupplier, legalEntities, businessUnit, costCenter, requiredSignatureDate, sourcingEvent, businessNeed, businessOwnerName, businessOwnerEmail, businessOwnerReviewSelected, businessOwners } = draft;
-    return { currency, ...(paymentTiers ? { paymentTiers: { mode: paymentTiers.mode, tiers: paymentTiers.tiers.map(t => ({ ...t })) } } : {}), ...(pricingVolume ? { pricingVolume: { columns: pricingVolume.columns.map(c => ({ ...c })), rows: pricingVolume.rows.map(r => [...r]) } } : {}), ...(clauseOrder ? { clauseOrder: [...clauseOrder] } : {}), title, templateId, supplier, entity, legalEntities: legalEntities ?? (entity ? [entity] : []), parentId, origin, sourceName, value, start, end, law, paymentDays, ...(paymentTermMethod?{paymentTermMethod}:{}), ...(paymentRunFrequency?{paymentRunFrequency}:{}), ...(paymentTermsClause?{paymentTermsClause}:{}), ...(termType?{termType}:{}), ...(renewalTermMonths!==undefined?{renewalTermMonths}:{}), ...(renewalLimit!==undefined?{renewalLimit}:{}), ...(alertDays?{alertDays:[...alertDays]}:{}), ...(terminationNoticeDays!==undefined?{terminationNoticeDays}:{}), ...(rebateTerms?{rebateTerms:{...rebateTerms}}:{}), ...(noCommittedValue!==undefined?{noCommittedValue}:{}), ...(spendReviewed!==undefined?{spendReviewed}:{}), ...(supplierToBeSelected!==undefined?{supplierToBeSelected}:{}), ...(approvalOnly!==undefined?{approvalOnly}:{}), ...(sapOutlineAgreement!==undefined?{sapOutlineAgreement}:{}), ...(businessOwnerName!==undefined?{businessOwnerName}:{}), ...(businessOwnerEmail!==undefined?{businessOwnerEmail}:{}), ...(businessOwnerReviewSelected!==undefined?{businessOwnerReviewSelected}:{}), ...(businessOwners!==undefined?{businessOwners:businessOwners.map(owner=>({...owner}))}:{}), scope, personalData, ...(category!==undefined?{category}:{}), ...(subcategory!==undefined?{subcategory}:{}), ...(zone!==undefined?{zone}:{}), ...(country!==undefined?{country}:{}), ...(parentSupplier!==undefined?{parentSupplier}:{}), ...(businessUnit!==undefined?{businessUnit}:{}), ...(costCenter!==undefined?{costCenter}:{}), ...(requiredSignatureDate!==undefined?{requiredSignatureDate}:{}), ...(sourcingEvent!==undefined?{sourcingEvent}:{}), ...(businessNeed!==undefined?{businessNeed}:{}), clauses: clauses.map(c => ({ ...c, comments: [...c.comments] })) };
+    const { title, templateId, supplier, entity, parentId, origin, sourceName, value, start, end, law, paymentDays, paymentTermMethod, paymentRunFrequency, paymentTermsClause, termType, renewalTermMonths, renewalLimit, alertDays, terminationNoticeDays, rebateTerms, noCommittedValue, spendReviewed, valueBasis, collaborationModel, collaborationModelManual, complianceAnswers, riskAnswers, templateQuestionAnswers, supplierToBeSelected, supplierSelectionStatus, extensionOption, extensionDurationDefined, extensionMonths, approvalOnly, sapOutlineAgreement, scope, personalData, clauses, clauseOrder, currency = "USD", paymentTiers, pricingVolume, category, subcategory, zone, country, parentSupplier, legalEntities, businessUnit, costCenter, requiredSignatureDate, sourcingEvent, businessNeed, businessNeedManuallyEdited, businessOwnerName, businessOwnerEmail, businessOwnerReviewSelected, businessOwnerReviewCompleted, businessOwners, spendAlert, paymentTermAlert } = draft;
+    const buyerName = (legalEntities?.length ? legalEntities : entity ? [entity] : []).filter(Boolean).join(", ") || "Buyer legal entity not set";
+    const parentAgreementText = parentId ? ` under master agreement ${parentId}` : "";
+    return { currency, ...(paymentTiers ? { paymentTiers: { mode: paymentTiers.mode, tiers: paymentTiers.tiers.map(t => ({ ...t })) } } : {}), ...(pricingVolume ? { pricingVolume: { columns: pricingVolume.columns.map(c => ({ ...c })), rows: pricingVolume.rows.map(r => [...r]) } } : {}), ...(clauseOrder ? { clauseOrder: [...clauseOrder] } : {}), title, templateId, supplier, entity, legalEntities: legalEntities ?? (entity ? [entity] : []), parentId, origin, sourceName, value, start, end, law, paymentDays, ...(paymentTermMethod?{paymentTermMethod}:{}), ...(paymentRunFrequency?{paymentRunFrequency}:{}), ...(paymentTermsClause?{paymentTermsClause}:{}), ...(termType?{termType}:{}), ...(renewalTermMonths!==undefined?{renewalTermMonths}:{}), ...(renewalLimit!==undefined?{renewalLimit}:{}), ...(extensionOption!==undefined?{extensionOption}:{}), ...(extensionDurationDefined!==undefined?{extensionDurationDefined}:{}), ...(extensionMonths!==undefined?{extensionMonths}:{}), ...(alertDays?{alertDays:[...alertDays]}:{}), ...(terminationNoticeDays!==undefined?{terminationNoticeDays}:{}), ...(rebateTerms?{rebateTerms:{...rebateTerms}}:{}), ...(noCommittedValue!==undefined?{noCommittedValue}:{}), ...(spendReviewed!==undefined?{spendReviewed}:{}), ...(valueBasis?{valueBasis}:{}), ...(collaborationModel?{collaborationModel}:{}), ...(collaborationModelManual!==undefined?{collaborationModelManual}:{}), ...(complianceAnswers?{complianceAnswers:{...complianceAnswers}}:{}), ...(riskAnswers?{riskAnswers:{...riskAnswers}}:{}), ...(templateQuestionAnswers?{templateQuestionAnswers:{...templateQuestionAnswers}}:{}), ...(supplierToBeSelected!==undefined?{supplierToBeSelected}:{}), ...(supplierSelectionStatus!==undefined?{supplierSelectionStatus}:{}), ...(approvalOnly!==undefined?{approvalOnly}:{}), ...(sapOutlineAgreement!==undefined?{sapOutlineAgreement}:{}), ...(businessOwnerName!==undefined?{businessOwnerName}:{}), ...(businessOwnerEmail!==undefined?{businessOwnerEmail}:{}), ...(businessOwnerReviewSelected!==undefined?{businessOwnerReviewSelected}:{}), ...(businessOwnerReviewCompleted!==undefined?{businessOwnerReviewCompleted}:{}), ...(businessOwners!==undefined?{businessOwners:businessOwners.map(owner=>({...owner}))}:{}), ...(spendAlert?{spendAlert:{...spendAlert,offsets:spendAlert.offsets.map(offset=>({...offset}))}}:{}), ...(paymentTermAlert?{paymentTermAlert:{...paymentTermAlert,offsets:paymentTermAlert.offsets.map(offset=>({...offset}))}}:{}), scope, personalData, ...(category!==undefined?{category}:{}), ...(subcategory!==undefined?{subcategory}:{}), ...(zone!==undefined?{zone}:{}), ...(country!==undefined?{country}:{}), ...(parentSupplier!==undefined?{parentSupplier}:{}), ...(businessUnit!==undefined?{businessUnit}:{}), ...(costCenter!==undefined?{costCenter}:{}), ...(requiredSignatureDate!==undefined?{requiredSignatureDate}:{}), ...(sourcingEvent!==undefined?{sourcingEvent}:{}), ...(businessNeed!==undefined?{businessNeed}:{}), ...(businessNeedManuallyEdited!==undefined?{businessNeedManuallyEdited}:{}), clauses: clauses.map(c => ({ ...c, text: c.text.replaceAll("{{Buyer}}", buyerName).replaceAll("{{Supplier}}", supplier || "Supplier not set").replaceAll("{{ParentAgreement}}", parentAgreementText), comments: [...c.comments], ...(c.alert ? { alert: { ...c.alert, offsets: c.alert.offsets.map(offset => ({ ...offset })) } } : {}) })) };
 }
 export function saveDraftVersion(draft: AuthoringDraft, note: string): AuthoringDraft {
   const version = draft.versions.length + 1;
@@ -692,15 +806,20 @@ export function saveDraftVersion(draft: AuthoringDraft, note: string): Authoring
 export function authoringErrors(draft: AuthoringDraft): string[] {
   const errors: string[] = [];
   const type = TEMPLATES.find(t => t.id === draft.templateId)?.type ?? "MSA";
+  const paymentExceptionApplies = dagRolesForDraft(draft).ruleIds.includes('Payment term exception (VP Procurement)');
   if (!draft.title.trim() || !clausePlainText(draft.scope).trim()) errors.push("Enter a contract title and scope.");
   if (type === "NDA" && !draft.ndaDirection) errors.push("Choose whether this is a one-way or two-way NDA.");
   if (draft.otherGoverningLaw && (!draft.law.trim() || draft.law === "Other")) errors.push("Enter the other governing law.");
-  if (!draft.supplier) errors.push("Select a supplier.");
+  if (draft.sapOutlineAgreement === false) {
+    if (!draft.parentSupplier) errors.push("Select a parent supplier or group for this agreement.");
+  } else if (!draft.supplier) errors.push("Select a supplier.");
+  if (!draft.businessNeed?.trim()) errors.push("Explain why the business needs this agreement.");
+  if (!(draft.businessOwners?.length || draft.businessOwnerName && draft.businessOwnerEmail)) errors.push("Select at least one Business Owner.");
   if (!(draft.legalEntities?.length ?? (draft.entity ? 1 : 0))) errors.push("Select at least one buying legal entity.");
-  if (draft.sapOutlineAgreement === false && !draft.parentSupplier) errors.push("Select a parent supplier or group for agreements that are not set up in SAP.");
   if (!draft.category || !draft.subcategory) errors.push("Select a contract category and subcategory.");
   if (!draft.zone) errors.push("Select a zone.");
   if (!draft.start || draft.termType !== 'Perpetual' && (!draft.end || draft.end <= draft.start)) errors.push("Contract end date must be after its effective date, or choose Perpetual.");
+  if (draft.extensionOption && draft.extensionDurationDefined && (!Number.isInteger(draft.extensionMonths) || (draft.extensionMonths ?? 0) < 1)) errors.push("Enter the maximum extension duration in whole months.");
   if (draft.termType === 'Automatic Renewal' && (!Number.isInteger(draft.renewalTermMonths) || (draft.renewalTermMonths ?? 0) < 1 || draft.renewalLimit !== null && draft.renewalLimit !== undefined && (!Number.isInteger(draft.renewalLimit) || draft.renewalLimit < 1))) errors.push("Enter a valid renewal period and limit.");
   if (draft.start && draft.termType !== 'Perpetual' && draft.end) {
     const effective = new Date(`${draft.start}T00:00:00`);
@@ -713,7 +832,7 @@ export function authoringErrors(draft: AuthoringDraft): string[] {
   if (draft.requiredSignatureDate && draft.start && draft.requiredSignatureDate > draft.start) errors.push("Required signature date must be on or before the effective date.");
   if (isCommercial(type) && !draft.noCommittedValue && (!draft.value.trim() || !Number.isFinite(Number(draft.value)) || Number(draft.value) < 0)) errors.push("Enter a valid non-negative Contract Spend.");
   if (isCommercial(type) && draft.paymentTiers) errors.push(...paymentTierErrors(draft.paymentTiers));
-  if (isCommercial(type) && Number(draft.value) > 0 && (!draft.paymentDays.trim() || !Number.isInteger(Number(draft.paymentDays)) || Number(draft.paymentDays) < 1)) errors.push("Payment terms must be a positive whole number of days.");
+  if (isCommercial(type) && Number(draft.value) > 0 && (!draft.paymentDays.trim() || !Number.isInteger(Number(draft.paymentDays)) || Number(draft.paymentDays) < 0 || Number(draft.paymentDays) === 0 && !paymentExceptionApplies)) errors.push("Payment terms must be a positive whole number of days unless a matching payment-term exception rule allows zero days.");
   if (!draft.clauses.length || draft.clauses.some(c => !c.name.trim() || !clausePlainText(c.text).trim())) errors.push("Include at least one complete clause.");
   const requiredClauses = REQUIRED_CLAUSE_NAMES[type] ?? [];
   for (const name of requiredClauses) if (!draft.clauses.some(c => c.name === name && clausePlainText(c.text).trim())) errors.push(`The required ${name} clause must be included.`);
@@ -793,7 +912,7 @@ export function supplierPeers(name: string) {
 /* ---------- Material agreement price sheets · illustrative ---------- */
 export interface MaterialPriceRevision { price: number; effectiveFrom: string; effectiveTo: string; reason: string; actor: string }
 export interface MaterialPrice { id: string; agreementId: string; material: string; description: string; uom: string; priceUnit: number; currency: "USD"; revisions: MaterialPriceRevision[]; moq?: number; incoterm?: string; leadDays?: number; breaks?: { minQty: number; price: number }[] }
-export const PRICE_SHEET_AGREEMENTS = CONTRACTS.filter(c => c.type === "Supply" || (c.type === "MSA" && ["Packaging", "Raw Materials", "Facilities"].includes(c.category)));
+export const PRICE_SHEET_AGREEMENTS = CONTRACTS.filter(c => c.type === "MSA" && ["Packaging", "Raw Materials", "Facilities"].includes(c.category));
 export const MATERIAL_PRICES: MaterialPrice[] = PRICE_SHEET_AGREEMENTS.flatMap((c,i) => [
   { id: `${c.id}-01`, agreementId:c.id, material:`MAT-${10001+i*3}`, description:"Industrial component · standard grade", uom:"EA", priceUnit:1, currency:"USD" as const, moq:500, incoterm:"FCA", leadDays:21, breaks:[{minQty:5000,price:+(23.9+i*2).toFixed(2)},{minQty:20000,price:+(23.1+i*2).toFixed(2)}], revisions:[{price:24.5+i*2,effectiveFrom:c.start,effectiveTo:c.end,reason:"Initial agreement price · illustrative",actor:c.owner}] },
   { id: `${c.id}-02`, agreementId:c.id, material:`MAT-${10002+i*3}`, description:"Bulk material · specification B", uom:"KG", priceUnit:100, currency:"USD" as const, moq:1000, incoterm:"DAP", leadDays:30, breaks:[{minQty:10000,price:180+i*10}], revisions:[{price:185+i*10,effectiveFrom:c.start,effectiveTo:c.end,reason:"Initial agreement price · illustrative",actor:c.owner}] },
@@ -823,17 +942,33 @@ export interface ClauseContent extends Clause { contractTypes: string[]; jurisdi
 export type ClauseCategoryScope = { category: string; subcategory?: string };
 export interface LibraryClause extends ClauseContent {
   createdByTeam?: 'Legal' | 'Procurement'; categoryScope?: ClauseCategoryScope[];
+  workingCopy?: ClauseContent | undefined;
   status: ClauseStatus; versions: { version: number; note: string; content: ClauseContent }[];
   activity: string[]; reviewNote: string;
 }
+export const SETUP_AI_CLAUSE = {
+  id: 'SETUP-ANNEX-AI',
+  name: 'Annex — AI use and safeguards',
+  family: 'Technology',
+  standard: 'The Supplier will disclose the AI systems and material model providers used to perform the Services, their purpose and the data they process, and obtain the Buyer’s written approval before material changes. The Supplier will not use Buyer Data or Personal Data to train a model available to other customers unless the Buyer agrees in writing. The Supplier will maintain appropriate human oversight, security, testing, monitoring and records; promptly notify the Buyer of material AI incidents; and provide reasonable information and assistance for audits and applicable legal obligations. The Supplier remains responsible for the Services and AI-generated outputs.',
+} as const;
+export const SETUP_PERSONAL_DATA_CLAUSE = {
+  id: 'SETUP-ANNEX-PERSONAL-DATA',
+  name: 'Annex — Personal data processing',
+  family: 'Privacy',
+  standard: 'The Supplier will process Personal Data only on the Buyer’s documented instructions and solely to provide the Services. The parties will document the subject matter, duration, nature and purpose of processing, data types and data-subject categories in this schedule. The Supplier will ensure confidentiality and appropriate technical and organisational security measures; obtain prior written authorisation for sub-processors and flow down equivalent obligations; assist with data-subject requests, security incidents, impact assessments and regulatory enquiries; notify the Buyer without undue delay of a Personal Data Breach; make available information needed to demonstrate compliance and support audits; and, at the Buyer’s choice, return or securely delete Personal Data when the Services end, unless law requires retention. International transfers require an approved transfer mechanism.',
+} as const;
 export function clauseContent(c: ClauseContent): ClauseContent {
   const {id,name,family,risk,owner,standard,fallbacks,neverAccept,usage,deviationRate,contractTypes,jurisdiction,guidance}=c;
   return {id,name,family,risk,owner,standard,fallbacks:[...fallbacks],neverAccept,usage,deviationRate,contractTypes:[...contractTypes],jurisdiction,guidance};
 }
 export const LIBRARY_CLAUSES: LibraryClause[] = CLAUSES.map(c=>{
   const content:ClauseContent={...c,fallbacks:[...c.fallbacks],contractTypes:c.name.includes('(SaaS)')?['SaaS']:c.name.includes('(Supply)')?['Supply']:c.name.includes('(Services)')?['MSA','SOW']:[...CONTRACT_TYPES],jurisdiction:'England and Wales',guidance:'Use the standard position first. Approved fallback wording requires the clause owner’s review of commercial context.'};
-  return {...content,createdByTeam:'Legal',status:'Approved',versions:[{version:1,note:'Initial illustrative playbook',content:clauseContent(content)}],activity:['v1 approved · sample Legal review'],reviewNote:''};
-});
+  return {...content,createdByTeam:'Legal' as const,status:'Approved' as const,versions:[{version:1,note:'Initial illustrative playbook',content:clauseContent(content)}],activity:['v1 approved · sample Legal review'],reviewNote:''};
+}).concat([SETUP_AI_CLAUSE, SETUP_PERSONAL_DATA_CLAUSE].map(setup => {
+  const content: ClauseContent = { id: setup.id, name: setup.name, family: setup.family, risk: 'high', owner: 'Legal', standard: setup.standard, fallbacks: [], neverAccept: '', usage: 0, deviationRate: 0, contractTypes: ['MSA'], jurisdiction: 'Global', guidance: 'Illustrative prototype wording. Legal may replace it through a reviewed library update.' };
+  return { ...content, createdByTeam: 'Legal' as const, status: 'Approved' as const, versions: [{ version: 1, note: 'Illustrative MSA prototype baseline', content: clauseContent(content) }], activity: ['v1 · illustrative MSA prototype baseline'], reviewNote: '' };
+}));
 export function newLibraryClause(id:string):LibraryClause { return {id,name:'',family:'Commercial',risk:'medium',owner:'L. Coelho',standard:'',fallbacks:[],neverAccept:'',usage:0,deviationRate:0,contractTypes:['MSA'],jurisdiction:'England and Wales',guidance:'',status:'Draft',versions:[],activity:['Clause created'],reviewNote:''}; }
 export function clauseErrors(c:ClauseContent):string[] {
   const errors:string[]=[];
@@ -866,7 +1001,7 @@ export function applyLibraryClause(draft:AuthoringDraft,c:LibraryClause,fallback
 export type NegotiationDecision = 'Pending' | 'Accepted' | 'Rejected' | 'Countered';
 export type SupplierReviewRecipient = { id: string; name: string; role: string; email: string; status: 'Invited' | 'Reviewing' | 'Submitted' | 'Pending submission' };
 export type SupplierReviewPhase = 'Supplier review' | 'Buyer review' | 'Legal review' | 'Awaiting supplier' | 'Ready for DAG' | 'In DAG';
-export type SupplierReviewChange = { id: string; round: number; clauseId: string; clauseName: string; reviewerId: string; reviewerName: string; kind: 'Edit' | 'Remove' | 'Add'; original: string; proposed: string; comment: string; status: 'Needs buyer' | 'Conflict' | 'Legal review' | 'Legal approved' | 'Accepted' | 'Rejected' | 'Countered' | 'Awaiting supplier' | 'Confirmed' | 'Superseded'; pendingAtClosure?: boolean; buyerReply?: string; legalNote?: string; legalReviewed?: boolean; legalApproved?: boolean; assignedTo?: 'Legal' | 'Business owner' | null; assignmentStatus?: 'Open' | 'Resolved'; target?: 'Clause' | 'Term'; termKey?: 'effectiveDate' | 'endDate' | 'value' | 'law' };
+export type SupplierReviewChange = { id: string; round: number; clauseId: string; clauseName: string; reviewerId: string; reviewerName: string; kind: 'Edit' | 'Remove' | 'Add'; original: string; proposed: string; comment: string; status: 'Needs buyer' | 'Conflict' | 'Legal review' | 'Legal approved' | 'Accepted' | 'Rejected' | 'Countered' | 'Awaiting supplier' | 'Confirmed' | 'Superseded' | 'Reviewed'; pendingAtClosure?: boolean; buyerReply?: string; legalNote?: string; legalReviewed?: boolean; legalApproved?: boolean; assignedTo?: 'Legal' | 'Business owner' | null; assignmentStatus?: 'Open' | 'Resolved'; target?: 'Clause' | 'Term'; termKey?: 'effectiveDate' | 'endDate' | 'value' | 'law'; structuredField?: 'paymentDays' | 'value' | 'effectiveDate' | 'endDate' | 'supplier' | 'legalEntities' | 'currency' | 'law' | 'templateId' | 'title' | 'parentId' | 'paymentTermMethod' | 'paymentRunFrequency' | 'paymentStructure' | 'paymentTiers' | 'valueBasis' | 'pricingVolume' | 'termType' | 'renewalTermMonths' | 'renewalLimit' | 'terminationNoticeDays'; structuredValue?: string; sourceWordImportId?: string; sourceWordChangeId?: string };
 export type SupplierReviewComment = { id: string; round: number; clauseId: string; clauseName: string; authorId: string; authorName: string; audience: 'Supplier-visible' | 'Internal'; text: string; replyToId?: string };
 export type SupplierReviewState = { phase: SupplierReviewPhase; inviteActive: boolean; round: number; closed: boolean; recipients: SupplierReviewRecipient[]; changes: SupplierReviewChange[]; comments: SupplierReviewComment[]; resolvedTerms?: Partial<Record<'effectiveDate'|'endDate'|'value'|'law',string>>; activity: string[] };
 export interface NegotiationClause { id:string; name:string; original:string; proposed:string; resolved:string; decision:NegotiationDecision; risk:Risk|null; guidance:string; comments:{who:string;text:string}[] }
@@ -885,7 +1020,8 @@ export function newNegotiation(source:Contract|AuthoringDraft):NegotiationSessio
   const isDraft='clauses' in source;
   const clauses:NegotiationClause[]=isDraft?source.clauses.map((c,i)=>({id:c.id,name:c.name,original:c.text,proposed:c.text,resolved:c.text,decision:'Accepted',risk:null,guidance:'Shared authoring wording. Any supplier deviation requires review.',comments:c.comments.map(text=>({who:'Buyer',text}))})):REDLINES.map((r,i)=>({id:`N-${i+1}`,name:r.clause,original:r.segments.filter(s=>s.kind!=='ins').map(s=>s.t).join(''),proposed:r.segments.filter(s=>s.kind!=='del').map(s=>s.t).join(''),resolved:'',decision:'Pending',risk:r.deviation,guidance:r.aiNote,comments:r.comments.map(c=>({who:c.who,text:c.text}))}));
   if(!isDraft){for(const c of draftTemplateClauses(source.type)){if(!clauses.some(n=>n.name===c.name))clauses.push({id:c.id,name:c.name,original:c.text,proposed:c.text,resolved:c.text,decision:'Accepted',risk:null,guidance:'Unchanged contract wording',comments:[]});}}
-  const s:NegotiationSession={id:source.id,title:source.title,supplier:source.supplier,value:Number(source.value),source:isDraft?'Draft':'Contract',status:isDraft?'Awaiting supplier':'Buyer review',round:1,clauses,snapshots:[],activity:[isDraft?'Authoring document shared · simulated exchange':'Supplier marked-up document received · illustrative'],exceptionNote:'',reviews:approvalRoute({value:Number(source.value),data:isDraft?source.personalData:source.gdpr,critical:!isDraft&&source.category==='IT & Software',supplierPaper:isDraft?source.origin==='Supplier paper':source.documentOrigin==='Supplier paper',deviation:clauses.some(c=>c.risk==='high'||c.risk==='medium')}).map(role=>({role,approved:false}))};
+  const route = isDraft ? dagRolesForDraft(source) : dagRolesForContract(source);
+  const s:NegotiationSession={id:source.id,title:source.title,supplier:source.supplier,value:Number(source.value),source:isDraft?'Draft':'Contract',status:isDraft?'Awaiting supplier':'Buyer review',round:1,clauses,snapshots:[],activity:[isDraft?'Authoring document shared · simulated exchange':'Supplier marked-up document received · illustrative'],exceptionNote:'',reviews:route.roles.map(role=>({role,approved:false}))};
   if (isDraft) s.startedAt = source.sharedAt ?? DEMO_AS_OF;
   const baseline={...s,clauses:clauses.map(c=>({...c,proposed:c.original,resolved:c.original,decision:'Accepted' as const}))};
   if(isDraft&&isLegalValidated(source))s.collaboration={state:'Validated',note:'Legal-validated authoring copy',fingerprint:JSON.stringify(s.clauses.map(c=>[c.id,c.resolved,c.decision]))};
@@ -901,6 +1037,7 @@ export function decideNegotiation(s:NegotiationSession,id:string,decision:Negoti
 }
 export function negotiationErrors(s:NegotiationSession,action:'send'|'handoff'):string[] {
   const errors:string[]=[];
+  if(action==='handoff'&&s.reviews.length===0)errors.push('No matching DAG approval rule is available. Complete the current category and contract classification before handoff.');
   if(action==='send'&&s.collaboration&&(s.collaboration.state!=='Validated'||s.collaboration.fingerprint!==JSON.stringify(s.clauses.map(c=>[c.id,c.resolved,c.decision]))))errors.push('Legal must validate this round before sharing with the supplier.');
   if(action==='send'&&s.status!=='Buyer review')errors.push('Only a buyer review can be sent.');
   if(action==='handoff'&&s.status!=='Agreed')errors.push('Supplier agreement is required before approval handoff.');
@@ -924,7 +1061,7 @@ export function approveNegotiationReview(s:NegotiationSession,role:string):Negot
 /* ---------- Approval demo ---------- */
 export type ApprovalStatus = 'In review' | 'Changes requested' | 'Approved' | 'Ready for signature';
 export interface ApprovalDocumentClause { id:string; name:string; text:string; risk:Risk|null }
-export interface ApprovalReviewer { role:string; who:string; status:'Waiting'|'Pending'|'Approved'|'Changes requested'; note:string }
+export interface ApprovalReviewer { role:string; who:string; step?:number; status:'Waiting'|'Pending'|'Approved'|'Changes requested'; note:string }
 export interface ApprovalEvent { sequence:number; who:string; action:string; note:string; version:number }
 export interface ApprovalRequestField { section:string; label:string; value:string }
 export interface ApprovalRequestSummary {
@@ -936,6 +1073,7 @@ export interface ApprovalBasis {
   origin:DraftContent['origin']; supplier:string; value:string; start:string; end:string;
   category:string; subcategory:string; zone:string; paymentDays:string; paymentRunFrequency?:string;
   supplierToBeSelected?:boolean; businessNeed?:string; noCommittedValue?:boolean;
+  collaborationModel?:string; valueBasis?:string; complianceAnswers?:Record<string,string>; riskAnswers?:Record<string,string>; templateQuestionAnswers?:Record<string,string>;
 }
 export interface ApprovalSubmission { version:number; note:string; phase?:'Request'|'Contract'; requestSummary?:ApprovalRequestSummary; document:ApprovalDocumentClause[]; content?:ContractCopy }
 export interface ApprovalRecord {
@@ -944,6 +1082,7 @@ export interface ApprovalRecord {
   id:string; title:string; supplier:string; value:number; entity:string; owner:string;
   source:'Contract'|'Negotiation'; status:ApprovalStatus; reason:string; version:number;
   phase?:'Request'|'Contract'; requestSummary?:ApprovalRequestSummary; approvalBasis?:ApprovalBasis; legalReleaseReady?:boolean;
+  supplierRedliningComplete?:boolean;
   approvalOnly?:boolean;
   content?: ContractCopy;
   supportingDocuments?: NonNullable<AuthoringDraft['supportingDocuments']>;
@@ -952,24 +1091,42 @@ export interface ApprovalRecord {
   signers:{name:string;side:string}[];
 }
 function approvalActor(role:string,c?:Contract) {
-  return role==='Business owner'?c?.requester??'Business owner':role==='Procurement'?c?.procurementOwner??'L. Coelho':role.startsWith('Legal')?c?.legalOwner??'S. Kim':role==='Finance'?'J. Patel':role==='Privacy'?'Privacy counsel':'IT Risk';
+  return role==='Business owner'?c?.requester??'Business owner':role==='Procurement'?c?.procurementOwner??'L. Coelho':isLegalApprovalRole(role)?c?.legalOwner??'S. Kim':'Approver to be assigned';
 }
 const copyApprovalDocument=(document:ApprovalDocumentClause[])=>document.map(c=>({...c}));
+const isLegalApprovalRole=(role:string)=>role.toLocaleLowerCase().includes('legal');
+/** Keep only the earliest incomplete numbered step active; reviewers in that step act in parallel. */
+export function activateCurrentApprovalStage(reviewers:ApprovalReviewer[],legalReady:boolean):ApprovalReviewer[] {
+  const steps=[...new Set(reviewers.map(reviewer=>reviewer.step??1))].sort((a,b)=>a-b);
+  const current=steps.find(step=>reviewers.some(reviewer=>(reviewer.step??1)===step&&reviewer.status!=='Approved'));
+  return reviewers.map(reviewer=>{
+    if(reviewer.status==='Approved')return reviewer;
+    const step=reviewer.step??1;
+    const active=step===current;
+    const canReview=active&&(legalReady||!isLegalApprovalRole(reviewer.role));
+    return {...reviewer,step,status:canReview?'Pending':'Waiting'};
+  });
+}
 export function newApprovalRecord(source:Contract|NegotiationSession,draft?:AuthoringDraft,prices:MaterialPrice[]=[]):ApprovalRecord {
   const negotiated='clauses' in source;
   const contract=negotiated?contractById(source.id):source;
+  const approvalValue = draft
+    ? draft.noCommittedValue ? 0 : normalizeDagSpendToUsd(Number(String(draft.value).replace(/,/g,'')) || 0, draft.currency ?? 'USD', draft.valueBasis, draft.start, draft.end)
+    : source.value;
   const document:ApprovalDocumentClause[]=negotiated?source.clauses.map(c=>({id:c.id,name:c.name,text:c.resolved,risk:c.risk})):draftTemplateClauses(source.type).map(c=>({id:c.id,name:c.name,text:c.text,risk:null}));
-  const roles=negotiated?source.reviews.map(r=>r.role):approvalRoute({value:source.value,data:source.gdpr,critical:source.category==='IT & Software',supplierPaper:source.documentOrigin==='Supplier paper'});
+  const dagRoute=draft?dagRolesForDraft(draft, approvalValue):negotiated?undefined:dagRolesForContract(source);
+  const roles=draft?dagRoute!.roles:negotiated?source.reviews.map(r=>r.role):dagRoute!.roles;
   const version=negotiated?source.snapshots.length:source.version;
-  const reason=negotiated?source.exceptionNote||'Agreed supplier wording · no flagged deviations':[source.value>BUYER_POLICY.financeThresholdUSD?'Committed value > USD 1M':'Standard value review',source.gdpr?'Personal-data processing':'',source.documentOrigin==='Supplier paper'?'Supplier paper':'Buyer template'].filter(Boolean).join(' · ');
-  const orderedRoles=[...roles.filter(role=>!role.startsWith('Legal')),...roles.filter(role=>role.startsWith('Legal'))];
-  const reviewers:ApprovalReviewer[]=orderedRoles.map(role=>({role,who:approvalActor(role,contract),status:role.startsWith('Legal')?'Waiting':negotiated?(source.reviews.find(r=>r.role===role)?.approved?'Approved':'Pending'):['Business owner','Procurement'].includes(role)?'Approved':'Pending',note:negotiated?'':'Prior intake approval · demo'}));
+  const reason=negotiated?source.exceptionNote||'Agreed supplier wording · no flagged deviations':dagRoute?.ruleIds.join(' · ')||'No matching DAG rule for this classification; complete the required category and contract details before starting DAG.';
+  const routeStages=draft?dagRoute!.stages:negotiated?undefined:dagRoute!.stages;
+  const reviewers:ApprovalReviewer[]=routeStages
+    ? routeStages.flatMap(stage=>stage.roles.map(role=>({role,who:approvalActor(role,contract),step:stage.step,status:(negotiated&&source.reviews.find(r=>r.role===role)?.approved?'Approved':'Waiting') as ApprovalReviewer['status'],note:''})))
+    : roles.map(role=>({role,who:approvalActor(role,contract),step:1,status:(negotiated&&source.reviews.find(r=>r.role===role)?.approved?'Approved':'Waiting') as ApprovalReviewer['status'],note:''}));
   const contentSource=contract??draft;
   const content=contentSource?contractCopy(contentSource,prices,contract?.type??TEMPLATES.find(t=>t.id===draft?.templateId)?.type??'MSA'):undefined;
-  const allPreLegalApproved=reviewers.filter(r=>!r.role.startsWith('Legal')).every(r=>r.status==='Approved');
-  const releaseReady=negotiated?(!source.supplierReview||source.supplierReview.phase==='In DAG'):('stage' in source&&source.stage==='Approval');
-  const releasedReviewers=reviewers.map(r=>r.role.startsWith('Legal')&&releaseReady&&allPreLegalApproved?{...r,status:'Pending' as const}:r);
-  const record:ApprovalRecord={...(content?{content}:{}),id:source.id,title:source.title,supplier:source.supplier,value:source.value,entity:contract?.legalEntity??draft?.entity??'Connect Corporation (US)',owner:contract?.procurementOwner??draft?.owner??'L. Coelho',source:negotiated?'Negotiation':'Contract',status:releasedReviewers.length>0&&releasedReviewers.every(r=>r.status==='Approved')?'Approved':'In review',reason,version,phase:'Contract',legalReleaseReady:releaseReady,document,reviewers:releasedReviewers,events:[],submissions:[{version,note:negotiated?'Agreed supplier-reviewed contract':'Initial review copy · illustrative demo',phase:'Contract',document:copyApprovalDocument(document),...(content?{content:copyContractContent(content)}:{})}],signers:[]};
+  const releaseReady=negotiated||('stage' in source&&source.stage==='Approval');
+  const releasedReviewers=activateCurrentApprovalStage(reviewers,releaseReady);
+  const record:ApprovalRecord={...(content?{content}:{}),id:source.id,title:source.title,supplier:source.supplier,value:approvalValue,entity:contract?.legalEntity??draft?.entity??'Connect Corporation (US)',owner:contract?.procurementOwner??draft?.owner??'L. Coelho',source:negotiated?'Negotiation':'Contract',status:releasedReviewers.length>0&&releasedReviewers.every(r=>r.status==='Approved')?'Approved':'In review',reason,version,phase:'Contract',legalReleaseReady:releaseReady,document,reviewers:releasedReviewers,events:[],submissions:[{version,note:negotiated?'Agreed supplier-reviewed contract':'Initial review copy · illustrative demo',phase:'Contract',document:copyApprovalDocument(document),...(content?{content:copyContractContent(content)}:{})}],signers:[]};
   if (negotiated) { record.startedAt = DEMO_AS_OF; if (record.status === 'Approved') record.completedAt = DEMO_AS_OF; }
   return approvalEvent(record,record.owner,'Submitted for approval',reason);
 }
@@ -977,16 +1134,13 @@ export function approvalEvent(record:ApprovalRecord,who:string,action:string,not
   return {...record,events:[{sequence:record.events.length+1,who,action,note,version:record.version},...record.events]};
 }
 export function releaseLegalStage(record:ApprovalRecord):ApprovalRecord {
-  if(!record.legalReleaseReady)return record;
-  const earlierReviewers=record.reviewers.filter(reviewer=>!reviewer.role.startsWith('Legal'));
-  if(earlierReviewers.some(reviewer=>reviewer.status!=='Approved'))return record;
-  const reviewers=record.reviewers.map(reviewer=>reviewer.role.startsWith('Legal')&&reviewer.status==='Waiting'?{...reviewer,status:'Pending' as const}:reviewer);
-  return reviewers===record.reviewers?record:{...record,reviewers};
+  const reviewers=activateCurrentApprovalStage(record.reviewers,Boolean(record.legalReleaseReady));
+  return {...record,reviewers};
 }
 export const DEMO_APPROVAL_RECORDS=CONTRACTS.filter(c=>c.stage==='Approval').map(c=>newApprovalRecord(c));
 export function approvalDecision(record:ApprovalRecord,role:string,action:'approve'|'changes',note:string):ApprovalRecord {
   const reviewer=record.reviewers.find(r=>r.role===role);
-  if(record.status!=='In review'||!reviewer||reviewer.status!=='Pending'||record.phase==='Request'&&reviewer.role.startsWith('Legal')||action==='changes'&&!note.trim())return record;
+  if(record.status!=='In review'||!reviewer||reviewer.status!=='Pending'||record.phase==='Request'&&isLegalApprovalRole(reviewer.role)||action==='changes'&&!note.trim())return record;
   if(action==='changes')return approvalEvent({...record,status:'Changes requested',reviewers:record.reviewers.map(r=>r.role===role?{...r,status:'Changes requested' as const,note:note.trim()}:r)},reviewer.who,'Changes requested',note.trim());
   const updated=releaseLegalStage({...record,reviewers:record.reviewers.map(r=>r.role===role?{...r,status:'Approved' as const,note:note.trim()}:r)});
   const reviewers=updated.reviewers;
@@ -1003,10 +1157,11 @@ export function approvalResubmissionErrors(record:ApprovalRecord,document:Approv
 export function resubmitApproval(record:ApprovalRecord,document:ApprovalDocumentClause[],note:string):ApprovalRecord {
   if(approvalResubmissionErrors(record,document,note).length)return record;
   const version=record.version+1;
-  return approvalEvent({...record,status:'In review',startedAt:DEMO_AS_OF,completedAt:undefined,version,document:copyApprovalDocument(document),reviewers:record.reviewers.map(r=>({...r,status:r.role.startsWith('Legal')?'Waiting':'Pending',note:''})),submissions:[...record.submissions,{version,note:note.trim(),phase:record.phase??'Contract',document:copyApprovalDocument(document),...(record.content?{content:copyContractContent(record.content)}:{})}]},record.owner,'Revised document resubmitted · all reviews reset',note.trim());
+  const resetReviewers=activateCurrentApprovalStage(record.reviewers.map(r=>({...r,status:'Waiting' as const,note:''})),Boolean(record.legalReleaseReady));
+  return approvalEvent({...record,status:'In review',startedAt:DEMO_AS_OF,completedAt:undefined,version,document:copyApprovalDocument(document),reviewers:resetReviewers,submissions:[...record.submissions,{version,note:note.trim(),phase:record.phase??'Contract',document:copyApprovalDocument(document),...(record.content?{content:copyContractContent(record.content)}:{})}]},record.owner,'Revised document resubmitted · all reviews reset',note.trim());
 }
 export function approvalSignatureErrors(record:ApprovalRecord,signers:{name:string;side:string}[]):string[] {
-  return [...(record.phase!=='Contract'?['A final supplier-reviewed contract is required before signature.']:[]),...(record.status!=='Approved'||!record.reviewers.length||record.reviewers.some(r=>r.status!=='Approved')?['Every mandatory reviewer must approve the current version.']:[]),...(!record.document.length||record.document.some(c=>!c.text.trim())?['An approved document is required.']:[]),...(signers.length!==2||!signers.some(s=>s.side==='Buyer')||!signers.some(s=>s.side==='Supplier')||signers.some(s=>!s.name.trim())?['Provide buyer and supplier authorised signatories.']:[])];
+  return [...(record.phase!=='Contract'?['A final supplier-reviewed contract is required before signature.']:[]),...(record.supplierRedliningComplete===false?['Complete supplier redlining before preparing signature.']:[]),...(record.status!=='Approved'||!record.reviewers.length||record.reviewers.some(r=>r.status!=='Approved')?['Every mandatory reviewer must approve the current version.']:[]),...(!record.document.length||record.document.some(c=>!c.text.trim())?['An approved document is required.']:[]),...(signers.length!==2||!signers.some(s=>s.side==='Buyer')||!signers.some(s=>s.side==='Supplier')||signers.some(s=>!s.name.trim())?['Provide buyer and supplier authorised signatories.']:[])];
 }
 export function prepareApprovalSignature(record:ApprovalRecord,signers:{name:string;side:string}[]):ApprovalRecord {
   if(approvalSignatureErrors(record,signers).length)return record;
@@ -1016,12 +1171,16 @@ export function approvalLifecycleStage(record:ApprovalRecord):Stage {return reco
 
 /* ---------- Signature demo ---------- */
 export type SignatureStatus='Ready to send'|'Awaiting signatures'|'Declined'|'Voided'|'Executed';
-export interface SignatureSigner { id?:string;side:'Buyer'|'Supplier';name:string;email:string;status:'Pending'|'Viewed'|'Signed'|'Declined';signedAt:string|null }
+export interface SignatureSigner { id?:string;side:'Buyer'|'Supplier';name:string;email:string;role?:'Entity signatory'|'Legal';entity?:string;status:'Pending'|'Viewed'|'Signed'|'Declined';signedAt:string|null }
+export interface SignatureFieldPlacement {
+  id:string;recipientId:string;recipientName:string;type:'SignHere'|'InitialHere'|'DateSigned';
+  page:'signature-page';x:number;y:number;width:number;height:number;required:boolean;
+}
 export interface SignaturePacket {
   id:string;contractId:string;title:string;supplier:string;entity:string;owner:string;value:number;
   version:number;attempt:number;status:SignatureStatus;approvalSource:'Seeded approved packet'|'Approval record';
   content?: ContractCopy;
-  document:ApprovalDocumentClause[];signers:SignatureSigner[];routing:'Parallel'|'Supplier first'|'Sequential';
+  document:ApprovalDocumentClause[];signers:SignatureSigner[];fieldPlacements?:SignatureFieldPlacement[];routing:'Parallel'|'Supplier first'|'Sequential';
   message:string;sentAt:string|null;executionDate:string|null;
   events:{sequence:number;at:string;who:string;action:string;note:string}[];
 }
@@ -1035,10 +1194,13 @@ export function newSignaturePacket(record:ApprovalRecord,attempt=1):SignaturePac
   const packet:SignaturePacket={...(record.content?{content:copyContractContent(record.content)}:{}),id:`ENV-${record.id}-${attempt}`,contractId:record.id,title:record.title,supplier:record.supplier,entity:record.entity,owner:record.owner,value:record.value,version:record.version,attempt,status:'Ready to send',approvalSource:'Approval record',document:copyApprovalDocument(record.document),signers,routing:'Supplier first',message:'Please review and sign the approved agreement.',sentAt:null,executionDate:null,events:[]};
   return signatureEvent(packet,record.owner,'Packet prepared',`Approved v${record.version} · simulated e-signature only`);
 }
+const signaturePlacementSource = SIGNATURES[0]?.contract;
 export const DEMO_SIGNATURE_PACKETS:SignaturePacket[]=SIGNATURES.map(({contract:c,sent,signers},i)=>{
-  const packet:SignaturePacket={id:`ENV-${c.id}-1`,contractId:c.id,title:c.title,supplier:c.supplier,entity:c.legalEntity,owner:c.procurementOwner,value:c.value,version:c.version,attempt:1,status:'Awaiting signatures',approvalSource:'Seeded approved packet',document:draftTemplateClauses(c.type).map(d=>({id:d.id,name:d.name,text:d.text,risk:null})),signers:signers.map(s=>({side:s.side==='Buyer'?'Buyer':'Supplier',name:s.name,email:s.side==='Buyer'?`buyer${i+1}@example.com`:`supplier${i+1}@example.com`,status:s.status==='signed'?'Signed':s.status==='viewed'?'Viewed':'Pending',signedAt:s.status==='signed'?sent:null})),routing:'Parallel',message:'Please sign the approved agreement · illustrative packet.',sentAt:sent,executionDate:null,events:[]};
+  const packet:SignaturePacket={id:`ENV-${c.id}-1`,contractId:c.id,title:c.title,supplier:c.supplier,entity:c.legalEntity,owner:c.procurementOwner,value:c.value,version:c.version,attempt:1,status:'Awaiting signatures',approvalSource:'Seeded approved packet',content:contractCopy(c,[],c.type),document:draftTemplateClauses(c.type).map(d=>({id:d.id,name:d.name,text:d.text,risk:null})),signers:signers.map(s=>({side:s.side==='Buyer'?'Buyer':'Supplier',name:s.name,email:s.side==='Buyer'?`buyer${i+1}@example.com`:`supplier${i+1}@example.com`,status:s.status==='signed'?'Signed':s.status==='viewed'?'Viewed':'Pending',signedAt:s.status==='signed'?sent:null})),routing:'Parallel',message:'Please sign the approved agreement · illustrative packet.',sentAt:sent,executionDate:null,events:[]};
   return signatureEvent(packet,c.procurementOwner,'Packet sent · seeded simulation',`Sent ${sent} · approvals assumed complete for this sample packet`);
-});
+}).concat([{
+  id:'ENV-SIGNATURE-PLACEMENT-DEMO-1',contractId:'SIGNATURE-PLACEMENT-DEMO',title:signaturePlacementSource?.title??'Signature placement demo',supplier:signaturePlacementSource?.supplier??'Wayne Packaging',entity:signaturePlacementSource?.legalEntity??'Brazil · BEES operating entity (prototype)',owner:signaturePlacementSource?.procurementOwner??'L. Coelho',value:signaturePlacementSource?.value??1000,version:signaturePlacementSource?.version??1,attempt:1,status:'Ready to send',approvalSource:'Seeded approved packet',...(signaturePlacementSource?{content:contractCopy(signaturePlacementSource,[],signaturePlacementSource.type)}:{}),document:draftTemplateClauses(signaturePlacementSource?.type??'MSA').map(d=>({id:d.id,name:d.name,text:d.text,risk:null})),signers:[{id:'supplier-signer',side:'Supplier',name:`${signaturePlacementSource?.supplier??'Wayne Packaging'} – authorised signatory`,email:'supplier1@example.com',status:'Pending',signedAt:null},{id:'buyer-signer',side:'Buyer',name:signaturePlacementSource?.legalEntity??'L. Coelho',email:'',status:'Pending',signedAt:null}],routing:'Supplier first',message:'Signature configuration test only. No email will be sent.',sentAt:null,executionDate:null,events:[{sequence:1,at:DEMO_AS_OF,who:signaturePlacementSource?.procurementOwner??'L. Coelho',action:'Test packet prepared',note:'Demo only · ready for visual field placement'}]
+}]);
 export function signatureApprovalValid(packet:SignaturePacket,approval?:ApprovalRecord):boolean {
   if(packet.approvalSource==='Seeded approved packet')return !approval;
   return Boolean(approval&&approval.status==='Ready for signature'&&approval.version===packet.version&&approval.reviewers.length&&approval.reviewers.every(r=>r.status==='Approved')&&JSON.stringify(approval.content)===JSON.stringify(packet.content)&&approval.title===packet.title&&approval.supplier===packet.supplier&&approval.entity===packet.entity&&approval.value===packet.value&&approval.document.length===packet.document.length&&approval.document.every((d,i)=>d.id===packet.document[i]?.id&&d.text===packet.document[i]?.text));
@@ -1046,7 +1208,7 @@ export function signatureApprovalValid(packet:SignaturePacket,approval?:Approval
 export function signatureSendErrors(packet:SignaturePacket,approval?:ApprovalRecord):string[] {
   const emails=packet.signers.map(s=>s.email.trim().toLowerCase());
   const supplierSigners=packet.signers.filter(s=>s.side==='Supplier');
-  return [...(packet.status!=='Ready to send'?['Only a prepared packet can be sent.']:[]),...(!signatureApprovalValid(packet,approval)?['Current document approval is required before sending.']:[]),...(!packet.document.length||packet.document.some(c=>!c.text.trim())?['The approved document cannot be blank.']:[]),...(packet.signers.filter(s=>s.side==='Buyer').length!==1||!supplierSigners.length||packet.signers.some(s=>!s.name.trim()||!/^\S+@\S+\.\S+$/.test(s.email.trim()))?['Choose one buyer and at least one supplier signatory with valid contact details.']:[]),...(new Set(emails).size!==emails.length?['Each signer must use a different email address.']:[]),...(!packet.message.trim()?['Add a message to the signers.']:[])];
+  return [...(packet.status!=='Ready to send'?['Only a prepared packet can be sent.']:[]),...(!signatureApprovalValid(packet,approval)?['Current document approval is required before sending.']:[]),...(!packet.document.length||packet.document.some(c=>!c.text.trim())?['The approved document cannot be blank.']:[]),...(!packet.signers.some(s=>s.side==='Buyer')||!supplierSigners.length||packet.signers.some(s=>!s.name.trim()||!/^\S+@\S+\.\S+$/.test(s.email.trim()))?['Choose at least one entity signatory and one supplier signatory with valid contact details.']:[]),...(new Set(emails).size!==emails.length?['Each signer must use a different email address.']:[]),...(!packet.message.trim()?['Add a message to the signers.']:[])];
 }
 export function sendSignaturePacket(packet:SignaturePacket,approval?:ApprovalRecord):SignaturePacket {
   if(signatureSendErrors(packet,approval).length)return packet;
@@ -1096,7 +1258,7 @@ export function signaturePacketText(packet:SignaturePacket,kind:'document'|'cert
 }
 export function signatureContractOverlay(contract:Contract,packets:SignaturePacket[]):Contract {
   const executed=packets.find(p=>p.contractId===contract.id&&p.status==='Executed');
-  return executed?{...contract,stage:'Active',executionDate:executed.executionDate,version:executed.version}:contract;
+  return executed?{...contract,stage:'Active',executionDate:executed.executionDate,version:executed.version,extensionOption:executed.content?.extensionOption??contract.extensionOption??false,extensionDurationDefined:executed.content?.extensionDurationDefined??contract.extensionDurationDefined??false,extensionMonths:executed.content?.extensionMonths??contract.extensionMonths??null}:contract;
 }
 
 /* ---------- Repository demo ---------- */
@@ -1105,6 +1267,7 @@ export interface RepositoryFile { id:string; kind:'Agreement'|'Schedule'|'Suppor
 export interface RepositoryAmendment { id:string; title:string; reason:string; effectiveDate:string; status:'Draft'|'In review'|'Reviewed'; events:string[] }
 export interface RepositoryState {
   id:string; owner:string; businessUnit:string; costCenter:string; confidentiality:'Internal'|'Confidential'; tags:string; notes:string;
+  reminders?: ContractReminder[];
   supportingDocuments?: NonNullable<AuthoringDraft['supportingDocuments']>;
   archived:boolean; archiveReason:string; files:RepositoryFile[]; amendments:RepositoryAmendment[]; activity:string[];
   workflowWithdrawal?: { at:string; reason:string };
@@ -1262,7 +1425,9 @@ export function newRenewal(c:Contract):RenewalRecord {
 }
 export const DEMO_RENEWALS = CONTRACTS.filter(c=>['Active','Renewal'].includes(c.stage)).map(newRenewal);
 export function renewalAssessmentErrors(c:Contract,a:RenewalAssessment):string[] {
-  return [...(!['Active','Renewal'].includes(c.stage)?['An active executed agreement is required.']:[]),...(!a.owner.trim()||!RENEWAL_DECISIONS.some(d=>d===a.decision)?['Assign an owner and choose renew, renegotiate or exit.']:[]),...(!a.rationale.trim()||!a.performance.trim()||!a.continuity.trim()?['Complete the rationale, performance assessment and supply-continuity plan.']:[]),...(a.decision!=='Exit'&&(!a.sourcingPlan.trim()||!Number.isFinite(Number(a.proposedValue))||!a.proposedValue.trim()||Number(a.proposedValue)<0||!/^\d+$/.test(a.termMonths)||Number(a.termMonths)<1)?['Enter a Sourcing Plan reference, non-negative proposed value and positive whole-month term.']:[]),...(a.decision==='Exit'&&c.autoRenew&&renewalNotice(c).days<0&&!a.lateNoticeException.trim()?['The non-renewal notice deadline has passed; record a Legal exception and supplier agreement plan.']:[])];
+  const proposedSpend=a.decision==='Exit'?c.value:Number(a.proposedValue);
+  const missingDagRule=Boolean(a.decision)&&dagRolesForContract(c,proposedSpend).roles.length===0;
+  return [...(!['Active','Renewal'].includes(c.stage)?['An active executed agreement is required.']:[]),...(!a.owner.trim()||!RENEWAL_DECISIONS.some(d=>d===a.decision)?['Assign an owner and choose renew, renegotiate or exit.']:[]),...(!a.rationale.trim()||!a.performance.trim()||!a.continuity.trim()?['Complete the rationale, performance assessment and supply-continuity plan.']:[]),...(a.decision!=='Exit'&&(!a.sourcingPlan.trim()||!Number.isFinite(Number(a.proposedValue))||!a.proposedValue.trim()||Number(a.proposedValue)<0||!/^\d+$/.test(a.termMonths)||Number(a.termMonths)<1)?['Enter a Sourcing Plan reference, non-negative proposed value and positive whole-month term.']:[]),...(a.decision==='Exit'&&c.autoRenew&&renewalNotice(c).days<0&&!a.lateNoticeException.trim()?['The non-renewal notice deadline has passed; record a Legal exception and supplier agreement plan.']:[]),...(missingDagRule?['No matching DAG rule is available for this contract classification.']:[])];
 }
 export function saveRenewalAssessment(r:RenewalRecord,a:RenewalAssessment):RenewalRecord {
   if(!['Not started','Assessment','Changes requested'].includes(r.status))return r;
@@ -1271,7 +1436,8 @@ export function saveRenewalAssessment(r:RenewalRecord,a:RenewalAssessment):Renew
 }
 export function submitRenewal(r:RenewalRecord,c:Contract):RenewalRecord {
   if(!['Assessment','Changes requested'].includes(r.status)||renewalAssessmentErrors(c,r.assessment).length)return r;
-  const roles=[...new Set(['Procurement','Business',...approvalRoute({value:r.assessment.decision==='Exit'?c.value:Number(r.assessment.proposedValue),data:c.gdpr,critical:c.risk==='high',supplierPaper:c.documentOrigin==='Supplier paper'}),...(r.assessment.decision==='Exit'?['Legal']:[])])];
+  const roles=dagRolesForContract(c,r.assessment.decision==='Exit'?c.value:Number(r.assessment.proposedValue)).roles;
+  if(!roles.length)return r;
   const version=r.version+1;
   return renewalEvent({...r,status:'In review',version,reviews:roles.map(role=>({role,status:'Pending',note:''})),snapshots:[...r.snapshots,{version,assessment:structuredClone(r.assessment),at:DEMO_AS_OF}]},'Decision submitted',`v${version}`);
 }

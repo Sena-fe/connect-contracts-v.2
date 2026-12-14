@@ -15,6 +15,7 @@ export function renewalWorkspaceErrors(r:RenewalRecord,c:Contract):string[] {
   const errors=renewalAssessmentErrors(c,r.assessment);
   if(r.baseVersion!==undefined&&r.baseVersion!==c.version)errors.push('Contract version changed. Refresh the proposal before submitting again.');
   if(r.assessment.decision==='Exit')return errors;
+  if(c.extensionOption&&c.extensionDurationDefined&&c.extensionMonths!=null&&Number(r.assessment.termMonths)>c.extensionMonths)errors.push(`The proposed extension exceeds the contract's maximum of ${c.extensionMonths} months.`);
   const t=renewalTerms(c,r);
   if(!validDate(t.end)||t.end<=c.end||t.start!==c.start)errors.push('The renewed end date must extend the current term; the original start date stays unchanged.');
   if(![t.value,t.paymentTerms,t.noticeDays,t.terminationNoticeDays,t.renewalTermMonths].every(n=>Number.isFinite(n)&&n>=0)||!Number.isInteger(t.renewalTermMonths)||t.renewalTermMonths<1||t.renewalTermMonths>1200)errors.push('Enter non-negative commercial values and a whole-month renewal term from 1 to 1,200.');

@@ -9,7 +9,7 @@ export function saveSupplierChange(session: NegotiationSession, input: Omit<Supp
   const current = review.changes.find(change => change.id === id);
   const otherChanges = review.changes.filter(change => change.round === review.round && change.clauseId === input.clauseId && change.reviewerId !== input.reviewerId && !['Accepted', 'Rejected', 'Confirmed'].includes(change.status));
   const conflict = otherChanges.some(change => change.kind !== input.kind || change.proposed.trim() !== input.proposed.trim());
-  const nextChange: SupplierReviewChange = { ...input, id, round: review.round, status: conflict ? 'Conflict' : 'Needs buyer' };
+  const nextChange: SupplierReviewChange = { ...input, ...(current?.sourceWordImportId?{sourceWordImportId:current.sourceWordImportId}:{}), ...(current?.sourceWordChangeId?{sourceWordChangeId:current.sourceWordChangeId}:{}), ...(current?.structuredField?{structuredField:current.structuredField}:{}), id, round: review.round, status: conflict ? 'Conflict' : 'Needs buyer' };
   const changes = current ? review.changes.map(change => change.id === id ? nextChange : conflict && otherChanges.some(other => other.id === change.id) ? { ...change, status: 'Conflict' as const } : change) : [...review.changes.map(change => conflict && otherChanges.some(other => other.id === change.id) ? { ...change, status: 'Conflict' as const } : change), nextChange];
   const recipients = review.recipients.map(person => person.id === input.reviewerId ? { ...person, status: 'Reviewing' as const } : person);
   return withReview(session, { ...review, phase: review.phase === 'Legal review' ? 'Legal review' : 'Supplier review', closed: false, recipients, changes, activity: [`${input.reviewerName} saved a ${input.kind.toLowerCase()} proposal · round ${review.round}`, ...review.activity] });
@@ -139,7 +139,7 @@ export function supplierReviewCanGoToDag(session: NegotiationSession): boolean {
   const review = session.supplierReview;
   if (!review?.inviteActive || review.phase === 'In DAG') return false;
   if (!review.recipients.length || !review.recipients.every(person => person.status === 'Submitted')) return false;
-  return review.changes.every(change => ['Accepted', 'Confirmed', 'Superseded'].includes(change.status));
+  return review.changes.every(change => ['Accepted', 'Confirmed', 'Superseded', 'Reviewed'].includes(change.status));
 }
 
 export function supplierReviewReadyForDag(session: NegotiationSession): NegotiationSession {

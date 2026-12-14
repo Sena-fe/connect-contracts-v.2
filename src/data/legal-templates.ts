@@ -1,4 +1,8 @@
-export type QuestionType = "Yes / no" | "Single choice" | "Multiple choice";
+import { PROCUREMENT_CATEGORY_PACKAGES } from "@/data/dag-reference-data";
+import { CLAUSES, SETUP_AI_CLAUSE, SETUP_PERSONAL_DATA_CLAUSE, TEMPLATE_CLAUSE_NAMES, type DraftClause } from "@/data/contracts";
+import type { LibraryClause } from "@/data/contracts";
+
+export type QuestionType = "Yes / no" | "Multiple choice" | "Checkboxes" | "Dropdown";
 export type ClauseWording = "Standard" | "Option A" | "Option B";
 export type ClauseAction = "Include" | "Remove";
 
@@ -39,93 +43,188 @@ export type TemplateClauseRule = {
 };
 
 export type PublishedLegalTemplate = {
+  id?: string;
+  name?: string;
   version: number;
   configured: boolean;
   categories: string[];
   zones: string[];
+  collaborationModels?: string[];
+  buyerLegalEntities?: string[];
   questions: ExtraQuestion[];
   clauses: TemplateClauseRule[];
 };
 
-const storageKey = (type: string) => `connect-legal-template-demo-v2:${type}`;
+const storageKey = (type: string) => `connect-legal-template-demo-v3:${type}`;
+const legacyStorageKey = (type: string) => `connect-legal-template-demo-v2:${type}`;
+export const LEGAL_TEMPLATES_UPDATED_EVENT = "connect:legal-templates-updated";
 
-export const DEFAULT_LEGAL_TEMPLATE: PublishedLegalTemplate = {
-  version: 3,
-  configured: false,
-  categories: [],
-  zones: [],
-  questions: [{
+const msaQuestions: ExtraQuestion[] = [{
     id: "ai-use",
     label: "Will the supplier use AI to deliver this service?",
     type: "Yes / no",
     required: true,
     options: [],
-    effectsEnabled: false,
-    clauseEffects: [],
+    effectsEnabled: true,
+    clauseEffects: [{ id: "effect-ai-use", answer: "Yes", clauseId: SETUP_AI_CLAUSE.id, action: "Include", wording: "Standard", priority: 10 }],
   }, {
     id: "personal-data",
     label: "Will the supplier process personal data?",
     type: "Yes / no",
     required: true,
     options: [],
-    effectsEnabled: false,
-    clauseEffects: [],
-  }],
-  clauses: [],
-};
+    effectsEnabled: true,
+    clauseEffects: [{ id: "effect-personal-data", answer: "Yes", clauseId: SETUP_PERSONAL_DATA_CLAUSE.id, action: "Include", wording: "Standard", priority: 10 }],
+  }];
+
+function canonicalContractType(type: string) {
+  if (type.toLowerCase().replace(/[\s-]/g, "") === "shortterm") return "Short-term";
+  return type;
+}
+
+function defaultLegalTemplate(type: string): PublishedLegalTemplate {
+  const canonicalType = canonicalContractType(type);
+  const defaultClauseNames = TEMPLATE_CLAUSE_NAMES[canonicalType] ?? [];
+  const clauses = defaultClauseNames.flatMap((name, index) => {
+    const clause = CLAUSES.find(item => item.name === name);
+    return clause ? [{ id: `template-${clause.id}`, libraryClauseId: clause.id, appliesWhen: { field: "Always" as const }, priority: index + 1 }] : [];
+  });
+  const safeId = type.toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return {
+    id: `TPL-${safeId}-ALL`,
+    name: `${type} · All scopes`,
+    version: type === "MSA" ? 3 : 1,
+    configured: true,
+    categories: [],
+    zones: [],
+    collaborationModels: [],
+    buyerLegalEntities: [],
+    questions: type === "MSA" ? msaQuestions : [],
+    clauses,
+  };
+}
+
+export const DEFAULT_LEGAL_TEMPLATE: PublishedLegalTemplate = defaultLegalTemplate("MSA");
 
 const emptyTemplate = (): PublishedLegalTemplate => ({
   version: 1,
   configured: false,
   categories: [],
   zones: [],
+  collaborationModels: [],
+  buyerLegalEntities: [],
   questions: [],
   clauses: [],
 });
 
 export function readLegalTemplates(type: string): PublishedLegalTemplate[] {
-  const fallback = type === "MSA" ? DEFAULT_LEGAL_TEMPLATE : emptyTemplate();
+  const fallback = defaultLegalTemplate(type);
   if (typeof window === "undefined") return [fallback];
   try {
-    const raw = window.sessionStorage.getItem(storageKey(type));
+    const currentRaw = window.localStorage.getItem(storageKey(type)) ?? window.sessionStorage.getItem(storageKey(type));
+    const raw = currentRaw ?? window.localStorage.getItem(legacyStorageKey(type)) ?? window.sessionStorage.getItem(legacyStorageKey(type));
     if (!raw) return [fallback];
+    const legacySchema = !currentRaw;
     const value = JSON.parse(raw) as PublishedLegalTemplate | PublishedLegalTemplate[];
     const templates = (Array.isArray(value) ? value : [{ ...value, zones: value.zones.includes("group:GLOBAL") ? [] : value.zones }]).map(template => ({
       ...template,
-      questions: template.questions.map(question => ["Yes / no", "Single choice", "Multiple choice"].includes(question.type)
-        ? question
-        : { ...question, type: "Yes / no" as const, options: [], effectsEnabled: false, clauseEffects: [] }),
+      questions: (template.questions ?? []).map(question => {
+        const savedType = String(question.type ?? "Yes / no");
+        const normalizedType: QuestionType = legacySchema && savedType === "Single choice" ? "Multiple choice"
+          : legacySchema && savedType === "Multiple choice" ? "Checkboxes"
+            : ["Yes / no", "Multiple choice", "Checkboxes", "Dropdown"].includes(savedType) ? savedType as QuestionType : "Yes / no";
+        return { ...question, type: normalizedType, required: true, options: normalizedType === "Yes / no" ? [] : question.options ?? [], showWhen: undefined };
+      }),
+      clauses: template.clauses ?? [],
     }));
-    return templates.length ? templates : [fallback];
+    if (!templates.length) return [fallback];
+    const hasGlobal = templates.some(template => !template.categories.length && !template.zones.length && !template.collaborationModels?.length && !template.buyerLegalEntities?.length);
+    if (!hasGlobal) return [fallback, ...templates];
+    const global = templates.find(template => !template.categories.length && !template.zones.length && !template.collaborationModels?.length && !template.buyerLegalEntities?.length)!;
+    if (!global.clauses.length && global.version <= fallback.version) {
+      return templates.map(template => template === global ? { ...template, clauses: fallback.clauses } : template);
+    }
+    return templates;
   } catch {
     return [fallback];
   }
 }
 
-const scoreScope = (template: PublishedLegalTemplate, category: string, subcategory: string, zone: string, country: string) => {
-  const categoryMatch = !template.categories.length || template.categories.includes(`group:${category}`) || template.categories.includes(`item:${category}:${subcategory}`);
-  const zoneMatch = !template.zones.length || template.zones.includes("group:GLOBAL") || template.zones.includes(`group:${zone}`) || template.zones.includes(`item:${zone}:${country}`);
-  if (!categoryMatch || !zoneMatch) return -1;
-  const zoneSpecific = template.zones.filter(value => value !== "group:GLOBAL");
-  return (template.categories.length ? 1 : 0) + (zoneSpecific.length ? 1 : 0) + (template.categories.some(value => value.startsWith("item:")) ? 1 : 0) + (zoneSpecific.some(value => value.startsWith("item:")) ? 1 : 0);
-};
-
-export function readLegalTemplate(type: string, category = "", subcategory = "", zone = "", country = ""): PublishedLegalTemplate {
-  const templates = readLegalTemplates(type);
-  if (!category && !zone) return templates.find(template => !template.categories.length && (!template.zones.length || template.zones.includes("group:GLOBAL"))) ?? templates[0]!;
-  return [...templates].sort((left, right) => scoreScope(right, category, subcategory, zone, country) - scoreScope(left, category, subcategory, zone, country))[0] ?? templates[0]!;
+const questionAnswerSeparator = "\u001f";
+export function legalQuestionAnswerValues(value: string | undefined, type: QuestionType) {
+  if (!value) return [];
+  if (type !== "Checkboxes") return [value];
+  return value.includes(questionAnswerSeparator)
+    ? value.split(questionAnswerSeparator).filter(Boolean)
+    : value.split(", ").filter(Boolean);
 }
 
-export function findLegalTemplate(type: string, categories: string[], zones: string[]): PublishedLegalTemplate | undefined {
-  return readLegalTemplates(type).find(template => [...template.categories].sort().join("|") === [...categories].sort().join("|") && [...template.zones].sort().join("|") === [...zones].sort().join("|"));
+export function serializeLegalQuestionAnswer(values: string[], type: QuestionType) {
+  return type === "Checkboxes" ? values.join(questionAnswerSeparator) : values[0] ?? "";
+}
+
+export function legalTemplateDraftClauses(template: PublishedLegalTemplate, library: LibraryClause[]): DraftClause[] {
+  const conditionalIds = new Set(template.questions.filter(question => question.effectsEnabled)
+    .flatMap(question => question.clauseEffects.map(effect => effect.clauseId)).filter(Boolean));
+  return template.clauses.filter(rule => rule.appliesWhen.field === "Always" && (!conditionalIds.has(rule.libraryClauseId) || rule.mandatory))
+    .flatMap(rule => {
+      const clause = library.find(item => item.id === rule.libraryClauseId);
+      return clause ? [{ id: clause.id, name: clause.name, text: clause.standard, position: "Standard" as const, comments: [] }] : [];
+    });
+}
+
+const categoryScopeScore = (value: string, family: string, category: string, subcategory: string) => {
+  if (value === `group:${family}`) return 1;
+  if (value === `item:${family}:${category}`) return 2;
+  if (value === `item:${family}:${category}::${subcategory}`) return 3;
+  return 0;
+};
+
+function scopeScore(template: PublishedLegalTemplate, family: string, category: string, subcategory: string, zone: string, country: string, model: string, buyerLegalEntities: string[]) {
+  const categoryScores = template.categories.map(value => categoryScopeScore(value, family, category, subcategory));
+  if (template.categories.length && categoryScores.every(score => score === 0)) return -1;
+  const zoneScores = template.zones.map(value => value === "group:GLOBAL" || value === `group:${zone}` ? 1 : value === `item:${zone}:${country}` ? 2 : 0);
+  if (template.zones.length && zoneScores.every(score => score === 0)) return -1;
+  if (template.collaborationModels?.length && !template.collaborationModels.some(value => value.toLocaleLowerCase() === model.toLocaleLowerCase())) return -1;
+  if (template.buyerLegalEntities?.length && !template.buyerLegalEntities.some(value => buyerLegalEntities.some(entity => entity.toLocaleLowerCase() === value.toLocaleLowerCase()))) return -1;
+  return Math.max(0, ...categoryScores) * 10 + (template.buyerLegalEntities?.length ? 4 : 0) + Math.max(0, ...zoneScores) * 2 + (template.collaborationModels?.length ? 1 : 0);
+}
+
+export function legalTemplateAppliesTo(template: PublishedLegalTemplate, category = "", subcategory = "", zone = "", country = "", model = "", buyerLegalEntities: string[] = []) {
+  const family = PROCUREMENT_CATEGORY_PACKAGES.find(item => item.package === category)?.family ?? "";
+  return scopeScore(template, family, category, subcategory, zone, country, model, buyerLegalEntities) >= 0;
+}
+
+export function readLegalTemplate(type: string, category = "", subcategory = "", zone = "", country = "", model = "", buyerLegalEntities: string[] = []): PublishedLegalTemplate {
+  const templates = readLegalTemplates(type);
+  if (!category && !zone && !model && !buyerLegalEntities.length) return templates.find(template => !template.categories.length && !template.zones.length && !template.collaborationModels?.length && !template.buyerLegalEntities?.length) ?? templates[0]!;
+  const family = PROCUREMENT_CATEGORY_PACKAGES.find(item => item.package === category)?.family ?? "";
+  const matches = templates.map(template => ({ template, score: scopeScore(template, family, category, subcategory, zone, country, model, buyerLegalEntities) }))
+    .filter(item => item.score >= 0).sort((left, right) => left.score - right.score);
+  if (!matches.length) return templates.find(template => !template.categories.length && !template.zones.length && !template.collaborationModels?.length && !template.buyerLegalEntities?.length) ?? (type === "MSA" ? DEFAULT_LEGAL_TEMPLATE : emptyTemplate());
+  const questions = new Map<string, ExtraQuestion>();
+  const clauses = new Map<string, TemplateClauseRule>();
+  for (const { template } of matches) {
+    template.questions.forEach(question => questions.set(question.id, question));
+    template.clauses.forEach(rule => clauses.set(`${rule.libraryClauseId}:${rule.appliesWhen.field}:${rule.appliesWhen.value ?? ""}:${rule.appliesWhen.questionId ?? ""}:${rule.appliesWhen.answer ?? ""}`, rule));
+  }
+  const specific = matches.at(-1)!.template;
+  return { ...specific, version: Math.max(...matches.map(item => item.template.version)), configured: matches.some(item => item.template.configured), questions: [...questions.values()], clauses: [...clauses.values()] };
+}
+
+export function findLegalTemplate(type: string, categories: string[], zones: string[], collaborationModels: string[] = [], buyerLegalEntities: string[] = []): PublishedLegalTemplate | undefined {
+  return readLegalTemplates(type).find(template => [...template.categories].sort().join("|") === [...categories].sort().join("|") && [...template.zones].sort().join("|") === [...zones].sort().join("|") && [...(template.collaborationModels ?? [])].sort().join("|") === [...collaborationModels].sort().join("|") && [...(template.buyerLegalEntities ?? [])].sort().join("|") === [...buyerLegalEntities].sort().join("|"));
 }
 
 export function publishLegalTemplate(type: string, template: PublishedLegalTemplate) {
   if (typeof window === "undefined") return;
   const templates = readLegalTemplates(type);
-  const index = templates.findIndex(item => [...item.categories].sort().join("|") === [...template.categories].sort().join("|") && [...item.zones].sort().join("|") === [...template.zones].sort().join("|"));
+  const index = templates.findIndex(item => [...item.categories].sort().join("|") === [...template.categories].sort().join("|") && [...item.zones].sort().join("|") === [...template.zones].sort().join("|") && [...(item.collaborationModels ?? [])].sort().join("|") === [...(template.collaborationModels ?? [])].sort().join("|") && [...(item.buyerLegalEntities ?? [])].sort().join("|") === [...(template.buyerLegalEntities ?? [])].sort().join("|"));
   const next = [...templates];
   if (index < 0) next.push(template);
   else next[index] = template;
-  window.sessionStorage.setItem(storageKey(type), JSON.stringify(next));
+  const raw = JSON.stringify(next);
+  try { window.localStorage.setItem(storageKey(type), raw); }
+  catch { window.sessionStorage.setItem(storageKey(type), raw); }
+  window.dispatchEvent(new CustomEvent(LEGAL_TEMPLATES_UPDATED_EVENT, { detail: { type } }));
 }

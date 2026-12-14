@@ -4,8 +4,8 @@ import type { PaymentTiers } from '@/lib/contract-extras';
 /** Commercial content belongs to the reviewed version, never to live repository prices. */
 export interface ContractCopy {
   type: string; start: string; end: string; currency: string; law: string;
-  paymentDays: string; scope: string; parentId: string; paymentTiers?: PaymentTiers;
-  prices: MaterialPrice[];
+  paymentDays: string; scope: string; parentId: string; paymentTiers?: PaymentTiers; extensionOption?: boolean; extensionDurationDefined?: boolean; extensionMonths?: number | null;
+  prices: MaterialPrice[]; legalEntities?: string[];
 }
 export function copyContractContent(copy: ContractCopy): ContractCopy {
   return structuredClone(copy);
@@ -16,7 +16,11 @@ export function contractCopy(source: Contract | AuthoringDraft, prices: Material
     law: source.law, paymentDays: draft ? source.paymentDays : String(source.paymentTerms),
     scope: draft ? source.scope : '', parentId: source.parentId ?? '',
     ...(draft && source.paymentTiers ? { paymentTiers: source.paymentTiers } : {}),
+    ...(draft ? { extensionOption: source.extensionOption ?? false, extensionDurationDefined: source.extensionDurationDefined ?? false, extensionMonths: source.extensionMonths ?? null } : {}),
     prices: prices.filter(p => p.agreementId === source.id),
+    legalEntities: draft
+      ? ((source as AuthoringDraft).legalEntities ?? ((source as AuthoringDraft).entity ? [(source as AuthoringDraft).entity] : []))
+      : [(source as Contract).legalEntity],
   });
 }
 export function contractCopyText(copy?: ContractCopy): string {

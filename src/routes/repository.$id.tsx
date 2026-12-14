@@ -1,9 +1,10 @@
+import { NativeSelect } from "@/components/ui/select";
 import { HandshakeLoader } from '@/components/connect/HandshakeLoader';
 import { usePersona } from "@/components/connect/PersonaContext";
 import { SUPPLIER_ORG } from "@/lib/personas";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useRef } from "react";
-import { Download, Upload, Archive, FileText, FilePlus2, Copy, Sparkles, ArrowLeft, MoreHorizontal, PenTool, Zap, CalendarDays, Columns3 } from "lucide-react";
+import { Download, Upload, Archive, FileText, FilePlus2, Copy, Sparkles, ArrowLeft, MoreHorizontal, PenTool, Zap, Columns3 } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +13,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { IdentityAvatar } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { ContractAuditWorkspace } from "@/components/connect/workspaces/ContractAuditWorkspace";
@@ -21,6 +22,9 @@ import { ContractDocument } from "@/components/connect/ContractDocument";
 import { ContractJourney } from "@/components/connect/ContractJourney";
 import { CloseOutCard } from "@/components/connect/CloseOutCard";
 import { ContractOaSummary, ContractOutlineAgreements } from "@/components/connect/OutlineAgreements";
+import { UpcomingMilestonesCard, type UpcomingMilestone } from "@/components/connect/UpcomingMilestonesCard";
+import { ContractRemindersManager } from "@/components/connect/ContractRemindersManager";
+import { createDefaultExpirationReminder, reminderFromField, remindersFromClauses } from "@/lib/contract-reminders";
 import {
   PageHeader,
   Pill,
@@ -51,8 +55,10 @@ import {
   type RepositoryRow,
   type RepositoryState,
   DEMO_AS_OF,
+  type DraftClause,
 } from "@/data/contracts";
 import { toast } from "sonner";
+import { newRelatedContractDraft } from "@/lib/contract-creation-start";
 export const Route = createFileRoute("/repository/$id")({
   head: ({ params }) => {
     const title = CONTRACTS.find((c) => c.id === params.id)?.title ?? `Record ${params.id}`;
@@ -85,6 +91,14 @@ function download(name: string, text: string, dataUrl = "") {
   if (!dataUrl) URL.revokeObjectURL(url);
 }
 const dateLabel = (date: string) => date ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`)) : "Not set";
+function reminderOffsetDate(dateValue: string, amount: number, unit: "days" | "weeks" | "months") {
+  if (!dateValue) return "";
+  const date = new Date(`${dateValue}T12:00:00Z`);
+  if (unit === "days") date.setUTCDate(date.getUTCDate() - amount);
+  else if (unit === "weeks") date.setUTCDate(date.getUTCDate() - amount * 7);
+  else { const day = date.getUTCDate(); date.setUTCDate(1); date.setUTCMonth(date.getUTCMonth() - amount); date.setUTCDate(Math.min(day, new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate())); }
+  return date.toISOString().slice(0, 10);
+}
 const shortMoney = (value: number, currency: string) => new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 }).format(value);
 const exactMoney = (value: number, currency: string) => new Intl.NumberFormat("en-US", { style: "currency", currency, currencyDisplay: "code", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 function Detail() {
@@ -114,7 +128,22 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
   const state = repositoryRecords.find((r) => r.id === row.id) ?? newRepositoryState(row);
   const c = row.contract;
   const packet = signaturePackets.find((p) => p.contractId === row.id && p.status === "Executed");
-  const sourceClauses = row.draft?.clauses?.length ? row.draft.clauses : packet?.document ?? [];
+  const sourceClauses: DraftClause[] = row.draft?.clauses?.length
+    ? row.draft.clauses
+    : packet?.document.map(clause => ({ id: clause.id, name: clause.name, text: clause.text, position: "Custom" as const, comments: [] })) ?? [];
+  const [contractReminders, setContractReminders] = useState(() => {
+    if (!["Active", "Renewal"].includes(row.stage)) return state.reminders ?? [];
+    if (state.reminders?.some(reminder => reminder.kind === 'expiration')) return state.reminders;
+    const expiration = createDefaultExpirationReminder(row.owner, row.draft?.contractEditors ?? []);
+    expiration.date = row.end;
+    const editors = row.draft?.contractEditors ?? [];
+    const additionalReminders = state.reminders ?? [
+      ...(row.draft?.spendAlert ? [reminderFromField('spend', row.draft.spendAlert, row.owner, editors)] : []),
+      ...(row.draft?.paymentTermAlert ? [reminderFromField('paymentTerms', row.draft.paymentTermAlert, row.owner, editors)] : []),
+      ...remindersFromClauses(sourceClauses, row.owner, editors),
+    ];
+    return [expiration, ...additionalReminders];
+  });
   const clauseText = (...names: string[]) => {
     const clause = sourceClauses.find((item) => names.includes(item.name.trim().toLowerCase()));
     return clause ? clausePlainText(clause.text).trim() || undefined : undefined;
@@ -125,6 +154,13 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
   const canAmend = ["Active", "Renewal"].includes(row.stage);
   const amendmentRecordCount = state.amendments.length + (state.changes?.length ?? 0);
   const context = useRequests();
+  const createLinkedContract = (contractType: "SOW" | "Amendment" | "MSA" | "DPA" | "NDA" | "POC" | "Short-term", renewal = false) => {
+    const draft = newRelatedContractDraft(row.id, contractType, context.library, renewal);
+    if (!draft) { toast.error("This contract can’t be used as the source for a linked draft."); return; }
+    context.saveDraft(draft);
+    navigate({ to: "/contract-creation", search: { contractId: draft.id, step: "authoring" } });
+  };
+  const relatedDrafts = context.drafts.filter(draft => draft.parentId === row.id);
   const record = contractRecords(context).contracts.find(r => r.id === row.id);
   function duplicateContract() {
     const id = `D-${Date.now().toString(36).toUpperCase()}`;
@@ -164,6 +200,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
   const supplier = SUPPLIER_PROFILES.find((s) => s.id === record?.supplierId);
   const linked = CONTRACTS.filter((r) => r.id === c?.parentId || r.parentId === row.id);
   const lifecycleRecord = ["Active", "Renewal", "Expired"].includes(row.stage);
+  const reminderEligible = ["Active", "Renewal"].includes(row.stage);
   const [tab, setTab] = useState(lifecycleRecord ? "overview" : "contract");
   const [visibleSummaryTerms, setVisibleSummaryTerms] = useState<string[]>(() => {
     if (typeof window === "undefined") return ["paymentTerms", "governingLaw", "rebate"];
@@ -309,6 +346,13 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
     ...(lifecycleNotice?.date && lifecycleNotice.date !== "No expiry" && lifecycleNotice.date >= DEMO_AS_OF ? [{ date: lifecycleNotice.date, label: c?.autoRenew ? "Non-renewal notice" : "Renewal review" }] : []),
     ...(row.end && row.end >= DEMO_AS_OF ? [{ date: row.end, label: "Contract end" }] : []),
   ].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+  const upcomingReminders = contractReminders.flatMap(reminder => {
+    if (!reminder.enabled) return [];
+    const milestoneDate = reminder.kind === "expiration" ? row.end : reminder.date;
+    const items = reminder.emailEnabled ? reminder.offsets.map(offset => ({ id: `${reminder.id}-${offset.amount}-${offset.unit}`, title: reminder.title, date: reminderOffsetDate(milestoneDate, offset.amount, offset.unit), detail: `${offset.amount} ${offset.unit} before` })) : [];
+    if (reminder.calendarEnabled && milestoneDate) items.push({ id: `${reminder.id}-event`, title: reminder.title, date: milestoneDate, detail: "Calendar event" });
+    return items;
+  }).filter(item => item.date >= DEMO_AS_OF).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
   const agreementFile = state.files.find((file) => file.kind === "Agreement");
   const agreementRevision = agreementFile?.revisions.at(-1);
   return (
@@ -320,19 +364,17 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
           <div className="min-w-0 flex-1">
             <p className="mb-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="font-mono">{row.id}</span><span aria-hidden="true">·</span><span>{row.type}</span><span aria-hidden="true">·</span><span>{row.legalEntity}</span></p>
             <div className="flex flex-wrap items-center gap-2"><h1 className="text-xl font-semibold tracking-tight">{row.title}</h1><Pill tone={["Active", "Renewal"].includes(row.stage) ? "favorable" : "neutral"}>{row.stage}</Pill>{state.archived && <Pill tone="unfavorable">Archived</Pill>}</div>
-            <button type="button" onClick={() => setProfileOpen(true)} className="mt-2 inline-flex max-w-full items-center gap-2 rounded-sm text-sm font-medium hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <Avatar className="size-7"><AvatarFallback className="text-[10px] font-semibold">{row.supplier.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase()}</AvatarFallback></Avatar>
-              <span className="truncate">{row.supplier}</span>
-            </button>
+            <IdentityAvatar name={row.supplier} size="small" onClick={() => setProfileOpen(true)} className="mt-2" />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {canAmend && <Button asChild variant="outline" disabled={state.archived}><Link to="/amendments" search={{ contractId: row.id }}><FilePlus2 className="size-4" />Start amendment</Link></Button>}
+            {canAmend && <DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="outline" disabled={state.archived}><FilePlus2 className="size-4" />Create linked contract</Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => createLinkedContract("SOW")}>Statement of Work (SOW)</DropdownMenuItem><DropdownMenuItem onSelect={() => createLinkedContract("Amendment")}>Amendment</DropdownMenuItem><DropdownMenuItem onSelect={() => createLinkedContract("MSA")}>Master Services Agreement (MSA)</DropdownMenuItem><DropdownMenuItem onSelect={() => createLinkedContract("DPA")}>Data Processing Agreement (DPA)</DropdownMenuItem><DropdownMenuItem onSelect={() => createLinkedContract("NDA")}>NDA</DropdownMenuItem><DropdownMenuItem onSelect={() => createLinkedContract("POC")}>Proof of Concept (POC)</DropdownMenuItem><DropdownMenuItem onSelect={() => createLinkedContract("Short-term")}>Short-term agreement</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}
+            {row.workflowStatus === "Expired" && !state.archived && <Button variant="outline" onClick={() => createLinkedContract("Amendment", true)}><FilePlus2 className="size-4" />Renew</Button>}
             {!lifecycleRecord && <Button disabled={busy} onClick={review}>{busy?<HandshakeLoader size="sm" />:<Sparkles className="size-4"/>}{busy ? "Reviewing…" : "Review with Connect"}</Button>}
             {["Authoring", "Negotiation", "Approval"].includes(row.stage) && <Button asChild variant="outline"><Link to="/contract-creation" search={{ contractId: row.id, step: row.draft && row.stage === "Authoring" ? "authoring" : "supplier-review" }}><PenTool className="size-4" />Continue in Create</Link></Button>}
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="More contract actions"><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {!state.archived && !["Terminated", "Closed"].includes(row.stage) && <DropdownMenuItem asChild><Link to="/amendments" search={{ contractId: row.id }}><Archive className="size-4" />Termination</Link></DropdownMenuItem>}
+                {!state.archived && !["Terminated", "Closed"].includes(row.stage) && <DropdownMenuItem onSelect={() => createLinkedContract("Amendment")}>Create termination amendment</DropdownMenuItem>}
                 <DropdownMenuItem onSelect={() => download(`${row.id}-record.txt`, `${row.title}\nDEMO RECORD\n${terms.map((t) => t.join(": ")).join("\n")}\n\nACTIVITY\n${activity.join("\n")}`)}><Download className="size-4" />Export</DropdownMenuItem>
                 <DropdownMenuItem disabled={state.archived} onSelect={duplicateContract}><Copy className="size-4" />Duplicate contract</DropdownMenuItem>
                 <DropdownMenuSeparator />
@@ -348,6 +390,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
             <p className="mt-1 text-xs tabular-nums text-muted-foreground">{exactMoney(row.value, row.currency)}</p>
             {!lifecycleRecord && c && c.value > 0 && <div className="mt-3"><Bar value={Math.min(100, utilization)} tone={utilization > 100 ? "unfavorable" : "primary"} /><p className="mt-1 text-xs text-muted-foreground">{utilization}% invoiced · {fmtMoney(c.invoiced)} {row.currency}</p></div>}
           </div>
+          <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,0.72fr)]">
           <div className="min-w-0">
             <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
               <div><p className="text-sm font-semibold">Term &amp; renewal</p><p className="mt-0.5 text-xs text-muted-foreground">{c?.autoRenew ? `${c.noticeDays}-day non-renewal notice` : "Renewal review"}</p></div>
@@ -365,6 +408,11 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
               </HoverCardContent>
             </HoverCard>
           </div>
+          {reminderEligible && <section className="min-w-0 border-t pt-3 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0" aria-label="Next reminders">
+            <div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">Next reminders</p><Button type="button" size="sm" variant="link" className="h-auto px-0 text-xs" onClick={() => setTab("reminders")}>See reminders</Button></div>
+            {upcomingReminders.length ? <ul className="mt-2 space-y-2">{upcomingReminders.slice(0, 2).map(item => <li key={item.id} className="min-w-0"><p className="truncate text-sm font-medium">{item.title}</p><p className="text-xs text-muted-foreground">{dateLabel(item.date)} · {item.detail}</p></li>)}</ul> : <div className="mt-2"><p className="text-xs text-muted-foreground">Create reminders for this contract.</p><Button type="button" size="sm" variant="tertiary" className="mt-1 h-7 px-2 text-xs" onClick={() => setTab("reminders")}>Set up reminders</Button></div>}
+          </section>}
+          </div>
         </div>
         <ContractOaSummary contractId={row.id} value={row.value}/>
         {nextActions.length > 0 && !lifecycleRecord && <div className="flex flex-wrap items-center gap-2 border-t bg-primary-soft/40 px-5 py-3"><span className="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold"><Zap className="size-3.5 text-primary" />Next best actions</span>{nextActions.map((a) => <Button key={a.label} size="sm" variant="outline" className="h-7 bg-card text-xs" onClick={a.run}>{a.label}</Button>)}</div>}
@@ -375,7 +423,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
       <Tabs value={tab} onValueChange={setTab}>
         <div className="mb-4 overflow-x-auto">
           <TabsList className="h-auto justify-start gap-2 bg-transparent p-0">
-            {(lifecycleRecord ? [["overview","Overview"],["contract","Contract"],["documents","Documents"],["amendments","Amendments"],["outline","Outline agreements"],["activity","Activity"]] : [["contract","Contract"],["overview","Overview"],["documents","Documents"],["amendments","Amendments"],["outline","Outline agreements"],["workflow","Workflow"],["activity","Activity"]]).map(([id, label]) => (
+            {(lifecycleRecord ? [["overview","Overview"],["contract","Contract"],...(reminderEligible ? [["reminders","Reminders"]] : []),["documents","Documents"],["amendments","Amendments"],["outline","Outline agreements"],["activity","Activity"]] : [["contract","Contract"],["overview","Overview"],["documents","Documents"],["amendments","Amendments"],["outline","Outline agreements"],["workflow","Workflow"],["activity","Activity"]]).map(([id, label]) => (
               <TabsTrigger key={id} value={id ?? ""} className="rounded-none border-b-2 border-transparent px-3 py-2 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none">
                 {label}
               </TabsTrigger>
@@ -383,6 +431,21 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
           </TabsList>
         </div>
         <TabsContent value="contract"><ContractDocument row={row} /></TabsContent>
+        {reminderEligible && <TabsContent value="reminders">
+          <section className="max-w-4xl rounded-md border bg-card p-4 sm:p-5">
+            <ContractRemindersManager
+              reminders={contractReminders}
+              clauses={sourceClauses}
+              owner={row.owner}
+              editors={row.draft?.contractEditors ?? []}
+              endDate={row.end}
+              onChange={reminders => {
+                setContractReminders(reminders);
+                saveRepositoryRecord({ ...state, reminders });
+              }}
+            />
+          </section>
+        </TabsContent>}
         <TabsContent value="overview">
           {lifecycleRecord ? <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(18rem,0.9fr)]">
             <section className="min-w-0 rounded-md border bg-card p-4 sm:p-5">
@@ -399,9 +462,13 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
                 <div className="mt-3 flex min-w-0 items-center gap-3 rounded-sm bg-muted/40 p-3"><span className="grid size-9 shrink-0 place-items-center rounded-sm border bg-background"><FileText className="size-4 text-muted-foreground" /></span><div className="min-w-0"><p className="truncate text-sm font-medium">{agreementRevision?.name ?? "Contract agreement"}</p><p className="mt-0.5 text-xs text-muted-foreground">{agreementRevision ? `Version ${agreementRevision.version} · ${dateLabel(agreementRevision.at)}` : "No agreement file attached"}</p></div></div>
                 <div className="mt-2 flex items-center justify-between gap-3"><Button type="button" variant="link" className="h-8 px-0" onClick={() => setTab("contract")}>View document</Button><Button type="button" variant="ghost" size="sm" disabled={!agreementRevision} onClick={() => agreementRevision && download(agreementRevision.name, agreementRevision.text, agreementRevision.dataUrl)}><Download className="size-4" />Download</Button></div>
               </section>
-              <section className="min-w-0 rounded-md border bg-card p-4 sm:p-5">
-                <h2 className="font-semibold">Upcoming milestones</h2>
-                {milestones.length ? <ul className="mt-2 divide-y">{milestones.map(milestone => { const date = new Date(`${milestone.date}T00:00:00Z`); return <li key={`${milestone.label}-${milestone.date}`} className="flex items-center gap-3 py-2.5 first:pt-1"><div className="grid size-12 shrink-0 content-center justify-items-center rounded-sm border bg-background"><span className="text-lg font-semibold leading-none tabular-nums">{new Intl.DateTimeFormat("en-GB", { day: "2-digit", timeZone: "UTC" }).format(date)}</span><span className="mt-1 text-[10px] font-medium uppercase text-muted-foreground">{new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" }).format(date)}</span></div><div className="min-w-0"><p className="text-sm font-medium">{milestone.label}</p><p className="mt-0.5 text-xs text-muted-foreground">{dateLabel(milestone.date)}</p></div><CalendarDays className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden="true" /></li>; })}</ul> : <p className="mt-3 text-sm text-muted-foreground">No upcoming milestones.</p>}
+              <UpcomingMilestonesCard
+                className="rounded-md border-border"
+                items={milestones.map(milestone => ({ id: `${milestone.label}-${milestone.date}`, date: milestone.date, title: milestone.label, description: dateLabel(milestone.date) })) satisfies UpcomingMilestone[]}
+              />
+              <section className="rounded-md border bg-card p-4 sm:p-5" aria-labelledby="overview-next-reminders-heading">
+                <header className="flex items-center justify-between gap-3"><h2 id="overview-next-reminders-heading" className="text-sm font-semibold">Next reminders</h2>{reminderEligible && <Button type="button" size="sm" variant="link" className="h-auto px-0 text-xs" onClick={() => setTab("reminders")}>See reminders</Button>}</header>
+                {upcomingReminders.length ? <ul className="mt-3 divide-y">{upcomingReminders.slice(0, 3).map(item => <li key={item.id} className="flex items-baseline justify-between gap-3 py-2 first:pt-0 last:pb-0"><span className="min-w-0 truncate text-sm font-medium">{item.title}<span className="ml-1.5 text-xs font-normal text-muted-foreground">· {item.detail}</span></span><time dateTime={item.date} className="shrink-0 text-xs tabular-nums text-muted-foreground">{dateLabel(item.date)}</time></li>)}</ul> : <div className="mt-3 rounded-sm border border-dashed px-3 py-4 text-center"><p className="text-sm font-medium">No reminders scheduled</p><p className="mt-1 text-xs text-muted-foreground">Create reminders for this contract.</p>{reminderEligible && <Button type="button" size="sm" variant="tertiary" className="mt-2" onClick={() => setTab("reminders")}>Create reminders</Button>}</div>}
               </section>
             </div>
           </div> : <dl className="grid gap-x-10 gap-y-4 text-sm md:grid-cols-2 xl:grid-cols-3">{terms.map(([label, value]) => <div key={label} className="min-w-0 border-b pb-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 break-words font-medium">{value}</dd></div>)}</dl>}
@@ -416,7 +483,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
               </div>
               <div className="flex items-center gap-2">
                 <label className="sr-only" htmlFor="supporting-document-category">Document category</label>
-                <select
+                <NativeSelect
                   id="supporting-document-category"
                   className="h-9 rounded-md border bg-background px-3 text-sm"
                   value={supportingCategory}
@@ -427,7 +494,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
                   <option>Legal emails</option>
                   <option>Email approvals</option>
                   <option>Other</option>
-                </select>
+                </NativeSelect>
                 <input
                   ref={supportingDocumentInput}
                   type="file"
@@ -472,11 +539,12 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
           </section>
         </TabsContent>        <TabsContent value="amendments">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div><h2 className="font-semibold">Amendments</h2><p className="mt-1 text-sm text-muted-foreground">Proposed and executed changes for this agreement.</p></div>
-            {canAmend && <Button asChild disabled={state.archived}><Link to="/amendments" search={{contractId:row.id}}><FilePlus2 className="size-4" />Start an amendment</Link></Button>}
+            <div><h2 className="font-semibold">Linked contracts</h2><p className="mt-1 text-sm text-muted-foreground">SOWs, amendments and other agreements created from this contract.</p></div>
+            {canAmend && <DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="outline" disabled={state.archived}><FilePlus2 className="size-4" />Create linked contract</Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => createLinkedContract("SOW")}>Statement of Work (SOW)</DropdownMenuItem><DropdownMenuItem onSelect={() => createLinkedContract("Amendment")}>Amendment</DropdownMenuItem><DropdownMenuItem onSelect={() => createLinkedContract("MSA")}>Master Services Agreement (MSA)</DropdownMenuItem><DropdownMenuItem onSelect={() => createLinkedContract("DPA")}>Data Processing Agreement (DPA)</DropdownMenuItem><DropdownMenuItem onSelect={() => createLinkedContract("NDA")}>NDA</DropdownMenuItem><DropdownMenuItem onSelect={() => createLinkedContract("POC")}>Proof of Concept (POC)</DropdownMenuItem><DropdownMenuItem onSelect={() => createLinkedContract("Short-term")}>Short-term agreement</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}
           </div>
-          {amendmentRecordCount === 0 && <div className="grid justify-items-center rounded-sm border border-dashed px-6 py-12 text-center"><span className="mb-4 grid size-11 place-items-center rounded-full bg-muted text-muted-foreground"><FilePlus2 className="size-5" /></span><h3 className="font-semibold">No amendments yet</h3><p className="mt-1 max-w-sm text-sm text-muted-foreground">Changes to this agreement will appear here once an amendment has been started.</p>{canAmend && <Button asChild className="mt-5" disabled={state.archived}><Link to="/amendments" search={{contractId:row.id}}>Start an amendment<FilePlus2 className="size-4" /></Link></Button>}</div>}
-          {(state.changes ?? []).map(change => <article key={change.id} className="mb-4 border-b pb-4"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-medium">{change.title}</h3><Pill tone={change.status==='Applied'?'favorable':'primary'}>{change.status}</Pill></div><p className="mt-2 text-sm">{change.reason}</p><p className="mt-1 text-xs text-muted-foreground">{change.id} · {change.kind} · effective {change.effectiveDate} · base v{change.baseVersion}</p><Button asChild variant="link" className="px-0"><Link to="/amendments" search={{contractId:row.id}}>Open change register</Link></Button></article>)}
+          {relatedDrafts.map(draft => <article key={draft.id} className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-sm border p-3"><div className="min-w-0"><p className="truncate text-sm font-medium">{draft.title}</p><p className="mt-1 text-xs text-muted-foreground">{draft.id} · {TEMPLATES.find(template => template.id === draft.templateId)?.type ?? "Linked contract"} · Draft</p></div><Button asChild size="sm" variant="outline"><Link to="/contract-creation" search={{ contractId: draft.id, step: "authoring" }}>Open draft</Link></Button></article>)}
+          {amendmentRecordCount === 0 && relatedDrafts.length === 0 && <div className="grid justify-items-center rounded-sm border border-dashed px-6 py-12 text-center"><span className="mb-4 grid size-11 place-items-center rounded-full bg-muted text-muted-foreground"><FilePlus2 className="size-5" /></span><h3 className="font-semibold">No linked contracts yet</h3><p className="mt-1 max-w-sm text-sm text-muted-foreground">New SOWs, amendments and related agreements will be listed here.</p></div>}
+          {(state.changes ?? []).map(change => <article key={change.id} className="mb-4 border-b pb-4"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-medium">{change.title}</h3><Pill tone={change.status==='Applied'?'favorable':'primary'}>{change.status}</Pill></div><p className="mt-2 text-sm">{change.reason}</p><p className="mt-1 text-xs text-muted-foreground">{change.id} · {change.kind} · effective {change.effectiveDate} · base v{change.baseVersion}</p></article>)}
           {state.amendments.map((a) => (
             <article key={a.id} className="mb-4 border-b pb-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -529,7 +597,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
         </TabsContent>
         {!lifecycleRecord && <TabsContent value="overview">
           <h2 className="mb-3 font-semibold">Agreement hierarchy</h2>
-          {!linked.length && (
+          {!linked.length && !relatedDrafts.length && (
             <p className="text-sm text-muted-foreground">
               Standalone agreement · no linked parent or child contracts.
             </p>
@@ -545,6 +613,12 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
                 </Link>
               </Button>
               <Pill>{r.id === c?.parentId ? "Parent agreement" : "Child agreement"}</Pill>
+            </div>
+          ))}
+          {relatedDrafts.map((draft) => (
+            <div key={draft.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-3">
+              <Button variant="link" asChild><Link to="/contract-creation" search={{ contractId: draft.id, step: "authoring" }}>{draft.title}</Link></Button>
+              <Pill>Child agreement · Draft</Pill>
             </div>
           ))}
         </TabsContent>}
@@ -571,7 +645,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
       <Sheet open={profileOpen} onOpenChange={setProfileOpen}>
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
           <div className="space-y-5 pt-4">
-            <SheetTitle className="flex items-center gap-3"><span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-semibold text-primary">{row.supplier.split(/\s+/).map(part => part[0]).join("").slice(0,2).toUpperCase()}</span>{row.supplier}</SheetTitle>
+            <SheetTitle className="flex items-center gap-3"><IdentityAvatar name={row.supplier} size="large" showName={false} />{row.supplier}</SheetTitle>
             <SheetDescription>Supplier profile</SheetDescription>
             {supplier && <dl className="grid grid-cols-2 gap-3 text-sm">{[["Category",supplier.category],["Headquarters",supplier.headquarters],["Contact",supplier.contact],["Relationship owner",supplier.owner]].map(([label,value])=><div key={label} className="min-w-0 border-b pb-2"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 break-words font-medium">{value}</dd></div>)}</dl>}
             <section><h3 className="mb-2 text-sm font-semibold">Contracts with this supplier</h3><div className="divide-y rounded-sm border"><div className="p-3"><p className="text-sm font-medium">{row.title}</p><p className="mt-1 text-xs text-muted-foreground">{row.id} · {row.stage} · {fmtMoney(row.value)}</p></div></div></section>
@@ -604,7 +678,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
                       }[key]
                     }
                     {key === "businessUnit" ? (
-                      <select
+                      <NativeSelect
                         aria-label="Business unit"
                         className="mt-1 w-full rounded-sm border bg-background p-2"
                         value={edit[key]}
@@ -613,7 +687,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
                         {[...new Set([edit.businessUnit, ...BUSINESS_UNITS])].map((v) => (
                           <option key={v}>{v}</option>
                         ))}
-                      </select>
+                      </NativeSelect>
                     ) : (
                       <Input
                         className="mt-1"
@@ -626,7 +700,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
               </div>
               <label className="text-sm">
                 Confidentiality
-                <select
+                <NativeSelect
                   className="mt-1 w-full rounded-sm border bg-background p-2"
                   value={edit.confidentiality}
                   onChange={(e) =>
@@ -638,7 +712,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
                 >
                   <option>Internal</option>
                   <option>Confidential</option>
-                </select>
+                </NativeSelect>
               </label>
               <label className="text-sm">
                 Notes

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONTRACTS, OBLIGATIONS, allReviewsApproved, approvalRoute, dpaStatus, isExecuted, obligationStatus, renewalNotice } from "@/data/contracts";
+import { CONTRACTS, OBLIGATIONS, allReviewsApproved, dpaStatus, isExecuted, obligationStatus, renewalNotice } from "@/data/contracts";
 
 describe("Procurement CLM demo rules", () => {
   it("keeps NDA and DPA agreements non-commercial", () => {
@@ -12,14 +12,6 @@ describe("Procurement CLM demo rules", () => {
     expect(drafts.length).toBeGreaterThan(0);
     for (const c of drafts) { expect(c.invoiced).toBe(0); expect(c.executionDate).toBeNull(); expect(c.end > c.start).toBe(true); }
   });
-  it("routes Finance only above the illustrative USD 1M threshold", () => {
-    expect(approvalRoute({ value: 1_000_000, data: false, critical: false })).not.toContain("Finance");
-    expect(approvalRoute({ value: 1_000_001, data: false, critical: false })).toContain("Finance");
-  });
-  it("routes personal-data processing to Privacy and Information Security", () => {
-    expect(approvalRoute({ value: 0, data: true, critical: false })).toEqual(expect.arrayContaining(["Privacy", "Information security"]));
-    expect(approvalRoute({ value: 0, data: false, critical: false })).not.toContain("Privacy");
-  });
   it("does not count out-of-scope agreements as missing DPAs", () => {
     expect(dpaStatus({ gdpr: false, dpa: false, stage: "Active" })).toBe("Not applicable");
     expect(dpaStatus({ gdpr: true, dpa: false, stage: "Active" })).toBe("DPA review required");
@@ -27,9 +19,9 @@ describe("Procurement CLM demo rules", () => {
     expect(dpaStatus({ gdpr: true, dpa: true, stage: "Active" })).toBe("Signed DPA");
   });
   it("requires every mandatory review before final approval", () => {
-    const steps = [{ role: "Legal", status: "pending" }, { role: "Finance", status: "pending" }, { role: "Security", status: "skipped" }];
-    expect(allReviewsApproved(steps, ["Legal"])).toBe(false);
-    expect(allReviewsApproved(steps, ["Legal", "Finance"])).toBe(true);
+    const steps = [{ role: "Zone Legal", status: "pending" }, { role: "Procurement Band V", status: "pending" }, { role: "Functional Band VII", status: "skipped" }];
+    expect(allReviewsApproved(steps, ["Zone Legal"])).toBe(false);
+    expect(allReviewsApproved(steps, ["Zone Legal", "Procurement Band V"])).toBe(true);
   });
   it("uses calendar days to derive notice dates", () => {
     const c = CONTRACTS[0];

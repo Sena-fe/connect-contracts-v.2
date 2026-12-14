@@ -1,23 +1,24 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { Heading, HeadingActions, HeadingContent, HeadingDescription, HeadingTitle } from "@/components/ui/heading";
 import type { Risk } from "@/data/contracts";
 import { Sparkles } from "lucide-react";
 
 /** The one page header used on every screen: optional back link + label, title, badges, inline controls, description and actions. */
 export function PageHeader({ eyebrow, title, description, right, back, badges, inline, className, level = 1 }: { level?: 1 | 2; eyebrow?: ReactNode; title: ReactNode; description?: ReactNode; right?: ReactNode; back?: ReactNode; badges?: ReactNode; inline?: ReactNode; className?: string }) {
   return (
-    <div className={cn("mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2", className)}>
-      <div className="min-w-0">
+    <Heading appearance="ghost" className={cn("mb-section", className)}>
+      <HeadingContent>
         {(back || eyebrow) && <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-widest text-muted-foreground">{back}{eyebrow}</div>}
         <div className="flex flex-wrap items-center gap-2.5">
-          {level === 1 ? <h1 className="text-xl font-semibold tracking-tight">{title}</h1> : <h2 className="text-xl font-semibold tracking-tight">{title}</h2>}
+          <HeadingTitle level={level}>{title}</HeadingTitle>
           {badges}
           {inline}
         </div>
-        {description && <p className="mt-0.5 max-w-3xl truncate text-xs text-muted-foreground">{description}</p>}
-      </div>
-      {right && <div className="flex flex-wrap items-center gap-2">{right}</div>}
-    </div>
+        {description && <HeadingDescription>{description}</HeadingDescription>}
+      </HeadingContent>
+      {right && <HeadingActions>{right}</HeadingActions>}
+    </Heading>
   );
 }
 

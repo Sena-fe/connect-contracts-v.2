@@ -24,7 +24,9 @@ import { Route as ClausesRouteImport } from './routes/clauses'
 import { Route as CommitmentsRouteImport } from './routes/commitments'
 import { Route as ComplianceRouteImport } from './routes/compliance'
 import { Route as ConsumptionRouteImport } from './routes/consumption'
+import { Route as ContractBulkImportRouteImport } from './routes/contract-bulk-import'
 import { Route as ContractCreationRouteImport } from './routes/contract-creation'
+import { Route as DagApprovalsRouteImport } from './routes/dag-approvals'
 import { Route as ExpiringRouteImport } from './routes/expiring'
 import { Route as FamiliesRouteImport } from './routes/families'
 import { Route as GovernanceRouteImport } from './routes/governance'
@@ -141,9 +143,19 @@ const ConsumptionRoute = ConsumptionRouteImport.update({
   path: '/consumption',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ContractBulkImportRoute = ContractBulkImportRouteImport.update({
+  id: '/contract-bulk-import',
+  path: '/contract-bulk-import',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ContractCreationRoute = ContractCreationRouteImport.update({
   id: '/contract-creation',
   path: '/contract-creation',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DagApprovalsRoute = DagApprovalsRouteImport.update({
+  id: '/dag-approvals',
+  path: '/dag-approvals',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExpiringRoute = ExpiringRouteImport.update({
@@ -363,7 +375,9 @@ export interface FileRoutesByFullPath {
   '/commitments': typeof CommitmentsRoute
   '/compliance': typeof ComplianceRoute
   '/consumption': typeof ConsumptionRoute
+  '/contract-bulk-import': typeof ContractBulkImportRoute
   '/contract-creation': typeof ContractCreationRoute
+  '/dag-approvals': typeof DagApprovalsRoute
   '/expiring': typeof ExpiringRoute
   '/families': typeof FamiliesRoute
   '/governance': typeof GovernanceRoute
@@ -421,7 +435,9 @@ export interface FileRoutesByTo {
   '/commitments': typeof CommitmentsRoute
   '/compliance': typeof ComplianceRoute
   '/consumption': typeof ConsumptionRoute
+  '/contract-bulk-import': typeof ContractBulkImportRoute
   '/contract-creation': typeof ContractCreationRoute
+  '/dag-approvals': typeof DagApprovalsRoute
   '/expiring': typeof ExpiringRoute
   '/families': typeof FamiliesRoute
   '/governance': typeof GovernanceRoute
@@ -480,7 +496,9 @@ export interface FileRoutesById {
   '/commitments': typeof CommitmentsRoute
   '/compliance': typeof ComplianceRoute
   '/consumption': typeof ConsumptionRoute
+  '/contract-bulk-import': typeof ContractBulkImportRoute
   '/contract-creation': typeof ContractCreationRoute
+  '/dag-approvals': typeof DagApprovalsRoute
   '/expiring': typeof ExpiringRoute
   '/families': typeof FamiliesRoute
   '/governance': typeof GovernanceRoute
@@ -540,7 +558,9 @@ export interface FileRouteTypes {
     | '/commitments'
     | '/compliance'
     | '/consumption'
+    | '/contract-bulk-import'
     | '/contract-creation'
+    | '/dag-approvals'
     | '/expiring'
     | '/families'
     | '/governance'
@@ -598,7 +618,9 @@ export interface FileRouteTypes {
     | '/commitments'
     | '/compliance'
     | '/consumption'
+    | '/contract-bulk-import'
     | '/contract-creation'
+    | '/dag-approvals'
     | '/expiring'
     | '/families'
     | '/governance'
@@ -656,7 +678,9 @@ export interface FileRouteTypes {
     | '/commitments'
     | '/compliance'
     | '/consumption'
+    | '/contract-bulk-import'
     | '/contract-creation'
+    | '/dag-approvals'
     | '/expiring'
     | '/families'
     | '/governance'
@@ -715,7 +739,9 @@ export interface RootRouteChildren {
   CommitmentsRoute: typeof CommitmentsRoute
   ComplianceRoute: typeof ComplianceRoute
   ConsumptionRoute: typeof ConsumptionRoute
+  ContractBulkImportRoute: typeof ContractBulkImportRoute
   ContractCreationRoute: typeof ContractCreationRoute
+  DagApprovalsRoute: typeof DagApprovalsRoute
   ExpiringRoute: typeof ExpiringRoute
   FamiliesRoute: typeof FamiliesRoute
   GovernanceRoute: typeof GovernanceRoute
@@ -865,11 +891,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsumptionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/contract-bulk-import': {
+      id: '/contract-bulk-import'
+      path: '/contract-bulk-import'
+      fullPath: '/contract-bulk-import'
+      preLoaderRoute: typeof ContractBulkImportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/contract-creation': {
       id: '/contract-creation'
       path: '/contract-creation'
       fullPath: '/contract-creation'
       preLoaderRoute: typeof ContractCreationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dag-approvals': {
+      id: '/dag-approvals'
+      path: '/dag-approvals'
+      fullPath: '/dag-approvals'
+      preLoaderRoute: typeof DagApprovalsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/expiring': {
@@ -1171,7 +1211,9 @@ const rootRouteChildren: RootRouteChildren = {
   CommitmentsRoute: CommitmentsRoute,
   ComplianceRoute: ComplianceRoute,
   ConsumptionRoute: ConsumptionRoute,
+  ContractBulkImportRoute: ContractBulkImportRoute,
   ContractCreationRoute: ContractCreationRoute,
+  DagApprovalsRoute: DagApprovalsRoute,
   ExpiringRoute: ExpiringRoute,
   FamiliesRoute: FamiliesRoute,
   GovernanceRoute: GovernanceRoute,

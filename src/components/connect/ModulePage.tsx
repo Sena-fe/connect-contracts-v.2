@@ -1,3 +1,4 @@
+import { NativeSelect } from "@/components/ui/select";
 import { HandshakeLoader } from '@/components/connect/HandshakeLoader';
 import { Link } from "@tanstack/react-router";
 import { useMemo, useRef, useState } from "react";
@@ -53,7 +54,7 @@ export function ModulePage({ id }: { id: keyof typeof MODULES }) {
           <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && def.mode === "search") void ask(); }} placeholder={def.mode === "search" ? "Ask about clauses or terms, e.g. Uncapped" : "Search"} className="pl-8" />
         </div>
-        <select aria-label="Status filter" value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-sm border bg-background px-3 text-sm">{statuses.map((s) => <option key={s}>{s}</option>)}</select>
+        <NativeSelect aria-label="Status filter" value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-sm border bg-background px-3 text-sm">{statuses.map((s) => <option key={s}>{s}</option>)}</NativeSelect>
         {def.mode === "search" && <Button disabled={busy || !q} onClick={ask}>{busy?<HandshakeLoader size="sm" />:<Sparkles className="size-4"/>}{busy ? "Searching…" : "Ask Connect"}</Button>}
       </div>
       {answer && <AgentStrip title="Connect search · simulated">{answer}</AgentStrip>}

@@ -7,7 +7,28 @@
 /* Connect design system — mirrors Connect Buyers (yellow accent, neutral greys, signal scale). */
 
 @theme inline {
-  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --color-page-canvas: var(--page-canvas);
+  --spacing-inline: calc(var(--spacing) * 2);
+  --spacing-control: calc(var(--spacing) * 3);
+  --spacing-content: calc(var(--spacing) * 4);
+  --spacing-row: calc(var(--spacing) * 3.5);
+  --spacing-section: calc(var(--spacing) * 6);
+  --spacing-layout: calc(var(--spacing) * 8);
+  --text-page-title: 1.5rem;
+  --text-page-title--line-height: 2.25rem;
+  --text-page-title--font-weight: 600;
+  --text-page-title-compact: 1.25rem;
+  --text-page-title-compact--line-height: 1.875rem;
+  --text-page-title-compact--font-weight: 600;
+  --text-section-title: 1rem;
+  --text-section-title--line-height: 1.5rem;
+  --text-section-title--font-weight: 600;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.25rem;
+  --text-support: 0.75rem;
+  --text-support--line-height: 1rem;
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) + 2px);
@@ -21,8 +42,10 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-soft: var(--primary-soft);
+  --color-primary-hover: var(--action-hover);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-hover: var(--brand-200);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
@@ -36,6 +59,9 @@
   --color-favorable-soft: var(--favorable-soft);
   --color-unfavorable: var(--unfavorable);
   --color-unfavorable-soft: var(--unfavorable-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
   --color-rail: var(--rail);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -56,48 +82,120 @@
   --color-stellar-gold-bright: var(--stellar-gold-bright);
   --color-stellar-cream: var(--stellar-cream);
   --color-stellar-lilac: var(--stellar-lilac);
+  --color-brand-100: var(--brand-100);
+  --color-brand-200: var(--brand-200);
+  --color-brand-300: var(--brand-300);
+  --color-brand-400: var(--brand-400);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-feedback-warning-100: var(--feedback-warning-100);
+  --color-feedback-warning-200: var(--feedback-warning-200);
+  --color-feedback-warning-300: var(--feedback-warning-300);
+  --color-feedback-warning-400: var(--feedback-warning-400);
+  --color-feedback-warning-500: var(--feedback-warning-500);
+  --color-feedback-danger-600: var(--feedback-danger-600);
+  --color-feedback-info-100: var(--feedback-info-100);
+  --color-feedback-info-200: var(--feedback-info-200);
+  --color-feedback-info-300: var(--feedback-info-300);
+  --color-feedback-info-400: var(--feedback-info-400);
+  --color-feedback-info-500: var(--feedback-info-500);
+  --color-feedback-info-600: var(--feedback-info-600);
+  --color-feedback-positive-100: var(--feedback-positive-100);
+  --color-feedback-positive-200: var(--feedback-positive-200);
+  --color-feedback-positive-300: var(--feedback-positive-300);
+  --color-feedback-positive-400: var(--feedback-positive-400);
+  --color-feedback-positive-500: var(--feedback-positive-500);
+  --color-feedback-positive-600: var(--feedback-positive-600);
+  --color-neutral-100: var(--neutral-100);
+  --color-neutral-200: var(--neutral-200);
+  --color-neutral-300: var(--neutral-300);
+  --color-neutral-400: var(--neutral-400);
+  --color-neutral-500: var(--neutral-500);
+  --color-neutral-600: var(--neutral-600);
 }
 
 :root {
   --radius: 0.375rem;
-  --background: oklch(0.985 0 0);
-  --foreground: oklch(0.18 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.18 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.18 0 0);
-  --primary: oklch(0.85 0.17 85);
-  --primary-foreground: oklch(0.18 0 0);
-  --primary-soft: oklch(0.95 0.06 88);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.18 0 0);
-  --muted: oklch(0.965 0 0);
-  --muted-foreground: oklch(0.5 0 0);
-  --accent: oklch(0.965 0 0);
-  --accent-foreground: oklch(0.18 0 0);
-  --destructive: oklch(0.52 0.19 27);
-  --destructive-foreground: oklch(1 0 0);
-  --favorable: oklch(0.65 0.16 155);
-  --favorable-soft: oklch(0.95 0.05 155);
-  --unfavorable: oklch(0.52 0.19 27);
-  --unfavorable-soft: oklch(0.95 0.04 27);
-  --rail: oklch(0.96 0 0);
-  --border: oklch(0.94 0 0);
-  --input: oklch(0.92 0 0);
-  --ring: oklch(0.85 0.17 85);
-  --chart-1: oklch(0.85 0.17 85);
-  --chart-2: oklch(0.65 0.16 155);
-  --chart-3: oklch(0.52 0.19 27);
-  --chart-4: oklch(0.5 0 0);
-  --chart-5: oklch(0.75 0.12 60);
-  --sidebar: oklch(1 0 0);
-  --sidebar-foreground: oklch(0.18 0 0);
-  --sidebar-primary: oklch(0.85 0.17 85);
-  --sidebar-primary-foreground: oklch(0.18 0 0);
-  --sidebar-accent: oklch(0.965 0 0);
-  --sidebar-accent-foreground: oklch(0.18 0 0);
-  --sidebar-border: oklch(0.94 0 0);
-  --sidebar-ring: oklch(0.85 0.17 85);
+  /* Celebration tokens supplied in Celebration_Tokens.csv */
+  --contrast-brand: #0e0e0e;
+  --contrast-white: #ffffff;
+  --contrast-focus: #490c97;
+  --action-default: #ffc629;
+  --action-hover: #fcecc5;
+  --brand-100: #fcecc5;
+  --brand-200: #f9dc95;
+  --brand-300: #ffc629;
+  --brand-400: #ebb01b;
+  --brand-500: #bc850d;
+  --brand-600: #8a620a;
+  --feedback-warning-100: #fff0de;
+  --feedback-warning-200: #ffd0ad;
+  --feedback-warning-300: #ff9040;
+  --feedback-warning-400: #db5c00;
+  --feedback-warning-500: #943e00;
+  --feedback-danger-600: #7a130a;
+  --feedback-info-100: #deecff;
+  --feedback-info-200: #aacdfc;
+  --feedback-info-300: #559cf8;
+  --feedback-info-400: #2b83f7;
+  --feedback-info-500: #0057c9;
+  --feedback-info-600: #00357a;
+  --feedback-positive-100: #e1fce9;
+  --feedback-positive-200: #d0efbd;
+  --feedback-positive-300: #00b261;
+  --feedback-positive-400: #08663b;
+  --feedback-positive-500: #053821;
+  --feedback-positive-600: #273f32;
+  --neutral-100: #ffffff;
+  --neutral-200: #d9d9d9;
+  --neutral-300: #bfbfbf;
+  --neutral-400: #666666;
+  --neutral-500: #292929;
+  --neutral-600: #0e0e0e;
+
+  /* shadcn semantic aliases mapped onto Celebration's confirmed palette */
+  --background: var(--neutral-100);
+  --foreground: var(--contrast-brand);
+  --card: var(--neutral-100);
+  --card-foreground: var(--contrast-brand);
+  --popover: var(--neutral-100);
+  --popover-foreground: var(--contrast-brand);
+  --primary: var(--action-default);
+  --primary-foreground: var(--contrast-brand);
+  --primary-soft: var(--brand-100);
+  --secondary: var(--neutral-200);
+  --secondary-foreground: var(--contrast-brand);
+  --muted: var(--neutral-200);
+  --page-canvas: color-mix(in srgb, var(--background) 80%, var(--muted) 20%);
+  --muted-foreground: var(--neutral-400);
+  --accent: var(--action-hover);
+  --accent-foreground: var(--contrast-brand);
+  --destructive: var(--feedback-danger-600);
+  --destructive-foreground: var(--contrast-white);
+  --warning: var(--feedback-warning-500);
+  --warning-soft: var(--feedback-warning-100);
+  --danger: var(--feedback-danger-600);
+  --favorable: var(--feedback-positive-400);
+  --favorable-soft: var(--feedback-positive-100);
+  --unfavorable: var(--feedback-danger-600);
+  --unfavorable-soft: var(--feedback-warning-100);
+  --rail: var(--neutral-100);
+  --border: var(--neutral-200);
+  --input: var(--neutral-200);
+  --ring: var(--contrast-focus);
+  --chart-1: var(--brand-300);
+  --chart-2: var(--feedback-positive-400);
+  --chart-3: var(--feedback-danger-600);
+  --chart-4: var(--neutral-400);
+  --chart-5: var(--feedback-warning-300);
+  --sidebar: var(--neutral-100);
+  --sidebar-foreground: var(--contrast-brand);
+  --sidebar-primary: var(--action-default);
+  --sidebar-primary-foreground: var(--contrast-brand);
+  --sidebar-accent: var(--action-hover);
+  --sidebar-accent-foreground: var(--contrast-brand);
+  --sidebar-border: var(--neutral-200);
+  --sidebar-ring: var(--contrast-focus);
   /* Stellar chat widget — midnight frame, gold accent, cream→lilac body. */
   --stellar-ink: oklch(0.204 0.0431 290.4);
   --stellar-ink-foreground: oklch(0.985 0.002 290);
@@ -204,4 +302,7 @@
 @media (prefers-reduced-motion: reduce) {
   .clause-editor-enter { animation-name: clause-editor-fade; animation-duration: 120ms; transform: none; }
   @keyframes clause-editor-fade { from { opacity: 0; } to { opacity: 1; } }
+}
+.date-input-native::-webkit-calendar-picker-indicator {
+  display: none;
 }

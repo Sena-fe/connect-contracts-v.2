@@ -1,3 +1,4 @@
+import { NativeSelect } from "@/components/ui/select";
 import { useState } from "react";
 import { Download, History, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,9 +26,9 @@ export function ContractAuditWorkspace({ row, state }: { row: RepositoryRow; sta
     </div>
     <div className="mb-5 flex flex-wrap gap-3">
       <div className="relative min-w-48 flex-1"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" /><Input aria-label="Search audit events" placeholder="Search events, people, versions…" className="pl-9" value={query} onChange={e => setQuery(e.target.value)} /></div>
-      <select aria-label="Audit event type" className="h-10 rounded-sm border bg-background px-3 text-sm" value={category} onChange={e => setCategory(e.target.value)}>
+      <NativeSelect aria-label="Audit event type" className="h-10 rounded-sm border bg-background px-3 text-sm" value={category} onChange={e => setCategory(e.target.value)}>
         {["All", ...AUDIT_CATEGORIES].map(c => <option key={c} value={c}>{c === "All" ? "All event types" : c}</option>)}
-      </select>
+      </NativeSelect>
     </div>
     <p className="mb-5 text-xs text-muted-foreground">Session-only audit · dated events first; undated records retain source order. Historic timestamps and actors may not be recorded.</p>
     {!filtered.length && <p className="py-8 text-sm text-muted-foreground">No audit events match this selection.</p>}

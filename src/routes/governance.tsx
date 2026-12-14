@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader, Panel, Pill, td, th } from "@/components/connect/primitives";
-import { BUYER_POLICY, TEMPLATES, fmtMoney } from "@/data/contracts";
+import { BUYER_POLICY, TEMPLATES } from "@/data/contracts";
 import { pageHead } from "@/lib/meta";
 
 export const Route = createFileRoute("/governance")({
@@ -12,14 +12,12 @@ const ROLES = [
   { role: "Requester", can: "Submit requests, view own contracts" },
   { role: "Category manager", can: "Own sourcing and commercial review; approval by delegated authority" },
   { role: "Legal", can: "Own clause playbooks and legal exception review" },
-  { role: "Finance", can: "Review financial commitments above delegated threshold" },
   { role: "Admin", can: "Manage templates, rules and users" },
 ];
 const RULES = [
-  `Committed value above ${fmtMoney(BUYER_POLICY.financeThresholdUSD)} USD requires Finance review`,
-  "Personal-data processing requires DPA, Privacy and Information Security review",
-  "Supplier paper or clause deviations require Legal exception review",
-  "Uncapped liability requires documented Legal review, including party and carve-outs",
+  "DAG roles are selected by the configured category and spend rules, including zone, Collaboration Model, payment term and applicable answers",
+  "Complete the required category, subcategory, spend, zone, country and Collaboration Model before starting DAG",
+  "The buyer assigns a platform user to every role returned by the selected DAG rules",
   `Auto-renewal alert ${BUYER_POLICY.renewalAlertDays} calendar days before contractual notice deadline`,
   `Approval escalation after ${BUYER_POLICY.escalationBusinessDays} business days without response`,
 ];

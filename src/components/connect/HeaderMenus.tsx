@@ -1,17 +1,16 @@
+import { NativeSelect } from "@/components/ui/select";
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Bell, Check, CheckCheck, ChevronDown, HelpCircle, LogOut, Settings2, Sparkles } from "lucide-react";
+import { Bell, Check, CheckCheck, LogOut, Settings2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { IdentityAvatar } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -23,12 +22,6 @@ import { cn } from "@/lib/utils";
 import { usePersona } from "@/components/connect/PersonaContext";
 import { repositoryRows } from "@/data/contracts";
 import { PERSONAS, PERSONA_SPECS } from "@/lib/personas";
-
-const HELP_LINKS = [
-  { label: "Help center", note: "Guides, FAQ and shortcuts", to: "/help" },
-  { label: "Contract journey", note: "Requests → Create → Approve & Sign → Contracts", to: "/manage" },
-  { label: "Governance & roles", note: "Review policy and template ownership", to: "/governance" },
-] as const;
 
 export function HeaderMenus() {
   const [open, setOpen] = useState(false);
@@ -42,35 +35,7 @@ export function HeaderMenus() {
   const bellItems = filterProcess(pc.items, pc.log, { module, group: "Needs action", query: "" }).slice(0, 8);
 
   return (
-    <div className="flex items-center gap-1 sm:gap-2">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label="Help" className="h-9 w-9">
-            <HelpCircle className="h-5 w-5" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-80">
-          <DropdownMenuLabel>Help &amp; support</DropdownMenuLabel>
-          {HELP_LINKS.map((l) => (
-            <DropdownMenuItem key={l.to} asChild>
-              <Link to={l.to} className="flex flex-col items-start gap-0.5">
-                <span className="text-sm font-medium">{l.label}</span>
-                <span className="text-xs text-muted-foreground">{l.note}</span>
-              </Link>
-            </DropdownMenuItem>
-          ))}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem asChild>
-            <Link to="/notifications" className="flex items-center gap-2">
-              <Bell className="size-4" /> Notification preferences
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => window.dispatchEvent(new Event("open-ask-connect"))}>
-            <Sparkles className="size-4" /> Ask Connect assistant
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-
+    <div className="flex items-center gap-2">
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button variant="ghost" size="icon" aria-label={`Process Center${pendingCount ? `, ${pendingCount} need action` : ""}`} className="relative h-9 w-9">
@@ -113,13 +78,8 @@ export function HeaderMenus() {
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-9 gap-2 px-1.5 sm:px-2" aria-label="Account menu">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary-soft text-xs font-medium">
-              {DEMO_USER.name.slice(0, 1)}
-            </span>
-            <span className="hidden text-xs font-medium sm:inline">{DEMO_USER.name}</span>
-            <span className="rounded-sm bg-secondary px-1.5 py-0.5 text-[10px] font-semibold uppercase text-secondary-foreground">{persona}</span>
-            <ChevronDown className="hidden size-3.5 text-muted-foreground sm:block" />
+          <Button variant="ghost" size="icon" className="size-10 p-0 hover:bg-transparent" aria-label="Account menu">
+            <IdentityAvatar name={DEMO_USER.name} icon={<UserRound className="size-4" aria-hidden="true" />} size="small" showName={false} />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-72">
@@ -130,7 +90,6 @@ export function HeaderMenus() {
             </div>
             <div className="mt-1 text-[11px] font-normal text-muted-foreground">{DEMO_USER.email}</div>
           </DropdownMenuLabel>
-          <DropdownMenuSeparator />
           <DropdownMenuLabel className="text-[11px] uppercase tracking-wider text-muted-foreground">Change persona (demo)</DropdownMenuLabel>
           {PERSONAS.map((p) => (
             <DropdownMenuItem
@@ -154,31 +113,12 @@ export function HeaderMenus() {
               <DropdownMenuSeparator />
               <DropdownMenuLabel className="text-[11px] uppercase tracking-wider text-muted-foreground">Acting as: {supplierOrg}</DropdownMenuLabel>
               <div className="px-2 pb-1">
-                <select aria-label="Acting as supplier" className="w-full rounded-md border bg-background px-2 py-1 text-sm" value={supplierOrg} onChange={(e) => { setSupplierOrg(e.target.value); toast(`Acting as ${e.target.value}`); }}>
+                <NativeSelect aria-label="Acting as supplier" className="w-full rounded-md border bg-background px-2 py-1 text-sm" value={supplierOrg} onChange={(e) => { setSupplierOrg(e.target.value); toast(`Acting as ${e.target.value}`); }}>
                   {[...new Set([supplierOrg, ...supplierOrgs])].map((s) => <option key={s}>{s}</option>)}
-                </select>
+                </NativeSelect>
               </div>
             </>
           )}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem asChild>
-            <Link to="/my-contracts">My contracts</Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/notifications">Notifications &amp; preferences</Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/help">Help center</Link>
-          </DropdownMenuItem>
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger>Settings</DropdownMenuSubTrigger>
-            <DropdownMenuSubContent>
-              <DropdownMenuItem asChild><Link to="/governance">Policies</Link></DropdownMenuItem>
-              <DropdownMenuItem asChild><Link to="/workflow-config">Workflows</Link></DropdownMenuItem>
-              <DropdownMenuItem asChild><Link to="/architecture">Integrations</Link></DropdownMenuItem>
-              <DropdownMenuItem asChild><Link to="/access">Access &amp; AI</Link></DropdownMenuItem>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             onSelect={() => toast("Demo session — this prototype keeps data in memory only, so there is no account to sign out of.")}

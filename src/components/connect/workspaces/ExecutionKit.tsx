@@ -1,3 +1,4 @@
+import { Input } from "@/components/ui/input";
 import { useState, type ReactNode } from 'react';
 import { Check, Search, X } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -11,7 +12,7 @@ export function QueuePanel({ query, setQuery, placeholder, chips, active, setAct
   chips: { label: string; count: number; tone: Tone }[]; active: string; setActive: (v: string) => void; children: ReactNode; empty: boolean;
 }) {
   return <aside className="min-w-0 lg:sticky lg:top-[92px] lg:flex lg:h-[calc(100vh-110px)] lg:flex-col">
-    <div className="relative"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><input aria-label={placeholder} className="w-full rounded-md border bg-background py-2 pl-9 pr-3 text-sm" placeholder={placeholder} value={query} onChange={e => setQuery(e.target.value)} /></div>
+    <div className="relative"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input aria-label={placeholder} className="w-full rounded-md border bg-background py-2 pl-9 pr-3 text-sm" placeholder={placeholder} value={query} onChange={e => setQuery(e.target.value)} /></div>
     <div className="mt-2 flex flex-wrap gap-1">{chips.map(c => <button key={c.label} type="button" aria-pressed={active === c.label} onClick={() => setActive(active === c.label ? 'All' : c.label)} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition ${active === c.label ? 'border-foreground bg-foreground text-background' : 'hover:bg-muted'}`}><span className={`size-1.5 rounded-full ${dot[c.tone]}`} />{c.label}<span className="tabular-nums opacity-70">{c.count}</span></button>)}</div>
     <ul className="mt-3 space-y-2 lg:flex-1 lg:overflow-y-auto lg:pr-1">{children}{empty && <li className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">Nothing matches.</li>}</ul>
   </aside>;

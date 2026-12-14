@@ -1,3 +1,4 @@
+import { NativeSelect } from "@/components/ui/select";
 import { HandshakeLoader } from '@/components/connect/HandshakeLoader';
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -53,7 +54,7 @@ export function ObligationFields({
     <div className="grid gap-4 sm:grid-cols-2">
       <label className="text-sm sm:col-span-2">
         Agreement
-        <select
+        <NativeSelect
           aria-label="Agreement"
           className="mt-1 h-10 w-full rounded-sm border bg-background px-3"
           value={value.contract.id}
@@ -68,7 +69,7 @@ export function ObligationFields({
               {c.id} · {c.title}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       <label className="text-sm sm:col-span-2">
         Commitment
@@ -81,7 +82,7 @@ export function ObligationFields({
       {(["type", "frequency", "party", "priority"] as const).map((key) => (
         <label key={key} className="text-sm capitalize">
           {key === "party" ? "Responsible party" : key}
-          <select
+          <NativeSelect
             aria-label={key === "party" ? "Responsible party" : key}
             className="mt-1 h-10 w-full rounded-sm border bg-background px-3"
             value={value[key]}
@@ -97,7 +98,7 @@ export function ObligationFields({
             ).map((v) => (
               <option key={v}>{v}</option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
       ))}
       {(

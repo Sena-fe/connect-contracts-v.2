@@ -1,5 +1,6 @@
+import { NativeSelect } from "@/components/ui/select";
 import { useEffect, useState } from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { ArrowUpRight, Download, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -9,8 +10,10 @@ import { newRepositoryState, fmtMoney, type RepositoryRow } from '@/data/contrac
 import { SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { ContractDocument } from '@/components/connect/ContractDocument';
 import { ContractOutlineAgreements } from '@/components/connect/OutlineAgreements';
+import { newRelatedContractDraft } from '@/lib/contract-creation-start';
 
 export function RepositoryPreview({ row, expired = false, canRenew = false }: { row: RepositoryRow; expired?: boolean; canRenew?: boolean }) {
+  const navigate = useNavigate();
   const context = useRequests();
   const record = context.repositoryRecords.find(r => r.id === row.id) ?? newRepositoryState(row);
   const revisions = record.files.flatMap(f => [...f.revisions].reverse().map(v => ({ ...v, key: `${f.id}:${v.version}` })));
@@ -33,6 +36,7 @@ export function RepositoryPreview({ row, expired = false, canRenew = false }: { 
     ['Version', String(row.version)], ['Cost center', record.costCenter || 'Unassigned'],
     ['Governing law', row.contract?.law ?? row.draft?.law ?? 'Not set'],
     ['Payment terms', `${row.contract?.paymentTerms ?? row.draft?.paymentDays ?? 'Not set'} days`],
+    ['Collaboration Model', row.draft?.collaborationModel ?? 'Not set'],
     ['Confidentiality', record.confidentiality], ['Tags', record.tags || 'None'], ['Notes', record.notes || 'None'],
     ...(row.contract ? [
       ['Category', row.contract.category], ['Subcategory', row.contract.subcategory],
@@ -70,7 +74,7 @@ export function RepositoryPreview({ row, expired = false, canRenew = false }: { 
       <SheetDescription>{row.id} · {row.stage} · Version {row.version}</SheetDescription>
       <SheetTitle className="break-words text-base">{row.title}</SheetTitle>
       {expired ? <div className="mt-2 grid grid-cols-2 gap-2">
-        {canRenew && <Button asChild size="lg" className="bg-[#f4c542] text-[#20242b] hover:bg-[#e7b934]"><Link to="/renewals" search={{contractId: row.id}}>Renew</Link></Button>}
+        {canRenew && <Button size="lg" className="bg-[#f4c542] text-[#20242b] hover:bg-[#e7b934]" onClick={() => { const draft = newRelatedContractDraft(row.id, 'Amendment', context.library, true); if (!draft) return; context.saveDraft(draft); navigate({ to: '/contract-creation', search: { contractId: draft.id, step: 'authoring' } }); }}>Renew</Button>}
         <Button asChild variant="outline" size="lg" className={canRenew ? '' : 'col-span-2'}><Link to="/repository/$id" params={{id: row.id}}>Open full contract<ArrowUpRight className="size-4"/></Link></Button>
       </div> : <Button asChild size="lg" className="mt-2 w-full bg-[#f4c542] text-[#20242b] hover:bg-[#e7b934]"><Link to="/repository/$id" params={{id: row.id}}>Open full contract<ArrowUpRight className="size-4"/></Link></Button>}
     </SheetHeader>
@@ -81,12 +85,12 @@ export function RepositoryPreview({ row, expired = false, canRenew = false }: { 
         <section className="border-t pt-4"><h3 className="mb-3 text-sm font-semibold">Commercial terms</h3><dl className="grid grid-cols-2 gap-4"><div><dt className="text-xs text-muted-foreground">Committed value</dt><dd className="mt-1 text-lg font-semibold">{fmtMoney(row.value)}</dd></div><div><dt className="text-xs text-muted-foreground">Payment terms</dt><dd className="mt-1 text-sm font-semibold">{row.contract?.paymentTerms??row.draft?.paymentDays??'Not set'} days</dd></div></dl></section>
         <section className="border-t pt-4"><h3 className="mb-3 text-sm font-semibold">Contracting parties</h3><dl className="grid grid-cols-2 gap-4"><div><dt className="text-xs text-muted-foreground">Supplier</dt><dd className="mt-1 text-sm font-medium">{row.supplier}</dd></div><div><dt className="text-xs text-muted-foreground">Legal entity</dt><dd className="mt-1 text-sm font-medium">{row.legalEntity}</dd></div></dl></section>
         <section className="border-t pt-4"><h3 className="mb-3 text-sm font-semibold">Contract ownership</h3><dl className="grid grid-cols-2 gap-4"><div><dt className="text-xs text-muted-foreground">Contract owner</dt><dd className="mt-1 text-sm font-medium">{record.owner}</dd></div><div><dt className="text-xs text-muted-foreground">Procurement owner</dt><dd className="mt-1 text-sm font-medium">{row.contract?.procurementOwner||record.owner}</dd></div><div><dt className="text-xs text-muted-foreground">Legal owner</dt><dd className="mt-1 text-sm font-medium">{row.contract?.legalOwner||'Not assigned'}</dd></div></dl></section>
-        <section className="border-t pt-4"><h3 className="mb-3 text-sm font-semibold">Classification</h3><dl className="grid grid-cols-2 gap-4">{details.filter(([label])=>Boolean(label)&&['Category','Subcategory','Business unit','Cost center'].includes(label!)).map(([label,value])=><div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 text-sm font-medium">{value??'Not set'}</dd></div>)}</dl></section>
-        <details className="border-t pt-4"><summary className="cursor-pointer text-sm font-medium">Additional details</summary><dl className="mt-3 grid grid-cols-2 gap-3">{details.filter(([label])=>Boolean(label)&&!['Supplier','Status','Contract type','Committed value','Start','End','Owner','Legal entity','Business unit','Category','Subcategory','Cost center','Payment terms'].includes(label!)).map(([label,value])=><div key={label} className="border-b pb-2"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 text-sm">{value??'Not set'}</dd></div>)}</dl></details>
+        <section className="border-t pt-4"><h3 className="mb-3 text-sm font-semibold">Classification</h3><dl className="grid grid-cols-2 gap-4">{details.filter(([label])=>Boolean(label)&&['Category','Subcategory','Collaboration Model','Business unit','Cost center'].includes(label!)).map(([label,value])=><div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 text-sm font-medium">{value??'Not set'}</dd></div>)}</dl></section>
+        <details className="border-t pt-4"><summary className="cursor-pointer text-sm font-medium">Additional details</summary><dl className="mt-3 grid grid-cols-2 gap-3">{details.filter(([label])=>Boolean(label)&&!['Supplier','Status','Contract type','Committed value','Start','End','Owner','Legal entity','Business unit','Category','Subcategory','Collaboration Model','Cost center','Payment terms'].includes(label!)).map(([label,value])=><div key={label} className="border-b pb-2"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 text-sm">{value??'Not set'}</dd></div>)}</dl></details>
       </TabsContent>
       <TabsContent value="outline" className="max-h-[70vh] overflow-y-auto px-5 pb-5 pt-4"><ContractOutlineAgreements contractId={row.id} value={row.value}/></TabsContent>
       <TabsContent value="document" className="min-w-0">
-        {!seededPreview && <div className="flex items-center gap-2 border-y p-3"><select aria-label="Document version" value={file?.key ?? ''} onChange={e=>setFileKey(e.target.value)} className="min-w-0 flex-1 rounded-sm border bg-background p-2 text-xs">{revisions.map(v=><option key={v.key} value={v.key}>{v.name} · v{v.version}</option>)}</select>{file&&<Button variant="ghost" size="icon" aria-label="Download document" title="Download document" onClick={()=>{const url=file.dataUrl||URL.createObjectURL(new Blob([file.text],{type:file.mime}));const a=document.createElement('a');a.href=url;a.download=file.name;a.click();if(!file.dataUrl)URL.revokeObjectURL(url);}}><Download className="size-4"/></Button>}</div>}
+        {!seededPreview && <div className="flex items-center gap-2 border-y p-3"><NativeSelect aria-label="Document version" value={file?.key ?? ''} onChange={e=>setFileKey(e.target.value)} className="min-w-0 flex-1 rounded-sm border bg-background p-2 text-xs">{revisions.map(v=><option key={v.key} value={v.key}>{v.name} · v{v.version}</option>)}</NativeSelect>{file&&<Button variant="ghost" size="icon" aria-label="Download document" title="Download document" onClick={()=>{const url=file.dataUrl||URL.createObjectURL(new Blob([file.text],{type:file.mime}));const a=document.createElement('a');a.href=url;a.download=file.name;a.click();if(!file.dataUrl)URL.revokeObjectURL(url);}}><Download className="size-4"/></Button>}</div>}
         {file?.mime === 'application/pdf' && !seededPreview ? (pdfUrl ? <PdfReader key={pdfUrl} url={pdfUrl}/> : <p className="p-4 text-sm text-muted-foreground">Loading PDF…</p>) : seededPreview ? <><p className="border-b bg-muted/30 px-4 py-2 text-xs text-muted-foreground">Preview assembled from the contract record · the uploaded executed file remains in Files</p><ContractDocument row={row}/></> : file?.text ? <pre className="h-[65vh] min-h-80 overflow-y-auto whitespace-pre-wrap break-words p-4 font-sans text-sm leading-relaxed">{file.text}</pre> : <div className="p-4 text-sm text-muted-foreground"><p>No readable PDF is attached.</p><Button asChild variant="link" className="px-0"><Link to="/repository/$id" params={{id:row.id}}>Manage contract files <ArrowUpRight className="size-4"/></Link></Button></div>}
       </TabsContent>
     </Tabs>

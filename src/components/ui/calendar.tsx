@@ -140,6 +140,7 @@ function CalendarDayButton({
   className,
   day,
   modifiers,
+  content: _content,
   ...props
 }: React.ComponentProps<typeof DayButton>) {
   const defaultClassNames = getDefaultClassNames();

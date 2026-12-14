@@ -9,8 +9,8 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 export default defineConfig({
   vite: {
     base:
-      process.env.GITHUB_PAGES === "true"
-        ? process.env.GITHUB_PAGES_BASE || "/connect-contracts/"
+      process.env["GITHUB_PAGES"] === "true"
+        ? process.env["GITHUB_PAGES_BASE"] || "/connect-contracts/"
         : "/",
   },
   nitro: false,
@@ -19,7 +19,7 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
     spa: {
-      enabled: process.env.GITHUB_PAGES === "true",
+      enabled: process.env["GITHUB_PAGES"] === "true",
       prerender: { outputPath: "/_shell.html" },
     },
   },

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, Columns3, GripVertical, ListFilter, RotateCcw, Search } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button, IconButton } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Input } from '@/components/ui/input';
 import { td, th } from '@/components/connect/primitives';
@@ -23,7 +23,7 @@ export type Column<T> = {
   /** Optional domain-specific filter entry point, used when a column needs a richer filter than a single value. */
   filterAction?: ReactNode;
   className?: string;
-  section?: 'fields' | 'clauses';
+  section?: 'fields' | 'clauses' | 'compliance' | 'risk' | 'legal';
 };
 export type TableViewMode = { id: string; label: string; icon: ReactNode };
 type Layout = { order: string[]; hidden: string[]; sort?: { id: string; desc: boolean } | undefined };
@@ -67,7 +67,7 @@ function ColumnMenu<T>({ column, rows, active, onFilter, onSort }: { column: Col
   const labelDown = column.filterKind === 'number' ? 'Sort largest to smallest' : column.filterKind === 'date' ? 'Sort newest to oldest' : 'Sort Z to A';
   const setValues = (values: string[]) => onFilter({ ...active, values });
   const applyOperator = (op: string, value: string, second = '') => onFilter({ ...active, op, value, second });
-  return <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="ml-1 size-6" aria-label={`Filter ${column.header}`} title={`Filter ${column.header}`}><ListFilter className={`size-3.5 ${active ? 'text-primary' : 'text-muted-foreground'}`} /></Button></PopoverTrigger>
+ return <Popover><PopoverTrigger asChild><IconButton icon={<ListFilter className={`size-3 ${active ? 'text-primary' : 'text-muted-foreground'}`} />} label={`Filter ${column.header}`} title={`Filter ${column.header}`} className="ml-1 size-6 bg-transparent p-0" /></PopoverTrigger>
     <PopoverContent align="start" className="w-72 p-2" onOpenAutoFocus={e => e.preventDefault()}>
       <div className="space-y-1">
         <Button variant="ghost" className="h-8 w-full justify-start" onClick={() => onSort(false)}><ArrowUp className="size-4" />{labelUp}</Button>
@@ -104,7 +104,7 @@ export function DataTable<T>({ tableId, rows, columns, rowKey, empty = 'No recor
 }) {
   const columnKey = columns.map(c => c.id).join('|');
   const [layout, setLayoutState] = useState<Layout>(() => layouts.get(tableId) ?? initial(columns));
-  const [columnTab,setColumnTab]=useState<'all'|'fields'|'clauses'>('all');
+  const [columnTab,setColumnTab]=useState<'all'|'fields'|'clauses'|'compliance'|'risk'|'legal'>('all');
   useEffect(()=>{onVisibleColumnIdsChange?.(columns.filter(column=>!layout.hidden.includes(column.id)).map(column=>column.id));},[layout.hidden.join('|'),columnKey,onVisibleColumnIdsChange]);
   useEffect(() => {
     try {
@@ -176,31 +176,51 @@ export function DataTable<T>({ tableId, rows, columns, rowKey, empty = 'No recor
   });
 
   const columnOptions = <>
-      <div className="mb-1 flex items-center justify-between px-1"><span className="text-xs font-medium text-muted-foreground">Choose and reorder columns. Saved automatically.</span><Button variant="ghost" size="icon" className="size-7" aria-label="Reset columns" title="Reset columns" onClick={() => setLayout(initial(columns))}><RotateCcw className="size-3.5" /></Button></div>
-      {showColumnTabs && <div role="tablist" aria-label="Column types" className="mb-2 flex border-b">{(['all','fields','clauses'] as const).map(tab=><button key={tab} type="button" role="tab" aria-selected={columnTab===tab} onClick={()=>setColumnTab(tab)} className={`border-b-2 px-3 py-2 text-xs font-medium ${columnTab===tab?'border-primary text-foreground':'border-transparent text-muted-foreground'}`}>{tab==='all'?'All':tab==='fields'?'Fields':'Clauses'}</button>)}</div>}
-      <div className="relative mb-2"><Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" /><Input aria-label="Search columns" placeholder={`Search ${columnTab === 'all' ? 'all columns' : columnTab}`} className="h-9 pl-8" value={columnSearch} onChange={event => setColumnSearch(event.target.value)} /></div>
-      <ul className="max-h-56 overflow-y-auto">{ordered.filter(c => (!showColumnTabs||columnTab==='all'||(c.section??'fields')===columnTab) && c.header.toLocaleLowerCase().includes(columnSearch.trim().toLocaleLowerCase())).map(c => <li key={c.id} {...dragProps(c.id)} className={`flex ${c.fixedRight ? '' : 'cursor-grab'} items-center gap-2 rounded px-1 py-1.5 text-sm hover:bg-muted ${drag === c.id ? 'opacity-40' : ''}`}>
-        {c.fixedRight ? <span className="size-4" /> : <GripVertical className="size-4 text-muted-foreground" />}
-        <label className="flex flex-1 items-center gap-2"><input type="checkbox" disabled={c.locked} checked={!layout.hidden.includes(c.id)} onChange={e => setLayout({ ...layout, hidden: e.target.checked ? layout.hidden.filter(h => h !== c.id) : [...layout.hidden, c.id] })} />{c.header || 'Actions'}</label>
-      </li>)}{!ordered.some(c => (!showColumnTabs||columnTab==='all'||(c.section??'fields')===columnTab) && c.header.toLocaleLowerCase().includes(columnSearch.trim().toLocaleLowerCase())) && <li className="px-2 py-4 text-center text-sm text-muted-foreground">No matching columns.</li>}</ul>
+      <div className="mb-1 flex items-center justify-between px-1"><span className="text-xs font-medium text-muted-foreground">Choose and reorder columns. Saved automatically.</span><IconButton icon={<RotateCcw className="size-3.5" />} label="Reset columns" title="Reset columns" onClick={() => setLayout(initial(columns))} /></div>
+      {showColumnTabs && <div role="tablist" aria-label="Column types" className="mb-2 flex flex-nowrap overflow-x-auto border-b">{(['all','fields','clauses','compliance','risk','legal'] as const).map(tab=><button key={tab} type="button" role="tab" aria-selected={columnTab===tab} onClick={()=>setColumnTab(tab)} className={`min-h-9 shrink-0 whitespace-nowrap border-b-2 px-3 py-1.5 text-xs font-medium ${columnTab===tab?'border-primary text-foreground':'border-transparent text-muted-foreground hover:text-foreground'}`}>{tab==='all'?'All':tab==='fields'?'Fields':tab==='clauses'?'Clauses':tab==='compliance'?'Compliance':tab==='risk'?'Risk':'Legal'}</button>)}</div>}
+      <div className="relative mb-2"><Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" /><Input aria-label="Search columns" placeholder={`Search ${columnTab === 'all' ? 'all columns' : columnTab === 'fields' ? 'fields' : columnTab === 'clauses' ? 'clauses' : columnTab === 'compliance' ? 'compliance questions' : columnTab === 'risk' ? 'legal risk assessment' : 'legal questions'}`} className="h-9 pl-8" value={columnSearch} onChange={event => setColumnSearch(event.target.value)} /></div>
+      {(() => {
+        const matchesTab = (column: Column<T>) => !showColumnTabs || columnTab === 'all' || (column.section ?? 'fields') === columnTab;
+        const matchesSearch = (column: Column<T>) => column.header.toLocaleLowerCase().includes(columnSearch.trim().toLocaleLowerCase());
+        const available = ordered.filter(column => matchesTab(column) && matchesSearch(column));
+        const questionSections = [
+          ['compliance', 'Compliance questions'],
+          ['risk', 'Legal Risk Assessment'],
+          ['legal', 'Legal questions'],
+        ] as const;
+        const renderColumn = (column: Column<T>) => <li key={column.id} {...dragProps(column.id)} className={`flex ${column.fixedRight ? '' : 'cursor-grab'} items-center gap-2 rounded px-1 py-1.5 text-sm hover:bg-muted ${drag === column.id ? 'opacity-40' : ''}`}>
+          {column.fixedRight ? <span className="size-4" /> : <GripVertical className="size-4 text-muted-foreground" />}
+          <label className="flex flex-1 items-center gap-2"><input type="checkbox" disabled={column.locked} checked={!layout.hidden.includes(column.id)} onChange={event => setLayout({ ...layout, hidden: event.target.checked ? layout.hidden.filter(hidden => hidden !== column.id) : [...layout.hidden, column.id] })} />{column.header || 'Actions'}</label>
+        </li>;
+        const ordinary = available.filter(column => !['compliance', 'risk', 'legal'].includes(column.section ?? ''));
+        const groups = questionSections.map(([section, label]) => ({ section, label, columns: available.filter(column => column.section === section) })).filter(group => group.columns.length);
+        return <div className="max-h-56 space-y-1 overflow-y-auto" role="list">
+          {ordinary.length > 0 && <ul>{ordinary.map(renderColumn)}</ul>}
+          {groups.map(group => columnTab === 'all' ? <details key={group.section} open={columnSearch.trim() ? true : undefined} className="rounded-sm border-t pt-1">
+            <summary className="flex cursor-pointer list-none items-center justify-between rounded px-1 py-2 text-xs font-semibold text-foreground hover:bg-muted [&::-webkit-details-marker]:hidden"><span>{group.label}</span><span className="text-muted-foreground">{group.columns.length}</span></summary>
+            <ul className="pb-1">{group.columns.map(renderColumn)}</ul>
+          </details> : <section key={group.section} aria-label={group.label}><ul>{group.columns.map(renderColumn)}</ul></section>)}
+          {!available.length && <p className="px-2 py-4 text-center text-sm text-muted-foreground">No matching columns.</p>}
+        </div>;
+      })()}
   </>;
   const layoutPicker = viewModes?.length ? <Popover>
-    <PopoverTrigger asChild><Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5"><span className="text-muted-foreground">Layout</span><span className="font-medium text-foreground">{viewModes.find(mode => mode.id === activeViewMode)?.label ?? 'Table'}</span><ChevronDown className="size-3.5" /></Button></PopoverTrigger>
+    <PopoverTrigger asChild><Button variant="tertiary" size="xSmall" className="gap-1.5 px-2.5"><span className="text-muted-foreground">Layout</span><span className="font-medium text-foreground">{viewModes.find(mode => mode.id === activeViewMode)?.label ?? 'Table'}</span><ChevronDown className="size-4" /></Button></PopoverTrigger>
     <PopoverContent align="end" sideOffset={6} className="w-[min(23rem,calc(100vw-2rem))] p-3">
       <p className="mb-2 text-sm font-semibold">Layout</p>
       <div className="grid grid-cols-3 gap-1.5">
-        {viewModes.map((mode) => <button key={mode.id} type="button" aria-pressed={activeViewMode === mode.id} onClick={() => { onViewModeChange?.(mode.id); if (mode.id !== 'table' && viewSettings) setViewSettingsOpen(true); }} className={`flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-sm border px-2 py-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${activeViewMode === mode.id ? 'border-primary bg-primary/5 text-primary' : 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+        {viewModes.map((mode) => <button key={mode.id} type="button" aria-pressed={activeViewMode === mode.id} onClick={() => { onViewModeChange?.(mode.id); if (mode.id !== 'table' && viewSettings) setViewSettingsOpen(true); }} className={`flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-sm border px-2 py-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${activeViewMode === mode.id ? 'border-primary bg-primary-soft text-foreground' : 'border-input bg-background text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
           <span aria-hidden className="[&>svg]:size-4">{mode.icon}</span><span>{mode.label}</span>
         </button>)}
       </div>
       {viewSettings && <Popover open={viewSettingsOpen} onOpenChange={setViewSettingsOpen}>
-        <PopoverTrigger asChild><Button type="button" variant="ghost" size="sm" className="mt-2 h-8 w-full justify-between">{activeViewMode === 'board' ? 'Board settings' : activeViewMode === 'calendar' ? 'Calendar settings' : 'Timeline settings'}<ChevronRight className="size-3.5" /></Button></PopoverTrigger>
+        <PopoverTrigger asChild><Button type="button" variant="ghost" size="xSmall" className="mt-2 h-8 w-full justify-between">{activeViewMode === 'board' ? 'Board settings' : activeViewMode === 'calendar' ? 'Calendar settings' : 'Timeline settings'}<ChevronRight className="size-4" /></Button></PopoverTrigger>
         <PopoverContent align="end" side="right" sideOffset={8} className="w-64 p-3">{viewSettings}</PopoverContent>
       </Popover>}
     </PopoverContent>
   </Popover> : null;
-  const addColumnsPicker = <Popover><PopoverTrigger asChild><Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5"><Columns3 className="size-3.5" />Columns</Button></PopoverTrigger>
-    <PopoverContent align="end" className="w-[min(23rem,calc(100vw-2rem))] p-3">{columnOptions}</PopoverContent>
+  const addColumnsPicker = <Popover><PopoverTrigger asChild><Button variant="tertiary" size="xSmall" className="gap-1.5 px-2.5"><Columns3 className="size-4" />Columns</Button></PopoverTrigger>
+    <PopoverContent align="end" className="w-[min(44rem,calc(100vw-2rem))] p-3">{columnOptions}</PopoverContent>
   </Popover>;
   const columnCustomizer = <div className="flex flex-wrap items-center gap-1.5">{addColumnsPicker}{layoutPicker}</div>;
   const activeFilterEntries = columns.flatMap(column => {

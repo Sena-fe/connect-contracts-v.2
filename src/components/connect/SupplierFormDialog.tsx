@@ -1,3 +1,4 @@
+import { NativeSelect } from "@/components/ui/select";
 import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -35,7 +36,7 @@ export function SupplierFormDialog({ supplier, trigger, onSaved }: { supplier?: 
       <DialogHeader><DialogTitle>{supplier ? 'Edit supplier details' : 'Add supplier'}</DialogTitle><DialogDescription>Saved for everyone using this app.{supplier ? '' : ' New suppliers start without contracts.'}</DialogDescription></DialogHeader>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">{field('name', 'Supplier name', { placeholder: 'e.g. Northwind Traders', disabled: !!supplier })}</div>
-        <label className="grid gap-1.5 text-sm font-medium">Category<select className="h-9 rounded-md border bg-background px-2 text-sm" value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}><option value="">Choose…</option>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
+        <label className="grid gap-1.5 text-sm font-medium">Category<NativeSelect className="h-9 rounded-md border bg-background px-2 text-sm" value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}><option value="">Choose…</option>{categories.map(c => <option key={c}>{c}</option>)}</NativeSelect></label>
         {field('headquarters', 'Headquarters', { placeholder: 'City, Country' })}
         {field('owner', 'Relationship owner')}
         {field('contact', 'Supplier contact')}

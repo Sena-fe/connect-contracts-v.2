@@ -39,7 +39,7 @@ const g = (label: string, description: string, icon: NavGroup["icon"], to: strin
 
 /** Each non-Buyer persona gets a short menu named by its own jobs. */
 const PERSONA_NAV: Record<Exclude<Persona, "Buyer">, NavGroup[]> = {
-  Legal: [g("My work", "Contracts waiting on Legal", Home, "/"), g("Contracts", "All contracts", FileText, "/repository"), g("Templates", "Configure contract templates", BookOpen, "/templates"), g("Clause library", "Approve clause wording", BookOpen, "/clauses")],
+  Legal: [g("My work", "Contracts waiting on Legal", Home, "/"), g("Contracts", "All contracts", FileText, "/repository"), g("Templates", "Configure contract templates and clauses", BookOpen, "/templates")],
   Ops: [g("My work", "Deadlines waiting on you", Home, "/"), g("Price sheets", "Upload and maintain prices", Tags, "/price-sheet"), g("Outline agreements", "OLAs, releases and consumption", ScrollText, "/outline-agreements")],
   Supplier: [g("My work", "Waiting on your organisation", Home, "/"), g("Supplier reviews", "Review shared contracts and comment", FileText, "/supplier-review/C-1001"), g("Signatures", "Your signature requests", CheckSquare, "/signature"), g("My contracts", "Agreements and prices", FileText, "/my-contracts"), g("Outline agreements", "Your agreements and purchase orders", ScrollText, "/outline-agreements")],
 };

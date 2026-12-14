@@ -3,17 +3,18 @@ import { PERSONA_OWNER, personalClause, paymentTiersText } from '@/lib/contract-
 import { PaymentTiersEditor } from '@/components/connect/PaymentTiersEditor';
 import { usePersona } from "@/components/connect/PersonaContext";
 import { canAct, rowsForPersona } from "@/lib/personas";
-import { Fragment, forwardRef, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { Fragment, forwardRef, useEffect, useId, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { useBlocker, useNavigate } from '@tanstack/react-router';
 import { SearchSelect } from '@/components/connect/SearchSelect';
 import { SearchMultiSelect } from '@/components/connect/SearchMultiSelect';
-import { TreeMultiSelect, type TreeSelectGroup } from '@/components/connect/TreeMultiSelect';
+import { TreeMultiSelect } from '@/components/connect/TreeMultiSelect';
 import { Input } from '@/components/ui/input';
+import { DateInput } from '@/components/ui/date-input';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { IdentityAvatar } from '@/components/ui/avatar';
+import { NativeSelect, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group';
 import { PricingVolumeEditor } from '@/components/connect/PricingVolumeEditor';
@@ -21,52 +22,130 @@ import { Link } from '@tanstack/react-router';
 import { pdfText } from '@/lib/pdf-text';
 import { docxText } from '@/lib/docx-text';
 import { extractTerms } from '@/lib/lifecycle-gaps';
-import { consumeContractCreation } from '@/lib/contract-creation-start';
+import { consumeContractCreation, stageAiCreationContext } from '@/lib/contract-creation-start';
 import { toast } from 'sonner';
-import { Pencil, Plus, X, Save, Download, Sparkles, RotateCcw, Send, Check, ChevronLeft, ChevronRight, ChevronDown, History, Lightbulb, Info, FileText, ExternalLink, MessageSquare, Mail, Clock3, Paperclip, Bold, Italic, Underline, List, ListOrdered, Copy, Users, TriangleAlert, ArrowLeft, Eye, EyeOff, CircleDashed, CircleAlert, LoaderCircle, Search, Building2, Briefcase, Bell } from 'lucide-react';
+import { Pencil, Plus, X, Save, Download, Upload, Sparkles, RotateCcw, Send, Check, ChevronLeft, ChevronRight, ChevronDown, Bell, History, Lightbulb, Info, FileSpreadsheet, FileText, ExternalLink, MessageSquare, Mail, Clock3, Paperclip, Bold, Italic, Underline, List, ListOrdered, Copy, Users, TriangleAlert, ArrowLeft, ArrowRight, Eye, EyeOff, CircleDashed, CircleAlert, LoaderCircle, Search, Building2, Briefcase, CloudUpload, TicketCheck, Share2 } from 'lucide-react';
 import { Pill } from '@/components/connect/primitives';
-import { Button } from '@/components/ui/button';
+import { Button, IconButton } from '@/components/ui/button';
+import { PopoverMessage } from '@/components/ui/popover-message';
+import { Heading, HeadingActions, HeadingContent, HeadingDescription, HeadingStatus, HeadingTitle } from '@/components/ui/heading';
+import { PillFilterGroup } from '@/components/ui/pill-filter-group';
+import { OptionSelect } from '@/components/ui/option-select';
+import { InputSearch } from '@/components/ui/input-search';
+import { Card } from '@/components/ui/card';
+import { UploadDropzone } from '@/components/ui/upload-dropzone';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { ShieldCheck, Scale } from 'lucide-react';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import type { LibraryClause } from '@/data/contracts';
-import { CONTRACTS, LEGAL_ENTITIES, CONTRACT_OWNERS, SUPPLIERS, SUPPLIER_PROFILES, TEMPLATES, REQUIRED_CLAUSE_NAMES, RICH_CLAUSE_PREFIX, BUYER_POLICY, approvalRoute, approvalEvent, voidSignaturePacket, clausePlainText, authoringErrors, authoringFindings, draftContent, draftTemplateClauses, isCommercial, newAuthoringDraft, newNegotiation, saveDraftVersion, sendAuthoringDraft, validateDraftByLegal, isLegalValidated, suggestedPaymentDays, CURRENCIES, simulateAI, fmtMoney, type ApprovalRecord, type ApprovalRequestField, type ApprovalRequestSummary, type AuthoringDraft, type DraftClause, type NegotiationSession, type SupplierReviewState } from '@/data/contracts';
+import { CONTRACTS, LEGAL_ENTITIES, CONTRACT_OWNERS, SUPPLIERS, SUPPLIER_PROFILES, SETUP_AI_CLAUSE, SETUP_PERSONAL_DATA_CLAUSE, TEMPLATES, REQUIRED_CLAUSE_NAMES, RICH_CLAUSE_PREFIX, BUYER_POLICY, approvalEvent, voidSignaturePacket, clausePlainText, authoringErrors, authoringFindings, draftContent, draftTemplateClauses, isCommercial, newAuthoringDraft, newNegotiation, saveDraftVersion, sendAuthoringDraft, validateDraftByLegal, isLegalValidated, suggestedPaymentDays, CURRENCIES, simulateAI, fmtMoney, type ApprovalBasis, type ApprovalRecord, type ApprovalRequestField, type ApprovalRequestSummary, type AuthoringDraft, type ContractType, type DraftClause, type NegotiationSession, type SupplierReviewChange, type SupplierReviewState } from '@/data/contracts';
+import { SYSTEM_CLAUSE_TEMPLATES, REBATE_DEFAULT_TEXT } from '@/data/system-clause-templates';
+import { defaultClauseAlert } from '@/lib/contract-reminders';
+import { Switch } from '@/components/ui/switch';
 import { CONTRACT_CATEGORY_GROUPS, CONTRACT_ZONE_GROUPS } from '@/data/contract-setup-options';
+import { COLLABORATION_MODELS, COMPLIANCE_QUESTIONS, DAG_FX_USD_PER_UNIT, RISK_MANAGEMENT_QUESTIONS, collaborationModelFor, durationMonthsRounded, isComplianceQuestionApplicable, isRiskAssessmentApplicable, normalizeDagSpendToUsd, resolveDagApprovalRoles } from '@/data/dag-reference-data';
+import { dagTypeForClassification } from '@/data/dag-category-config';
 import { useRequests } from '@/components/connect/RequestContext';
 import { returnDraftToProcurement } from '@/lib/legal-review';
 import { addSupplierReviewComment, legalControlledChange, saveSupplierChange, submitSupplierContribution } from '@/lib/supplier-review';
 import abinbevLogo from '@/assets/abinbev-logo.png';
-import { DEFAULT_LEGAL_TEMPLATE, readLegalTemplate, type ClauseEffect, type ExtraQuestion, type PublishedLegalTemplate } from '@/data/legal-templates';
+import { DEFAULT_LEGAL_TEMPLATE, LEGAL_TEMPLATES_UPDATED_EVENT, legalQuestionAnswerValues, legalTemplateAppliesTo, legalTemplateDraftClauses, readLegalTemplate, serializeLegalQuestionAnswer, type ClauseEffect, type ExtraQuestion, type PublishedLegalTemplate } from '@/data/legal-templates';
 import { ApprovalWorkspace } from './ApprovalWorkspace';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { usePanelRef } from 'react-resizable-panels';
+import { addSupplierParent, addSupplierProfile, saveMdmRequest, similarSupplierNames, supplierDirectory, supplierDirectoryPermissions, type SupplierDirectoryPermissions } from '@/lib/supplier-directory';
+import { compareReturnedWord, contractDocxBlob, downloadBlob, wordClauseCount } from '@/lib/word-redlining';
+import { docxParagraphs, type DocxParagraph } from '@/lib/docx-text';
+import type { WordClauseChange, WordExportSnapshot, WordReturnImport } from '@/data/contracts';
 const field = 'mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30';
+const collaborationModelOptions = [...COLLABORATION_MODELS];
+const draftSaveShape=(value:AuthoringDraft)=>JSON.stringify({content:draftContent(value),files:value.supportingDocuments?.map(({file,...item})=>item)??[]});
 const ndaDisclosureText=(direction:NonNullable<AuthoringDraft['ndaDirection']>)=>direction==='One-way'?'Supplier may disclose confidential information to AB InBev solely for evaluating the stated business purpose. AB InBev will protect that information and use it only for that purpose.':'Each party may disclose confidential information to the other solely for evaluating the stated business purpose. Each receiving party will protect that information and use it only for that purpose.';
-const AUTHORING_LEGAL_ENTITY_GROUPS: TreeSelectGroup[] = [{ id: 'legal-entities', label: 'Legal entities', items: LEGAL_ENTITIES.map(entity => ({ id: entity, label: entity })) }];
+function categoryTreeSelection(category?:string,subcategory?:string) {
+  if(!category)return [] as string[];
+  if(!subcategory)return CONTRACT_CATEGORY_GROUPS.flatMap(group=>group.items.filter(item=>item.id===category).map(item=>`item:${group.id}:${item.id}`));
+  return CONTRACT_CATEGORY_GROUPS.flatMap(group=>group.items.flatMap(item=>(item.children??[]).filter(child=>child.id===`${category}::${subcategory}`).map(child=>`item:${group.id}:${child.id}`)));
+}
+function categoryFromTreeSelection(selection:string[]) {
+  const value=selection.find(item=>item.startsWith('item:'));
+  if(!value)return {category:'',subcategory:''};
+  const path=value.slice(5);const familyEnd=path.indexOf(':');const item=familyEnd>=0?path.slice(familyEnd+1):path;const separator=item.indexOf('::');
+  return separator>=0?{category:item.slice(0,separator),subcategory:item.slice(separator+2)}:{category:item,subcategory:''};
+}
+function zoneTreeSelection(zone?:string,country?:string) { return zone?[country?`item:${zone}:${country}`:`group:${zone}`]:[]; }
+function zoneFromTreeSelection(selection:string[]) {
+  const item=selection.find(value=>value.startsWith('item:'));
+  if(item){const [zone='',country='']=item.slice(5).split(':');return {zone,country};}
+  return {zone:selection.find(value=>value.startsWith('group:'))?.slice(6)??'',country:''};
+}
+function suggestedBusinessPurpose(draft:Pick<AuthoringDraft,'templateId'|'category'|'subcategory'|'supplier'|'parentSupplier'|'sapOutlineAgreement'>) {
+  const type=TEMPLATES.find(template=>template.id===draft.templateId)?.type??'MSA';
+  const category=[draft.category,draft.subcategory].filter(Boolean).join(' · ')||'the selected procurement category';
+  const counterparty=draft.supplier || (draft.sapOutlineAgreement===false || draft.parentSupplier ? draft.parentSupplier : '');
+  const supplier=counterparty?` with ${counterparty}`:'';
+  return `Establish a ${type} agreement for ${category}${supplier}, defining the services, deliverables and commercial expectations the business needs.`;
+}
 const STARTER_SCOPE = `The Supplier will provide the services and deliverables described in this section to support [business objective]. Work is limited to the activities, locations, and contract period agreed by the parties.\n\nServices and deliverables\n• [Describe each service, output, or milestone, including quantity and due date.]\n\nAcceptance and performance\n• [Define how the Buyer will review and accept each deliverable, including measurable criteria and response times.]\n\nResponsibilities and exclusions\n• The Buyer will provide [inputs, access, and decisions] by [dates]. Work outside this scope requires written approval and may require a change to the agreement.`;
+function WordDocumentIcon({ className = 'size-4' }: { className?: string }) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none">
+    <path d="M6.5 2.75h7.8l4.95 4.9v13.6H6.5a2 2 0 0 1-2-2v-14.5a2 2 0 0 1 2-2Z" fill="#185ABD" />
+    <path d="M14.3 2.75v4.2a.7.7 0 0 0 .7.7h4.25" fill="#8BB7F0" />
+    <path d="m2.55 8.4 8.6-1.45v11.95l-8.6-1.45V8.4Z" fill="#2B7CD3" />
+    <path d="m4.6 10.05 1.1 4.7.9-3.52h1.08l.9 3.52 1.1-4.7h1.15l-1.56 6.1H8.15l-.98-3.74-.98 3.74H4.92l-1.5-6.1H4.6Z" fill="white" />
+  </svg>;
+}
+function wordTextDiff(original: string, proposed: string) {
+  const tokens = (value: string) => value.match(/\s+|[^\s]+/g) ?? [];
+  const before = tokens(original);
+  const after = tokens(proposed);
+  type Part={text:string;kind:'same'|'removed'|'added'};
+  const operations:Part[]=[];
+  if(before.length*after.length>360000){
+    let prefix=0;while(prefix<before.length&&prefix<after.length&&before[prefix]===after[prefix])prefix++;
+    let suffix=0;while(suffix<before.length-prefix&&suffix<after.length-prefix&&before[before.length-1-suffix]===after[after.length-1-suffix])suffix++;
+    operations.push({text:before.slice(0,prefix).join(''),kind:'same'},{text:before.slice(prefix,before.length-suffix).join(''),kind:'removed'},{text:after.slice(prefix,after.length-suffix).join(''),kind:'added'},{text:suffix?before.slice(before.length-suffix).join(''):'',kind:'same'});
+  }else{
+    const width=after.length+1;const table=new Uint16Array((before.length+1)*width);
+    for(let i=before.length-1;i>=0;i--)for(let j=after.length-1;j>=0;j--)table[i*width+j]=before[i]===after[j]?table[(i+1)*width+j+1]!+1:Math.max(table[(i+1)*width+j]!,table[i*width+j+1]!);
+    let i=0,j=0;const push=(text:string,kind:Part['kind'])=>{if(!text)return;const last=operations.at(-1);if(last?.kind===kind)last.text+=text;else operations.push({text,kind});};
+    while(i<before.length&&j<after.length){if(before[i]===after[j]){push(before[i]??'','same');i++;j++;}else if(table[(i+1)*width+j]!>=table[i*width+j+1]!){push(before[i]??'','removed');i++;}else{push(after[j]??'','added');j++;}}
+    while(i<before.length){push(before[i]??'','removed');i++;}while(j<after.length){push(after[j]??'','added');j++;}
+  }
+  return { original:operations.filter(part=>part.kind!=='added'), proposed:operations.filter(part=>part.kind!=='removed') };
+}
+function WordDiffText({ original, proposed, side }: { original: string; proposed: string; side: 'original' | 'proposed' }) {
+  const parts = wordTextDiff(original, proposed)[side];
+  return <p className="whitespace-pre-wrap break-words text-sm leading-6">{parts.map((part, index) => part.kind!=='same'&&part.text ? <span key={index} className={part.kind==='removed'?'font-semibold text-unfavorable underline decoration-2 underline-offset-2':'font-semibold text-favorable'}>{part.text}</span> : <span key={index}>{part.text}</span>)}</p>;
+}
+const COMPLIANCE_CLAUSE_TEMPLATES = SYSTEM_CLAUSE_TEMPLATES;
 type SupplierReviewer = { name: string; role: string; email: string; selected: boolean; saveForFuture?: boolean; replacesProfileEmail?: string };
 function SupplierReviewerPopover({ onAdd, buttonLabel='Add reviewers', buttonClassName='ml-auto' }: { onAdd:(person:{name:string;role:string;email:string},remember:boolean)=>boolean; buttonLabel?:string; buttonClassName?:string }) {
   const [open,setOpen]=useState(false);const [name,setName]=useState('');const [role,setRole]=useState('');const [email,setEmail]=useState('');const [remember,setRemember]=useState(true);
   const reset=()=>{setName('');setRole('');setEmail('');setRemember(true);};
-  return <Popover open={open} onOpenChange={value=>{setOpen(value);if(!value)reset();}}><PopoverTrigger asChild><Button type="button" size="sm" variant="outline" className={buttonClassName}><Plus className="size-4"/>{buttonLabel}</Button></PopoverTrigger><PopoverContent align="end" className="w-[min(24rem,calc(100vw-2rem))] space-y-3 p-4"><div><h3 className="text-sm font-semibold">Add supplier reviewer</h3><p className="mt-1 text-xs text-muted-foreground">Invite someone to comment on the shared contract.</p></div><label className="grid gap-1 text-xs font-medium">Full name<Input value={name} onChange={event=>setName(event.target.value)} placeholder="e.g. Alex Morgan"/></label><label className="grid gap-1 text-xs font-medium">Role<Select value={role} onValueChange={setRole}><SelectTrigger aria-label="Reviewer role"><SelectValue placeholder="Select a role"/></SelectTrigger><SelectContent><SelectItem value="Account director">Account director</SelectItem><SelectItem value="Commercial contact">Commercial contact</SelectItem><SelectItem value="Legal representative">Legal representative</SelectItem><SelectItem value="Authorized signatory">Authorized signatory</SelectItem><SelectItem value="Other">Other</SelectItem></SelectContent></Select></label><label className="grid gap-1 text-xs font-medium">Email address<Input type="email" value={email} onChange={event=>setEmail(event.target.value)} placeholder="name@company.com"/></label><label className="flex cursor-pointer items-start gap-2 text-xs text-muted-foreground"><Checkbox checked={remember} onCheckedChange={checked=>setRemember(checked===true)} className="mt-0.5"/><span>Save this person for future reviews with this supplier.</span></label><div className="flex justify-end border-t pt-3"><Button type="button" size="sm" disabled={!name.trim()||!role||!email.trim()} onClick={()=>{if(onAdd({name,role,email},remember)){reset();setOpen(false);}}}><Plus className="size-4"/>Add reviewer</Button></div></PopoverContent></Popover>;
+  return <Popover open={open} onOpenChange={value=>{setOpen(value);if(!value)reset();}}><PopoverTrigger asChild><Button type="button" size="sm" variant="tertiary" className={buttonClassName}><Plus className="size-4"/>{buttonLabel}</Button></PopoverTrigger><PopoverContent align="end" className="w-[min(24rem,calc(100vw-2rem))] space-y-3 p-4"><div><h3 className="text-sm font-semibold">Add supplier reviewer</h3><p className="mt-1 text-xs text-muted-foreground">Invite someone to comment on the shared contract.</p></div><label className="grid gap-1 text-xs font-medium">Full name<Input value={name} onChange={event=>setName(event.target.value)} placeholder="e.g. Alex Morgan"/></label><label className="grid gap-1 text-xs font-medium">Role<Select value={role} onValueChange={setRole}><SelectTrigger aria-label="Reviewer role"><SelectValue placeholder="Select a role"/></SelectTrigger><SelectContent><SelectItem value="Account director">Account director</SelectItem><SelectItem value="Commercial contact">Commercial contact</SelectItem><SelectItem value="Legal representative">Legal representative</SelectItem><SelectItem value="Authorized signatory">Authorized signatory</SelectItem><SelectItem value="Other">Other</SelectItem></SelectContent></Select></label><label className="grid gap-1 text-xs font-medium">Email address<Input type="email" value={email} onChange={event=>setEmail(event.target.value)} placeholder="name@company.com"/></label><label className="flex cursor-pointer items-start gap-2 text-xs text-muted-foreground"><Checkbox checked={remember} onCheckedChange={checked=>setRemember(checked===true)} className="mt-0.5"/><span>Save this person for future reviews with this supplier.</span></label><div className="flex justify-end border-t pt-3"><Button type="button" size="sm" disabled={!name.trim()||!role||!email.trim()} onClick={()=>{if(onAdd({name,role,email},remember)){reset();setOpen(false);}}}><Plus className="size-4"/>Add reviewer</Button></div></PopoverContent></Popover>;
 }
 
 const ClauseInsertion = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { affordance?: string }>(function ClauseInsertion({ affordance = 'Add a New Clause', className, ...props }, ref) {
   return <button {...props} ref={ref} type="button" className={`group/add relative z-10 -my-1 flex h-6 w-full items-center justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${className ?? ''}`}><span aria-hidden="true" className="absolute inset-x-0 top-1/2 border-t border-primary/50 opacity-0 transition-opacity group-hover/add:opacity-100 group-focus-visible/add:opacity-100" /><span className="relative inline-flex translate-y-1 items-center gap-1 rounded-full border border-primary/40 bg-background px-3 py-1 font-sans text-[11px] font-medium text-primary opacity-0 shadow-sm transition-[transform,opacity,background-color] duration-150 group-hover/add:translate-y-0 group-hover/add:opacity-100 group-focus-visible/add:translate-y-0 group-focus-visible/add:opacity-100 hover:bg-primary-soft"><Plus className="size-3" />{affordance}</span></button>;
 });
-function ClauseLibraryPopover({ index, library, mine, clauses, onOpen, onUse, onCreateNew, scheduleName, children }: { index:number; library:LibraryClause[]; mine:LibraryClause[]; clauses:DraftClause[]; onOpen:(index:number)=>void; onUse:(index:number,clause:LibraryClause,wording:string,position:'Standard'|'Fallback')=>void; onCreateNew:(index:number)=>void; scheduleName?:string; children:ReactNode }) {
-  const [open,setOpen]=useState(false);const [query,setQuery]=useState('');const [expanded,setExpanded]=useState('');const [sourceTab,setSourceTab]=useState<'legal'|'buyers'>('legal');
+function ClauseLibraryPopover({ index, library, mine, clauses, onOpen, onUse, onCreateNew, onQuickAction, onRemove, quickActions, activeQuickActions, children }: { index:number; library:LibraryClause[]; mine:LibraryClause[]; clauses:DraftClause[]; onOpen:(index:number)=>void; onUse:(index:number,clause:LibraryClause,wording:string,position:'Standard'|'Fallback')=>void; onCreateNew:(index:number)=>void; onQuickAction:(id:string)=>void; onRemove:(clause:LibraryClause)=>void; quickActions:{id:string;label:string}[]; activeQuickActions:string[]; children:ReactNode }) {
+  const [open,setOpen]=useState(false);const [query,setQuery]=useState('');const [sourceTab,setSourceTab]=useState<'legal'|'buyers'>('buyers');const [profileClause,setProfileClause]=useState<LibraryClause|null>(null);
   const teamOf=(clause:LibraryClause)=>clause.createdByTeam??(clause.activity.some(activity=>/saved to my clauses|proposed for the shared library/i.test(activity))?'Procurement':'Legal');
   const unique=(items:LibraryClause[])=>[...new Map(items.map(item=>[item.id,item])).values()];
   const legalClauses=unique(library.filter(clause=>teamOf(clause)==='Legal'));
-  const buyerClauses=unique([...library.filter(clause=>teamOf(clause)==='Procurement'),...mine.filter(clause=>teamOf(clause)==='Procurement')]);
+  const systemClauses:LibraryClause[]=quickActions.map(action=>{const wording=action.id==='rebate'?REBATE_DEFAULT_TEXT:action.id==='pricing-table'?'Structured pricing details, line items and volumes for this agreement.':COMPLIANCE_CLAUSE_TEMPLATES[action.id]?.text??action.label;return {id:`system:${action.id}`,name:action.label,family:'Commercial',risk:'medium' as const,owner:'Connect Contracts',standard:wording,fallbacks:[],neverAccept:'',usage:0,deviationRate:0,contractTypes:TEMPLATES.map(template=>template.type),jurisdiction:'All jurisdictions',guidance:'System clause template',createdByTeam:'Procurement' as const,categoryScope:[],status:'Approved' as const,versions:[],activity:['Created by Connect Contracts'],reviewNote:''};});
+  const buyerClauses=unique([...library.filter(clause=>teamOf(clause)==='Procurement'),...mine.filter(clause=>teamOf(clause)==='Procurement'),...systemClauses]);
   const sourceClauses=sourceTab==='legal'?legalClauses:buyerClauses;
   const categoryText=(clause:LibraryClause)=>clause.categoryScope?.length?clause.categoryScope.map(scope=>`${scope.category}${scope.subcategory?` · ${scope.subcategory}`:''}`).join(', '):'All categories';
-  const available=sourceClauses.filter(clause=>`${clause.name} ${clause.family} ${clause.standard} ${clause.owner} ${categoryText(clause)}`.toLowerCase().includes(query.trim().toLowerCase())).slice(0,20);
-  const close=()=>{setOpen(false);setQuery('');setExpanded('');setSourceTab('legal');};
-  const switchTab=(tab:'legal'|'buyers')=>{setSourceTab(tab);setExpanded('');};
-  return <Popover open={open} onOpenChange={value=>{setOpen(value);if(value)onOpen(index);else{setQuery('');setExpanded('');setSourceTab('legal');}}}><PopoverTrigger asChild>{children}</PopoverTrigger><PopoverContent align="start" side="right" className="w-[min(30rem,calc(100vw-2rem))] p-3"><div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold">Add a clause{scheduleName?` · ${scheduleName}`:''}</h3><Button type="button" size="sm" variant="outline" onClick={()=>{close();onCreateNew(index);}}><Plus className="size-3.5"/>Create clause</Button></div><label className="mt-3 flex items-center gap-2 rounded-md border px-3"><Search className="size-4 shrink-0 text-muted-foreground"/><Input autoFocus aria-label="Search clauses" placeholder="Search by clause name" value={query} onChange={event=>setQuery(event.target.value)} className="h-9 border-0 px-0 shadow-none focus-visible:ring-0"/></label><div role="tablist" aria-label="Clause source" className="mt-2 flex border-b"><button type="button" role="tab" aria-selected={sourceTab==='legal'} onClick={()=>switchTab('legal')} className={`border-b-2 px-3 py-2 text-xs font-medium transition-colors ${sourceTab==='legal'?'border-primary text-foreground':'border-transparent text-muted-foreground hover:text-foreground'}`}>Legal template <span className="ml-1 tabular-nums">{legalClauses.length}</span></button><button type="button" role="tab" aria-selected={sourceTab==='buyers'} onClick={()=>switchTab('buyers')} className={`border-b-2 px-3 py-2 text-xs font-medium transition-colors ${sourceTab==='buyers'?'border-primary text-foreground':'border-transparent text-muted-foreground hover:text-foreground'}`}>Created by buyers <span className="ml-1 tabular-nums">{buyerClauses.length}</span></button></div><ul className="mt-1 max-h-[min(52vh,24rem)] divide-y overflow-y-auto">{available.map(clause=>{const inDraft=clauses.find(item=>item.id===clause.id);const isExpanded=expanded===clause.id;const team=teamOf(clause);const initials=clause.owner.split(/\s+/).filter(Boolean).slice(0,2).map(part=>part[0]).join('').toUpperCase();return <li key={clause.id} className="py-2"><div className="flex items-start gap-2"><button type="button" aria-expanded={isExpanded} onClick={()=>setExpanded(isExpanded?'':clause.id)} className="min-w-0 flex-1 text-left"><span className="block truncate text-sm font-medium">{clause.name}</span><span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground"><span className="rounded-sm bg-muted px-1.5 py-0.5">{clause.family}</span><span>{team==='Legal'?'Created by Legal':'Created by Procurement'}</span></span><span className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground"><Avatar className="size-5"><AvatarFallback className="text-[9px] font-medium">{initials||team.slice(0,1)}</AvatarFallback></Avatar><span className="truncate">{clause.owner}</span><span aria-hidden="true">·</span><span>Available for: {categoryText(clause)}</span></span>{inDraft&&<span className="mt-1 block text-[11px] text-muted-foreground">Already in this contract</span>}</button><Button type="button" size="sm" variant={inDraft?'secondary':'outline'} disabled={inDraft?.text===clause.standard} onClick={()=>{onUse(index,clause,clause.standard,'Standard');close();}}>{inDraft?.text===clause.standard?'In use':inDraft?'Replace':'Add'}</Button></div>{isExpanded&&clause.fallbacks.length>0&&<div className="mt-2 space-y-1 rounded-sm bg-muted/40 p-2">{clause.fallbacks.map((wording,optionIndex)=><div key={`${clause.id}-${optionIndex}`} className="flex items-start gap-2 border-b py-1.5 last:border-0"><p className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground"><span className="font-medium text-foreground">Option {optionIndex+1}</span> · {wording}</p><Button type="button" size="sm" variant="ghost" className="h-7 shrink-0 px-2" onClick={()=>{onUse(index,clause,wording,'Fallback');close();}}>Use</Button></div>)}</div>}</li>;})}{!available.length&&<li className="py-6 text-center text-sm text-muted-foreground">{sourceTab==='buyers'?'No buyer clauses yet. Create one to build the shared playbook.':'No clauses found.'}</li>}</ul></PopoverContent></Popover>;
+  const filtered=sourceClauses.filter(clause=>`${clause.name} ${clause.family} ${clause.standard} ${clause.owner} ${categoryText(clause)}`.toLowerCase().includes(query.trim().toLowerCase())).map(clause=>{const systemClause=clause.id.startsWith('system:');const systemActionId=systemClause?clause.id.slice('system:'.length):'';const inDraft=systemClause?clauses.find(item=>item.id===`compliance-${systemActionId}`||(systemActionId==='rebate'&&item.id==='commercial-rebate')):clauses.find(item=>item.id===clause.id);const inUse=systemClause?activeQuickActions.includes(systemActionId):Boolean(inDraft);return {clause,systemClause,systemActionId,inDraft,inUse};}).slice(0,40);
+  const available=filtered.filter(item=>!item.inUse);const inUseItems=filtered.filter(item=>item.inUse);
+  const close=()=>{setOpen(false);setQuery('');setSourceTab('buyers');};
+  const switchTab=(tab:'legal'|'buyers')=>setSourceTab(tab);
+  const renderItem=({clause,systemClause,systemActionId,inDraft,inUse}:typeof filtered[number])=>{const chooseClause=()=>{if(systemClause)onQuickAction(systemActionId);else onUse(index,clause,clause.standard,'Standard');close();};return <li key={clause.id} className="py-1.5"><Card className="group flex-row items-center gap-2 rounded-md p-0 transition-colors hover:border-primary hover:bg-primary-soft/40"><div className="min-w-0 flex-1"><button type="button" aria-label={`${inUse?'In use':inDraft?'Replace with':'Add'} ${clause.name}. Available for ${categoryText(clause)}.`} onClick={chooseClause} className="flex w-full cursor-pointer items-center gap-3 rounded-md px-3 pt-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"><span className="min-w-0 flex-1 truncate text-sm font-medium group-hover:text-foreground">{clause.name}</span>{!inUse&&<span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary">Add<Plus className="size-3.5"/></span>}</button><div className="px-3 pb-3 pt-1 text-xs text-muted-foreground"><span>Created by </span><button type="button" onClick={()=>setProfileClause(clause)} className="cursor-pointer font-medium text-foreground underline decoration-transparent underline-offset-2 transition-colors hover:text-primary hover:decoration-current focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{clause.owner}</button><span className="mt-0.5 block">Available for: {categoryText(clause)}</span></div></div>{inUse&&<Button type="button" variant="ghost" size="icon" aria-label={`Remove ${clause.name}`} title="Remove from contract" className="mr-1 size-8 shrink-0 cursor-pointer text-muted-foreground hover:text-destructive" onClick={()=>onRemove(clause)}><X className="size-4"/></Button>}</Card></li>;};
+  const authorClauses=profileClause?unique([...library,...mine,...systemClauses].filter(clause=>clause.owner===profileClause.owner)):[];
+  return <><Popover open={open} onOpenChange={value=>{setOpen(value);if(value){onOpen(index);setSourceTab('buyers');}else{setQuery('');setSourceTab('buyers');}}}><PopoverTrigger asChild>{children}</PopoverTrigger><PopoverContent align="start" side="right" className="w-[min(30rem,calc(100vw-2rem))] p-3"><div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold">Add a clause</h3><Button type="button" size="xSmall" variant="tertiary" outlined={false} onClick={()=>{close();onCreateNew(index);}}><Plus className="size-3.5"/>Create clause</Button></div><InputSearch autoFocus size="small" aria-label="Search clauses" className="mt-3" placeholder="Search by clause name" value={query} onChange={event=>setQuery(event.target.value)} onClear={()=>setQuery('')}/><div role="tablist" aria-label="Clause source" className="mt-2 flex border-b"><button type="button" role="tab" aria-selected={sourceTab==='buyers'} onClick={()=>switchTab('buyers')} className={`border-b-2 px-3 py-2 text-xs font-medium transition-colors ${sourceTab==='buyers'?'border-primary text-foreground':'border-transparent text-muted-foreground hover:text-foreground'}`}>Created by Buyers <span className="ml-1 tabular-nums">{buyerClauses.length}</span></button><button type="button" role="tab" aria-selected={sourceTab==='legal'} onClick={()=>switchTab('legal')} className={`border-b-2 px-3 py-2 text-xs font-medium transition-colors ${sourceTab==='legal'?'border-primary text-foreground':'border-transparent text-muted-foreground hover:text-foreground'}`}>Legal Template <span className="ml-1 tabular-nums">{legalClauses.length}</span></button></div><div className="mt-1 max-h-[min(52vh,24rem)] overflow-y-auto"><ul className="divide-y">{available.length>0&&<li className="pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Available to add</li>}{available.map(renderItem)}{inUseItems.length>0&&<li className="pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">In use</li>}{inUseItems.map(renderItem)}{!filtered.length&&<li className="py-6 text-center text-sm text-muted-foreground">{sourceTab==='buyers'?'No buyer clauses yet. Create one to build the shared playbook.':'No clauses found.'}</li>}</ul></div></PopoverContent></Popover><Sheet open={profileClause!==null} onOpenChange={value=>{if(!value)setProfileClause(null);}}><SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">{profileClause&&<div className="space-y-5 pt-4"><div className="flex items-center gap-3"><IdentityAvatar name={profileClause.owner} size="large" showName={false} /><div><SheetTitle>{profileClause.owner}</SheetTitle><SheetDescription>{profileClause.owner==='Connect Contracts'?'System clause author':`${profileClause.createdByTeam==='Legal'?'Legal':'Buyer'} clause author`}</SheetDescription></div></div><section className="space-y-2"><h3 className="text-sm font-semibold">Clause library</h3><div className="divide-y rounded-md border">{authorClauses.map(clause=><div key={clause.id} className="p-3"><p className="font-medium">{clause.name}</p><p className="mt-1 text-xs text-muted-foreground">Available for: {categoryText(clause)}</p></div>)}</div>{!authorClauses.length&&<p className="text-sm text-muted-foreground">No other clauses from this author.</p>}</section></div>}</SheetContent></Sheet></>;
 }
 function SupportingDocumentsSection({ documents, onAdd, onRemove, highlightMissing }: {
   documents:NonNullable<AuthoringDraft['supportingDocuments']>;
@@ -74,15 +153,15 @@ function SupportingDocumentsSection({ documents, onAdd, onRemove, highlightMissi
   onRemove:(id:string)=>void;
   highlightMissing:boolean;
 }) {
-  const categories=['Email','Internal email approvals','Supplier emails','Legal emails','Other'] as const;
+  const categories=['Internal email approvals','Supplier emails','Legal emails','Other'] as const;
   const projectEvidenceCount=documents.filter(file=>file.category==='Project Evidence'||file.category==='Negotiation deck').length;
-  const descriptions:Record<typeof categories[number],string>={Email:'Relevant email correspondence about the project or deal.','Internal email approvals':'Approvals or alignment captured in internal email.','Supplier emails':'Email correspondence with the supplier.','Legal emails':'Legal review, comments, or guidance.',Other:'Any additional evidence supporting this request.'};
-  const upload=(category:NonNullable<AuthoringDraft['supportingDocuments']>[number]['category'],label:string)=><label className="shrink-0 cursor-pointer rounded-md border bg-background px-3 py-2 text-xs font-medium hover:bg-muted focus-within:ring-2 focus-within:ring-ring">{label}<input className="sr-only" type="file" multiple aria-label={`Add ${category}`} onChange={event=>{onAdd(category,event.currentTarget.files);event.currentTarget.value='';}}/></label>;
+  const descriptions:Record<typeof categories[number],string>={'Internal email approvals':'Internal approvals or alignment.','Supplier emails':'Correspondence with the supplier.','Legal emails':'Legal review or guidance.',Other:'Additional supporting evidence.'};
+  const upload=(category:NonNullable<AuthoringDraft['supportingDocuments']>[number]['category'])=><UploadDropzone compact title="Choose files" description="or drag and drop" ariaLabel={`Add ${category}`} onFiles={files=>onAdd(category,files)} />;
   return <section data-dag-field="project-evidence" className="border-t pt-6">
-    <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="text-lg font-semibold">Supporting documents</h3><span className="text-[13px] text-muted-foreground">Project Evidence is required to start DAG approval.</span></div>
+    <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="text-section-title font-semibold">Supporting documents</h3></div>
     <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-      <div data-form-section="project-evidence" className={`scroll-mt-5 flex min-h-24 min-w-0 flex-col justify-between gap-3 rounded-md border p-3 ${highlightMissing&&!projectEvidenceCount?'border-unfavorable outline outline-1 outline-unfavorable/70 outline-offset-2':''}`}><div><p className="text-sm font-medium">Project Evidence <span className="text-unfavorable">*</span></p><p className="mt-1 text-xs leading-5 text-muted-foreground">Add a project deck, negotiation material, a project approval, or other evidence that explains the request.</p>{projectEvidenceCount>0&&<p className="mt-1 text-xs font-medium text-favorable">{projectEvidenceCount} file{projectEvidenceCount===1?'':'s'} attached</p>}</div>{upload('Project Evidence',projectEvidenceCount?'Add more':'Add files')}</div>
-      <>{categories.map((category,index)=>{const count=documents.filter(file=>file.category===category).length;return <div key={category} data-form-section={index===0?'additional-supporting':undefined} className="flex min-h-24 min-w-0 flex-col justify-between gap-3 rounded-md border p-3"><div><p className="text-sm font-medium">{category} </p><p className="mt-1 text-xs leading-5 text-muted-foreground">{descriptions[category]}</p>{count>0&&<p className="mt-1 text-xs font-medium text-favorable">{count} file{count===1?'':'s'} attached</p>}</div>{upload(category,count?'Add more':'Add files')}</div>;})}</>
+      <Card data-form-section="project-evidence" className={`scroll-mt-5 min-h-24 min-w-0 gap-3 p-3 ${highlightMissing&&!projectEvidenceCount?'border-unfavorable outline outline-1 outline-unfavorable/70 outline-offset-2':''}`}><div><p className="text-sm font-medium">Project Evidence <span className="text-unfavorable">*</span></p><p className="mt-1 text-xs text-muted-foreground">Project deck, approval, or negotiation material.</p>{projectEvidenceCount>0&&<p className="mt-1 text-xs font-medium text-favorable">{projectEvidenceCount} file{projectEvidenceCount===1?'':'s'} attached</p>}</div>{upload('Project Evidence')}</Card>
+      <>{categories.map((category,index)=>{const count=documents.filter(file=>file.category===category).length;const title=category==='Internal email approvals'?'Internal Email':category==='Supplier emails'?'Supplier Email':category==='Legal emails'?'Legal Email':'Others';return <Card key={category} data-form-section={index===0?'additional-supporting':undefined} className="min-h-24 min-w-0 gap-3 p-3"><div><p className="text-sm font-medium">{title}</p><p className="mt-1 text-xs text-muted-foreground">{descriptions[category]}</p>{count>0&&<p className="mt-1 text-xs font-medium text-favorable">{count} file{count===1?'':'s'} attached</p>}</div>{upload(category)}</Card>;})}</>
     </div>
     {documents.length>0&&<ul aria-label="Attached supporting documents" className="mt-3 divide-y rounded-md border">{documents.map(file=><li key={file.id} className="flex min-w-0 items-center gap-3 p-2.5"><FileText className="size-4 shrink-0 text-primary"/><span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium">{file.name}</span><span className="text-[11px] text-muted-foreground">{file.category} · {(file.size/1024/1024).toFixed(1)} MB</span></span><Button type="button" size="icon" variant="ghost" className="size-7" aria-label={`Remove ${file.name}`} onClick={()=>onRemove(file.id)}><X className="size-3.5"/></Button></li>)}</ul>}
   </section>;
@@ -104,7 +183,7 @@ function DraftCompletionOverlay({ draft, templateName, legalPending }: { draft: 
   </div>;
 }
 type QuestionnaireSection = { id: string; label: string; description: string };
-type DagApproverRole = 'Procurement' | 'Finance' | 'Business owner' | 'Legal';
+type DagApproverRole = string;
 type DagApprover = { name: string; email: string; role: DagApproverRole };
 const DEFAULT_DAG_LEGAL_APPROVER: DagApprover = { name: 'S. Kim', email: 's.kim@connect.example', role: 'Legal' };
 const dagApproverKey = (person: DagApprover) => `${person.role}:${person.email.trim().toLowerCase()}`;
@@ -117,7 +196,7 @@ function DagApproverPicker({ role, users, onSelect, onInvite, buttonClassName, b
   const [inviteEmail, setInviteEmail] = useState('');
   const matches = users.filter(user => !query.trim() || `${user.name} ${user.email}`.toLowerCase().includes(query.trim().toLowerCase()));
   return <Popover open={open} onOpenChange={value => { setOpen(value); if (!value) { setQuery(''); setInviteMode(false); setInviteEmail(''); } }}>
-    <PopoverTrigger asChild><Button type="button" size="sm" variant="outline" aria-label={buttonLabel??`Add ${role} approver`} className={buttonClassName ?? 'w-full justify-center'}>{showPlus?<Plus className="size-4"/>:<Search className="size-4 text-muted-foreground"/>}{buttonLabel??'Add Approver'}</Button></PopoverTrigger>
+    <PopoverTrigger asChild><Button type="button" size="sm" variant="tertiary" aria-label={buttonLabel??`Add ${role} approver`} className={buttonClassName ?? 'w-full justify-center'}>{showPlus?<Plus className="size-4"/>:<Search className="size-4 text-muted-foreground"/>}{buttonLabel??'Add Approver'}</Button></PopoverTrigger>
     <PopoverContent align="start" className="w-[min(22rem,calc(100vw-2rem))] space-y-3 p-3">
       {inviteMode ? <><div><p className="text-sm font-semibold">Create platform access</p><p className="mt-1 text-xs text-muted-foreground">{purpose==='owner'?'Enter the person’s work email to add them as a business owner.':`Enter the person’s work email to add them as a ${purpose==='comment'?'contract reviewer':'approver'}.`}</p></div><Input type="email" autoFocus aria-label="Email address for platform access" placeholder="name@company.com" value={inviteEmail} onChange={event=>setInviteEmail(event.target.value)}/><div className="flex justify-between gap-2"><Button type="button" size="sm" variant="ghost" onClick={()=>setInviteMode(false)}>Back to search</Button><Button type="button" size="sm" onClick={()=>{if(onInvite(inviteEmail))setOpen(false);}}><Plus className="size-4"/>Invite and add</Button></div></> : <><label className="flex items-center gap-2 rounded-md border px-3"><Search className="size-4 shrink-0 text-muted-foreground"/><Input autoFocus aria-label="Search platform users" placeholder="Search by name or email" value={query} onChange={event=>setQuery(event.target.value)} className="h-10 border-0 px-0 shadow-none focus-visible:ring-0"/></label><div className="max-h-52 overflow-y-auto">{matches.length ? <ul className="space-y-1">{matches.map(user=><li key={user.email}><button type="button" className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={()=>{onSelect(user);setOpen(false);}}><span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-[11px] font-semibold text-primary">{user.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()}</span><span className="min-w-0"><span className="block truncate text-sm font-medium">{user.name}</span><span className="block truncate text-xs text-muted-foreground">{user.email}</span></span></button></li>)}</ul> : <p className="px-2 py-4 text-center text-xs text-muted-foreground">No matching platform users.</p>}</div><div className="border-t pt-2"><Button type="button" size="sm" variant="ghost" className="w-full justify-start" onClick={()=>{setInviteMode(true);setInviteEmail(query.includes('@')?query:'');}}><Plus className="size-4"/>Not found? Create access</Button></div></>}
     </PopoverContent>
@@ -182,16 +261,27 @@ function QuestionnaireSectionRail({ sections }: { sections: QuestionnaireSection
 const STEPS = [
   { id: 'type', title: 'Contract setup', hint: 'Define the agreement, contracting parties and business context.' },
   { id: 'terms', title: 'Commercial terms', hint: 'Set the structured commercial details for this agreement.' },
-  { id: 'clauses', title: 'Clauses', hint: 'Set commercial terms, scope and legal clauses.' },
-  { id: 'review', title: 'Contract Redlining', hint: 'Resolve proposed contract changes with the supplier and internal reviewers.' },
+  { id: 'clauses', title: 'Template Generation', hint: 'Set commercial terms, scope and legal clauses.' },
+  { id: 'review', title: 'Contract Redlining', hint: '' },
 ] as const;
 const AGREEMENT_TYPE_ORDER = ['MSA', 'Short-term', 'SOW', 'Amendment', 'POC', 'NDA', 'DPA'];
-type StepId = (typeof STEPS)[number]['id'] | 'supporting' | 'approvals' | 'legal';
+type StepId = (typeof STEPS)[number]['id'] | 'supporting' | 'approvals' | 'legal' | 'compliance' | 'risk';
 const REQUIRED_DAG_DOCUMENTS = ['Project Evidence'] as const;
 const fmtAmount = (raw: string) => { if (!raw) return ''; const [i, d] = raw.split('.'); const int = (i ?? '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ','); return d !== undefined ? `${int}.${d}` : int; };
+const fmtAbbreviatedUsd = (value: number) => {
+  const absolute = Math.abs(value);
+  let amount = value;
+  let unit = '';
+  if (absolute >= 1_000_000_000) { amount = value / 1_000_000_000; unit = 'Bi'; }
+  else if (absolute >= 1_000_000) { amount = value / 1_000_000; unit = 'Mio'; }
+  else if (absolute >= 1_000) { amount = value / 1_000; unit = 'k'; }
+  const formatted = new Intl.NumberFormat('en-US', { maximumFractionDigits: amount >= 100 ? 0 : 1 }).format(amount);
+  return `${value < 0 ? '−' : ''}$${formatted}${unit ? ` ${unit}` : ''} USD`;
+};
 type DagResetImpact = { label: string; before: string; after: string; detail: string };
 type PendingTaskChange = { next: StepId; clauseId?: string; editSelected?: boolean };
 type PendingDagResetSave = { impacts: DagResetImpact[]; nextTask?: PendingTaskChange };
+type SupplierCreationForm = { name:string; sapCode:string; categorySelection:string[]; zoneSelection:string[]; coverageSelection:string[]; coverageOther:string; contact:string; email:string; parentName:string; supplierNames:string[]; inheritedContactEmail:string; reason:string; reasonOther:string };
 function dagResetImpacts(before: AuthoringDraft, after: AuthoringDraft): DagResetImpact[] {
   const impacts: DagResetImpact[] = [];
   const compact = (value: unknown) => { const text=String(value||'Not set').replace(/\s+/g,' ').trim(); return text.length>96?`${text.slice(0,93)}…`:text; };
@@ -200,31 +290,44 @@ function dagResetImpacts(before: AuthoringDraft, after: AuthoringDraft): DagRese
   const afterType = TEMPLATES.find(item => item.id === after.templateId)?.type ?? 'MSA';
   if (beforeType !== afterType) add('Agreement type', beforeType, afterType, 'The agreement structure and approval context changed.');
   if (before.origin !== after.origin) add('Document source', before.origin, after.origin, 'The paper source changes Legal and risk review requirements.');
-  if (before.supplier && before.supplier !== after.supplier) add('Supplier', before.supplier, after.supplier || (after.supplierToBeSelected ? 'Supplier selection in progress' : 'Not set'), 'Approvals were tied to the selected supplier.');
+  if (before.start !== after.start || before.end !== after.end || before.termType !== after.termType || before.renewalTermMonths !== after.renewalTermMonths) add('Agreement period', `${before.start||'Start not set'} · ${before.end||'End not set'} · ${before.termType??'Fixed Term'}`, `${after.start||'Start not set'} · ${after.end||'End not set'} · ${after.termType??'Fixed Term'}`, 'The approved contract duration or renewal model changed.');
+  if (before.sapOutlineAgreement !== after.sapOutlineAgreement) add('Agreement coverage', before.sapOutlineAgreement===false?'Parent supplier or group':'One single supplier', after.sapOutlineAgreement===false?'Parent supplier or group':'One single supplier', 'The agreement coverage and required counterparty changed.');
+  const supplierAddedWithinApprovedGroup=before.sapOutlineAgreement===false&&!before.supplier&&Boolean(after.supplier)&&before.parentSupplier===after.parentSupplier;
+  if (before.supplier !== after.supplier && !supplierAddedWithinApprovedGroup && (before.supplier || after.supplier)) add('Supplier', before.supplier, after.supplier || 'Not set', 'Approvals were tied to the selected supplier.');
+  if (before.parentSupplier && before.parentSupplier !== after.parentSupplier) add('Parent supplier or group', before.parentSupplier, after.parentSupplier || 'Not set', 'Approvals were tied to the selected supplier group.');
 
-  const oldSpend = Number(before.value.replace(/,/g, '')) || 0;
-  const newSpend = Number(after.value.replace(/,/g, '')) || 0;
+  const oldSpend = before.noCommittedValue ? 0 : normalizeDagSpendToUsd(Number(before.value.replace(/,/g, '')) || 0, before.currency ?? 'USD', before.valueBasis, before.start, before.end);
+  const newSpend = after.noCommittedValue ? 0 : normalizeDagSpendToUsd(Number(after.value.replace(/,/g, '')) || 0, after.currency ?? 'USD', after.valueBasis, after.start, after.end);
   const oldCurrency = before.currency ?? 'USD';
   const newCurrency = after.currency ?? 'USD';
-  const crossesFinanceThreshold = (oldSpend > BUYER_POLICY.financeThresholdUSD) !== (newSpend > BUYER_POLICY.financeThresholdUSD);
   const spendChange = oldSpend === 0 ? newSpend !== 0 : Math.abs(newSpend - oldSpend) / oldSpend >= 0.1;
-  if (oldCurrency !== newCurrency || (isCommercial(beforeType) && isCommercial(afterType) && (crossesFinanceThreshold || spendChange))) {
-    add('Contract Spend', `${oldCurrency} ${oldSpend.toLocaleString('en-US')}`, `${newCurrency} ${newSpend.toLocaleString('en-US')}`, oldCurrency !== newCurrency ? 'The currency changed.' : crossesFinanceThreshold ? `The change crosses the current Finance approval threshold of ${BUYER_POLICY.financeThresholdUSD.toLocaleString('en-US')} USD.` : 'The Contract Spend changed by 10% or more.');
+  if (oldCurrency !== newCurrency || before.valueBasis !== after.valueBasis || before.noCommittedValue !== after.noCommittedValue || (isCommercial(beforeType) && isCommercial(afterType) && spendChange)) {
+    add('Contract Spend', `USD ${oldSpend.toLocaleString('en-US')} · ${before.valueBasis??'basis not selected'}`, `USD ${newSpend.toLocaleString('en-US')} · ${after.valueBasis??'basis not selected'}`, oldCurrency !== newCurrency ? 'The currency changed and the USD approval basis was recalculated.' : before.valueBasis !== after.valueBasis ? 'The approved annual or total value basis changed.' : before.noCommittedValue !== after.noCommittedValue ? 'The committed value assumption changed.' : 'The normalized Contract Spend changed by 10% or more.');
   }
-  if (before.supplierToBeSelected !== after.supplierToBeSelected && !before.supplier && !after.supplier && before.supplierToBeSelected && !after.supplierToBeSelected) add('Supplier selection', 'Supplier selection in progress', 'No supplier selected', 'The approved supplier-selection assumption was removed.');
+  const dagRoles = (draft: AuthoringDraft, spend: number) => resolveDagApprovalRoles({ category: draft.category ?? '', subcategory: draft.subcategory ?? '', zone: draft.zone ?? '', country: draft.country ?? '', collaborationModel: draft.collaborationModel ?? '', valueUsd: spend, paymentDays: draft.paymentDays, contractEntity: [...(draft.legalEntities ?? []),draft.entity].filter(Boolean).join(', '), hierarchicalType: (TEMPLATES.find(template=>template.id===draft.templateId)?.type ?? 'MSA') === 'MSA' ? 'Master Agreement' : (TEMPLATES.find(template=>template.id===draft.templateId)?.type ?? ''), templateAnswers: draft.templateQuestionAnswers ?? {}, approvalQuestions: { dataPrivacy: draft.complianceAnswers?.['data-privacy-relevant'] ?? '', 'touch-point-vendor': draft.complianceAnswers?.['touch-point-vendor'] ?? '', 'agro-annual-pricing-policy': draft.complianceAnswers?.['agro-annual-pricing-policy'] ?? '' } }).roles;
+  const beforeRoles = dagRoles(before, oldSpend).join(' · ');
+  const afterRoles = dagRoles(after, newSpend).join(' · ');
+  if (beforeRoles !== afterRoles) add('DAG approval roles', beforeRoles || 'No matching rule', afterRoles || 'No matching rule', 'A change in the selected DAG rules changes who must approve.');
+  const paymentBefore=JSON.stringify({days:before.paymentDays,method:before.paymentTermMethod,run:before.paymentRunFrequency,tiers:before.paymentTiers,clause:before.paymentTermsClause});
+  const paymentAfter=JSON.stringify({days:after.paymentDays,method:after.paymentTermMethod,run:after.paymentRunFrequency,tiers:after.paymentTiers,clause:after.paymentTermsClause});
+  if(paymentBefore!==paymentAfter)add('Payment terms',`${before.paymentDays||'Term not set'} days · ${before.paymentTermMethod||'basis not set'} · ${before.paymentRunFrequency||'run not set'} · ${before.paymentTiers?.mode||'single term'}`,`${after.paymentDays||'Term not set'} days · ${after.paymentTermMethod||'basis not set'} · ${after.paymentRunFrequency||'run not set'} · ${after.paymentTiers?.mode||'single term'}`,'The payment schedule approved in the DAG changed.');
 
   const oldClassification = [before.category, before.subcategory].filter(Boolean).join(' · ');
   const newClassification = [after.category, after.subcategory].filter(Boolean).join(' · ');
   if (oldClassification !== newClassification) add('Category & subcategory', oldClassification, newClassification, 'Category and subcategory determine the approval group suggestions.');
+  if (before.collaborationModel !== after.collaborationModel) add('Collaboration Model', before.collaborationModel, after.collaborationModel, 'Collaboration Model determines the approver mapping and DAG route.');
   const oldZone = [before.zone, before.country].filter(Boolean).join(' · ');
   const newZone = [after.zone, after.country].filter(Boolean).join(' · ');
   if (oldZone !== newZone) add('Zone & country', oldZone, newZone, 'Zone and country determine the approval context and Legal template applicability.');
   const oldEntities = (before.legalEntities ?? (before.entity ? [before.entity] : [])).join(', ');
   const newEntities = (after.legalEntities ?? (after.entity ? [after.entity] : [])).join(', ');
   if (oldEntities !== newEntities) add('Buyer legal entity', oldEntities, newEntities, 'The contracting party changed.');
-  if (before.personalData !== after.personalData) add('Personal data processing', before.personalData ? 'Yes' : 'No', after.personalData ? 'Yes' : 'No', 'This changes the Privacy and security approval requirements.');
+  if (before.personalData !== after.personalData) add('Personal data processing', before.personalData ? 'Yes' : 'No', after.personalData ? 'Yes' : 'No', 'This changes the applicable DAG conditions.');
   if ((before.businessNeed ?? '') !== (after.businessNeed ?? '')) add('Business need', before.businessNeed, after.businessNeed, 'The project purpose in the approval request changed.');
   if ((before.businessUnit ?? '') !== (after.businessUnit ?? '') || (before.costCenter ?? '') !== (after.costCenter ?? '')) add('Business unit / cost center', `${before.businessUnit || 'Not set'} · ${before.costCenter || 'Not set'}`, `${after.businessUnit || 'Not set'} · ${after.costCenter || 'Not set'}`, 'The budget allocation context changed.');
+  if (JSON.stringify(before.templateQuestionAnswers??{}) !== JSON.stringify(after.templateQuestionAnswers??{})) add('Legal template questions', 'Previous answers', 'Updated answers', 'Template answers can activate additional DAG authority rules.');
+  if (JSON.stringify(before.complianceAnswers??{}) !== JSON.stringify(after.complianceAnswers??{})) add('Compliance answers', 'Previous answers', 'Updated answers', 'Compliance answers can change the applicable DAG roles.');
+  if (JSON.stringify(before.riskAnswers??{}) !== JSON.stringify(after.riskAnswers??{})) add('Risk management scorecard', 'Previous score', 'Updated score', 'Risk management answers and the score can change mandatory reviews.');
 
   const oldScope = clausePlainText(before.scope).trim();
   const newScope = clausePlainText(after.scope).trim();
@@ -243,9 +346,14 @@ function dagResetImpacts(before: AuthoringDraft, after: AuthoringDraft): DagRese
   return impacts;
 }
 const parseAmount = (text: string) => { const clean = text.replace(/[^0-9.]/g, ''); const [i, ...rest] = clean.split('.'); return rest.length ? `${i}.${rest.join('').slice(0, 2)}` : (i ?? ''); };
-const makeContractName = (supplier: string, type: string, start: string, end: string, zone = '') => {
+const dagApprovalBasis = (draft:AuthoringDraft):ApprovalBasis => {
+  const rawValue=Number(String(draft.value).replace(/,/g,''))||0;
+  const normalizedValue=normalizeDagSpendToUsd(rawValue,draft.currency??'USD',draft.valueBasis,draft.start,draft.end);
+  return {origin:draft.origin,supplier:draft.supplier,value:!draft.noCommittedValue&&normalizedValue>0?String(normalizedValue):'',start:draft.start,end:draft.end,category:draft.category??'',subcategory:draft.subcategory??'',zone:draft.zone??'',paymentDays:draft.paymentDays,...(draft.paymentRunFrequency?{paymentRunFrequency:draft.paymentRunFrequency}:{}),...(draft.supplierToBeSelected!==undefined?{supplierToBeSelected:draft.supplierToBeSelected}:{}),businessNeed:draft.businessNeed??'',noCommittedValue:Boolean(draft.noCommittedValue||rawValue<=0),collaborationModel:draft.collaborationModel??'',valueBasis:draft.valueBasis??'',complianceAnswers:{...(draft.complianceAnswers??{})},riskAnswers:{...(draft.riskAnswers??{})},templateQuestionAnswers:{...(draft.templateQuestionAnswers??{})}};
+};
+const makeContractName = (supplier: string, type: string, start: string, end: string, zone = '', parentSupplier = '', coverParent = false) => {
   const dates = start && end ? `${start}–${end}` : start || end;
-  return [supplier || 'New supplier', type, dates, zone].filter(Boolean).join(' · ');
+  return [supplier || ((coverParent || parentSupplier) && parentSupplier ? parentSupplier : 'New supplier'), type, dates, zone].filter(Boolean).join(' · ');
 };
 const endDateAfterMonths = (start: string, months: number) => {
   if (!start) return '';
@@ -283,7 +391,12 @@ function termClauseText(draft: Pick<AuthoringDraft,'termType'|'end'|'renewalTerm
 function withCurrentTermClause(draft: AuthoringDraft): AuthoringDraft {
   const existing=draft.clauses.find(clause=>['auto-renewal','term & renewal'].includes(clause.name.trim().toLowerCase()));
   const clause:DraftClause={id:existing?.id??'term-conditions',name:'Term & Renewal',text:termClauseText(draft),position:existing?.position??'Standard',comments:existing?.comments??[],schedule:2};
-  return {...draft,clauses:existing?draft.clauses.map(item=>item.id===existing.id?clause:item):[...draft.clauses,clause]};
+  const clauses=existing?draft.clauses.map(item=>item.id===existing.id?clause:item):[...draft.clauses,clause];
+  const extensionId='extension-option';
+  if(!draft.extensionOption||draft.termType!=='Fixed Term')return {...draft,clauses:clauses.filter(item=>item.id!==extensionId)};
+  const duration=draft.extensionDurationDefined&&draft.extensionMonths?` The extension may not exceed ${draft.extensionMonths} months.`:' The extension duration will be agreed by the parties in writing.';
+  const extension:DraftClause={id:extensionId,name:'Extension Option',text:`The parties may extend this Agreement by mutual written agreement.${duration}`,position:'Standard',comments:[],schedule:2};
+  return {...draft,clauses:clauses.some(item=>item.id===extensionId)?clauses.map(item=>item.id===extensionId?extension:item):[...clauses,extension]};
 }
 function TermTimeline({ type, start, end, noticeDays, renewalMonths }: { type: 'Fixed Term'|'Automatic Renewal'|'Perpetual'; start: string; end: string; noticeDays: number; renewalMonths: number }) {
   const date = (value:string) => value ? new Date(`${value}T12:00:00`).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}) : 'Choose date';
@@ -307,7 +420,17 @@ function TermTimeline({ type, start, end, noticeDays, renewalMonths }: { type: '
   );
 }
 const displayDate = (date:string) => date?new Date(`${date}T00:00:00`).toLocaleDateString('en-GB'):'—';
-const clauseScopeFromSelection=(selection:string[])=>selection.flatMap(value=>value.startsWith('group:')?[{category:value.slice(6)}]:value.startsWith('item:')?[{category:value.slice(5).split(':')[0]??'',subcategory:value.slice(5).split(':')[1]??''}]:[]).filter(scope=>scope.category);
+const clauseScopeFromSelection=(selection:string[])=>selection.flatMap(value=>{
+  if(value.startsWith('group:'))return [{category:value.slice(6)}];
+  if(!value.startsWith('item:'))return [];
+  const path=value.slice(5);
+  const familyEnd=path.indexOf(':');
+  const treeItem=familyEnd>=0?path.slice(familyEnd+1):path;
+  const separator=treeItem.indexOf('::');
+  if(separator>=0)return [{category:treeItem.slice(0,separator),subcategory:treeItem.slice(separator+2)}];
+  const [category='',subcategory='']=treeItem.split(':');
+  return [{category,subcategory}];
+}).filter(scope=>scope.category);
 function rebateClauseText(terms: NonNullable<AuthoringDraft['rebateTerms']>, currency: string) {
   const rate=terms.rate.trim()?`${terms.rate.trim()}%`:'[rebate rate]';
   const threshold=terms.threshold.trim()?`${currency} ${fmtAmount(terms.threshold)}`:'[spend threshold]';
@@ -356,23 +479,52 @@ function paginatePreviewClauses<T extends { name: string; text: string }>(clause
   let capacity = firstPageCapacity;
   for (const clause of clauses) {
     const size = clausePlainText(clause.text).length + clause.name.length + 110;
-    if (pages.at(-1)!.length && used + size > capacity) {
+    if (pages.at(-1)!.length > 0 && used + size > capacity) {
       pages.push([]);
       used = 0;
       capacity = pageCapacity;
-    } else if (!pages.at(-1)!.length && pages.length === 1 && size > capacity) {
-      pages.push([]);
-      used = 0;
-      capacity = pageCapacity;
-    }
-    if (pages.at(-1)!.length && used + size > capacity) {
-      pages.push([]);
-      used = 0;
     }
     pages.at(-1)!.push(clause);
     used += size;
   }
-  return pages;
+  return pages.filter(page => page.length > 0);
+}
+
+function ClauseReminderControl({ alert, targetName, onChange }: { alert?: NonNullable<DraftClause['alert']> | undefined; targetName: string; onChange: (next?: NonNullable<DraftClause['alert']>) => void }) {
+  const controlId = useId();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(() => alert ?? defaultClauseAlert(targetName));
+  useEffect(() => { if (!open) setDraft(alert ?? defaultClauseAlert(targetName)); }, [alert, open, targetName]);
+  const changeCount = (count: number) => {
+    const defaults = defaultClauseAlert(targetName).offsets;
+    setDraft(current => ({ ...current, offsets: Array.from({ length: count }, (_, index) => current.offsets[index] ?? defaults[index]!) }));
+  };
+  const scheduledDate = (amount: number, unit: string) => {
+    if (!draft.date) return '—';
+    const date = new Date(`${draft.date}T12:00:00`);
+    if (unit === 'days') date.setDate(date.getDate() - amount);
+    else if (unit === 'weeks') date.setDate(date.getDate() - amount * 7);
+    else { const day = date.getDate(); date.setDate(1); date.setMonth(date.getMonth() - amount); date.setDate(Math.min(day, new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate())); }
+    return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+  const save = () => { onChange({ ...draft, title: draft.title.trim() || targetName }); setOpen(false); };
+  const close = (next: boolean) => { if (!next) setDraft(alert ?? defaultClauseAlert(targetName)); setOpen(next); };
+  const editorContent = () => <>
+    <div><h3 className="text-base font-semibold">{alert ? 'Edit reminder' : 'Add reminder'}</h3><p className="mt-0.5 text-xs text-muted-foreground">Linked to {targetName}</p></div>
+    <label className="grid gap-1 text-sm font-medium">Reminder name<Input value={draft.title} maxLength={100} onChange={event => setDraft(current => ({ ...current, title: event.target.value }))} /></label>
+    <label className="grid max-w-xs gap-1 text-sm font-medium">Reminder date<DateInput value={draft.date} onChange={event => setDraft(current => ({ ...current, date: event.target.value }))} /></label>
+    <section className="rounded-sm border bg-muted/20 p-3 sm:p-4"><h4 className="text-sm font-semibold">Send emails before {draft.title.toLowerCase() || 'this date'}</h4>
+      <label className="mt-3 grid max-w-xs gap-1 text-xs font-medium">Number of email reminders<NativeSelect className="h-10 rounded-sm border bg-background px-3" value={draft.offsets.length} onChange={event => changeCount(Number(event.target.value))}><option value={1}>1 reminder</option><option value={2}>2 reminders</option><option value={3}>3 reminders</option></NativeSelect></label>
+      <div className="mt-3 space-y-2">{draft.offsets.map((offset, index) => <div key={index} className="grid gap-2 sm:grid-cols-[5rem_minmax(10rem,1fr)_8rem] sm:items-center"><label className="sr-only" htmlFor={`${controlId}-offset-${index}`}>Reminder {index + 1} amount</label><Input id={`${controlId}-offset-${index}`} type="number" min={0} max={730} value={offset.amount} onChange={event => setDraft(current => ({ ...current, offsets: current.offsets.map((item, i) => i === index ? { ...item, amount: Math.max(0, Math.min(730, Number(event.target.value) || 0)) } : item) }))} /><NativeSelect className="h-10 rounded-sm border bg-background px-3" aria-label={`Reminder ${index + 1} timing`} value={offset.unit} onChange={event => setDraft(current => ({ ...current, offsets: current.offsets.map((item, i) => i === index ? { ...item, unit: event.target.value as typeof item.unit } : item) }))}><option value="days">days before</option><option value="weeks">weeks before</option><option value="months">months before</option></NativeSelect><time className="text-xs tabular-nums text-muted-foreground sm:text-right">{scheduledDate(offset.amount, offset.unit)}</time></div>)}</div>
+    </section>
+    <details className="rounded-sm border"><summary className="cursor-pointer px-3 py-2 text-sm font-medium">More settings</summary><div className="grid gap-3 border-t px-3 py-3 sm:grid-cols-2"><div className="flex items-center gap-2 text-sm"><Switch checked={draft.emailEnabled} onCheckedChange={emailEnabled => setDraft(current => ({ ...current, emailEnabled }))} aria-label="Email reminder" /><span>Email reminder</span></div><div className="flex items-center gap-2 text-sm"><Switch checked={draft.calendarEnabled} onCheckedChange={calendarEnabled => setDraft(current => ({ ...current, calendarEnabled }))} aria-label="Outlook event" /><span>Outlook event</span></div></div></details>
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">{alert ? <Button type="button" variant="ghost" size="sm" onClick={() => { onChange(undefined); setOpen(false); }}><X className="size-3.5" />Remove reminder</Button> : <span /> }<div className="flex justify-end gap-2"><Button type="button" variant="tertiary" onClick={() => close(false)}>Cancel</Button><Button type="button" onClick={save} disabled={!draft.title.trim() || !draft.date}>{alert ? 'Save changes' : 'Save reminder'}</Button></div></div>
+  </>;
+  return <div className="mt-3 border-t pt-3">
+    {alert ? <div className="flex flex-wrap items-center justify-between gap-2"><div className="min-w-0"><p className="truncate text-sm font-medium">{alert.title || targetName}</p><p className="text-xs text-muted-foreground">{displayDate(alert.date)} · {alert.offsets.length} advance {alert.offsets.length === 1 ? 'reminder' : 'reminders'} · {alert.emailEnabled ? 'Email' : 'No email'}{alert.calendarEnabled ? ' · Outlook event' : ''}</p></div>
+      <Popover open={open} onOpenChange={close}><PopoverTrigger asChild><Button type="button" size="sm" variant="tertiary"><Pencil className="size-3.5" />Edit Reminder</Button></PopoverTrigger><PopoverContent align="end" className="w-[min(34rem,calc(100vw-2rem))] space-y-4 p-4">{editorContent()}</PopoverContent></Popover>
+    </div> : <Popover open={open} onOpenChange={close}><PopoverTrigger asChild><Button type="button" size="sm" variant="tertiary"><Plus className="size-4" />Add Reminder</Button></PopoverTrigger><PopoverContent align="end" className="w-[min(34rem,calc(100vw-2rem))] space-y-4 p-4">{editorContent()}</PopoverContent></Popover>}
+  </div>;
 }
 
 function InlineClauseEditor({ title, value, onChange, paymentVariables }: { title: string; value: string; onChange: (text: string) => void; paymentVariables?: { structure: string; run: string; term: string; onClick: (key: 'structure' | 'run' | 'term') => void } }) {
@@ -449,15 +601,26 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
   const [extracting, setExtracting] = useState(false);
   const [setupErrors, setSetupErrors] = useState<string[]>([]);
   const [profileAlertDays,setProfileAlertDays]=useState<number[]>(()=>{try{const stored=localStorage.getItem('connect-profile-term-alert-days');return stored?JSON.parse(stored) as number[]:[120,60,30];}catch{return [120,60,30];}});
+  const [businessNeedManuallyEdited,setBusinessNeedManuallyEdited]=useState(draft.businessNeedManuallyEdited??Boolean(draft.businessNeed));
   const [customDuration,setCustomDuration]=useState(false);
+  const [selectedDurationMonths,setSelectedDurationMonths]=useState<number|null>(()=>[12,24,36].find(months=>draft.start&&draft.end===endDateAfterMonths(draft.start,months))??12);
   const [templateQuestions, setTemplateQuestions] = useState(() => initialTemplateType === 'MSA' ? DEFAULT_LEGAL_TEMPLATE.questions : []);
   const [legalTemplate, setLegalTemplate] = useState<PublishedLegalTemplate>(DEFAULT_LEGAL_TEMPLATE);
-  const [templateAnswers, setTemplateAnswers] = useState<Record<string, string>>({});
+  const [templateAnswers, setTemplateAnswers] = useState<Record<string, string>>(() => ({...(draft.templateQuestionAnswers??{})}));
   const [supplierProfileName, setSupplierProfileName] = useState<string | null>(null);
+  const [supplierDirectoryRevision,setSupplierDirectoryRevision]=useState(0);
+  const [supplierCreationKind,setSupplierCreationKind]=useState<'supplier'|'parent'|null>(null);
+  const [supplierCreation,setSupplierCreation]=useState<SupplierCreationForm>({name:'',sapCode:'',categorySelection:[],zoneSelection:[],coverageSelection:[],coverageOther:'',contact:'',email:'',parentName:'',supplierNames:[],inheritedContactEmail:'',reason:'',reasonOther:''});
+  const [supplierCreationConfirmed,setSupplierCreationConfirmed]=useState(false);
+  const [mdmRequestOpen,setMdmRequestOpen]=useState(false);
+  const [mdmIssue,setMdmIssue]=useState('Supplier is linked to the wrong parent group');
+  const [mdmDetails,setMdmDetails]=useState('');
+  const [directoryPermissions,setDirectoryPermissions]=useState<SupplierDirectoryPermissions>(()=>supplierDirectoryPermissions());
   const [editingSupplierContact, setEditingSupplierContact] = useState<string | null>(null);
   const [supplierContactForm, setSupplierContactForm] = useState({ name: '', role: '', email: '' });
   const [legalNote, setLegalNote] = useState('');
   const [supplierMessage, setSupplierMessage] = useState('');
+  const [supplierSendIssues, setSupplierSendIssues] = useState<string[]>([]);
   const [supplierContacts, setSupplierContacts] = useState<SupplierReviewer[]>([]);
   const [dagApproverDirectory, setDagApproverDirectory] = useState<Record<string, DagApprover[]>>(() => { try { return JSON.parse(localStorage.getItem('connect-dag-approver-suggestions-v1') || '{}'); } catch { return {}; } });
   const [invitedPlatformUsers, setInvitedPlatformUsers] = useState<{name:string;email:string}[]>(() => { try { return JSON.parse(localStorage.getItem('connect-platform-invited-users-v1') || '[]'); } catch { return []; } });
@@ -468,7 +631,11 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
   const [legalSkipped, setLegalSkipped] = useState(false);
   const [supplierReviewSkipped, setSupplierReviewSkipped] = useState(false);
   const [finished, setFinished] = useState(false);
+  const [donePopoverOpen, setDonePopoverOpen] = useState(false);
+  const [doneCelebration, setDoneCelebration] = useState(false);
   const [focusClause, setFocusClause] = useState('');
+  const [coreTermsInitiallyOpen, setCoreTermsInitiallyOpen] = useState(true);
+  const [pendingSupplierFieldFocus, setPendingSupplierFieldFocus] = useState('');
   const [pendingPreviewScrollId, setPendingPreviewScrollId] = useState<string | null>(null);
   const [paymentPopover, setPaymentPopover] = useState<'structure' | 'run' | null>(null);
   const [editingClause, setEditingClause] = useState('');
@@ -494,13 +661,39 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
   const [scopeAiPrompt, setScopeAiPrompt] = useState('');
   const [scopeEditorRevision, setScopeEditorRevision] = useState(0);
   const [clauseEditorRevision, setClauseEditorRevision] = useState(0);
-  const [confirm, setConfirm] = useState<'supplier-confirm' | 'supplier' | 'procurement' | 'skipLegal' | 'skipSupplier' | 'dag' | null>(null);
+  const [confirm, setConfirm] = useState<'supplier-confirm' | 'supplier-channel' | 'supplier' | 'procurement' | 'skipLegal' | 'skipSupplier' | 'dag' | null>(null);
   const [supplierVersionConfirmed,setSupplierVersionConfirmed]=useState(false);
+  const [supplierChannel,setSupplierChannel]=useState<'Connect'|'Word'>('Connect');
+  const [supplierWordExportId,setSupplierWordExportId]=useState('');
+  const [supplierExternalAcknowledged,setSupplierExternalAcknowledged]=useState(false);
+  const [supplierLegalAcknowledged,setSupplierLegalAcknowledged]=useState(false);
+  const [downloadDialogOpen,setDownloadDialogOpen]=useState(false);
+  const [downloadAcknowledged,setDownloadAcknowledged]=useState(false);
+  const [downloadLegalAcknowledged,setDownloadLegalAcknowledged]=useState(false);
+  const [editConflictDialogOpen,setEditConflictDialogOpen]=useState(false);
+  const [editConflictReason,setEditConflictReason]=useState<'word'|'supplier'|'both'>('word');
+  const pendingEditFocus=useRef<HTMLElement|null>(null);
+  const allowNextEditFocus=useRef(false);
+  const suppressEditWarningRef=useRef(Boolean(draft.wordRedlining?.suppressEditWarning));
+  const supplierEditWarningRoundRef=useRef<number|null>(null);
+  const [suppressEditWarningChecked,setSuppressEditWarningChecked]=useState(false);
+  const [wordUploadOpen,setWordUploadOpen]=useState(false);
+  const [wordUploadFile,setWordUploadFile]=useState<File|null>(null);
+  const [wordUploadParagraphs,setWordUploadParagraphs]=useState<DocxParagraph[]>([]);
+  const [wordUploadError,setWordUploadError]=useState('');
+  const [wordUploadBusy,setWordUploadBusy]=useState(false);
+  const [wordCompareBusy,setWordCompareBusy]=useState(false);
+  const [wordBaselineId,setWordBaselineId]=useState('');
+  const [wordImportId,setWordImportId]=useState('');
+  const [wordReviewChanges,setWordReviewChanges]=useState<WordClauseChange[]>([]);
+  const [wordReviewMode,setWordReviewMode]=useState<'upload'|'diff'>('upload');
+  const [wordCounterproposalOpenIds,setWordCounterproposalOpenIds]=useState<Set<string>>(()=>new Set());
   const [restartSupplierRedliningOpen, setRestartSupplierRedliningOpen] = useState(false);
   const [pendingRedliningNextTask, setPendingRedliningNextTask] = useState<PendingTaskChange | undefined>();
   const docRef = useRef<HTMLDivElement>(null);
   const clauseListRef = useRef<HTMLOListElement>(null);
   const pendingClauseScrollId = useRef<string | null>(null);
+  const resetTaskScrollOnChange = useRef(false);
   const supplierContactsRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (!requestId || !intake) return; const existing = drafts.find(d => d.requestId === requestId); const next=withCurrentTermClause(existing ?? { ...newAuthoringDraft(`D-${requestId}`, intake, approvedLibrary), owner: me, createdBy: me }); setDraft(next); if(!existing)saveDraft(next); }, [requestId, intake?.id]);
   useEffect(() => {
@@ -509,7 +702,23 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
     window.addEventListener('resize', updateViewport);
     return () => window.removeEventListener('resize', updateViewport);
   }, []);
+  useEffect(() => {
+    if (!resetTaskScrollOnChange.current) return;
+    resetTaskScrollOnChange.current = false;
+    const frame = window.requestAnimationFrame(() => {
+      const root = Array.from(document.querySelectorAll<HTMLElement>('[data-authoring-scroll]')).find(node => !node.closest('[hidden]'));
+      if (root) root.scrollTop = 0;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [step]);
   useEffect(() => { if (step === 'clauses' && !draft.scope.trim()) { update({ scope: STARTER_SCOPE }); setScopeEditorRevision(current => current + 1); } }, [step, draft.scope]);
+  useEffect(() => {
+    const manuallyEdited=draft.businessNeedManuallyEdited??Boolean(draft.businessNeed);
+    setBusinessNeedManuallyEdited(manuallyEdited);
+    if(manuallyEdited){if(draft.businessNeedManuallyEdited===undefined)update({businessNeedManuallyEdited:true});return;}
+    const suggestion=suggestedBusinessPurpose(draft);
+    if(draft.businessNeed!==suggestion)update({businessNeed:suggestion,businessNeedManuallyEdited:false});
+  },[draft.templateId,draft.category,draft.subcategory,draft.supplier,draft.parentSupplier,draft.sapOutlineAgreement]);
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const nodes = Array.from(clauseListRef.current?.querySelectorAll<HTMLElement>('[data-editor-clause-id]') ?? []);
@@ -523,44 +732,100 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
   useEffect(() => { if (initialClause) { setFocusClause(initialClause); setEditingClause(initialClause); } }, [initialClause]);
   useEffect(() => { if (!requestId && !draftId && !drafts.some(d => d.id === draft.id)) saveDraft(draft); }, [draft.id, draftId, requestId]);
   const savedDraft = drafts.find(d => d.id === draftId);
-  useEffect(() => { if (savedDraft) setDraft(savedDraft); }, [draftId, savedDraft?.versions.length, savedDraft?.status]);
+  useEffect(() => {
+    if (!savedDraft || draftSaveShape(draft) !== draftSaveShape(draftAtOpen.current)) return;
+    const loaded = withCurrentTermClause(savedDraft);
+    if (draftSaveShape(draft) !== draftSaveShape(loaded)) setDraft(loaded);
+    draftAtOpen.current = loaded;
+  }, [draftId, savedDraft?.versions.length, savedDraft?.status, draft]);
   useEffect(() => { if (!draft.supplier || typeof window === 'undefined') return; const profile=SUPPLIER_PROFILES.find(s=>s.name===draft.supplier); const saved=JSON.parse(window.localStorage.getItem(`connect-contracts:supplier-contacts:${draft.supplier}`)??'[]') as Omit<SupplierReviewer,'selected'>[]; const profileContact=profile&&!saved.some(c=>c.replacesProfileEmail?.toLowerCase()===profile.email.toLowerCase())?[{name:profile.contact,role:profile.contactRole,email:profile.email,saveForFuture:true}]:[]; const contacts=[...profileContact,...saved].filter((c,i,a)=>a.findIndex(x=>x.email.toLowerCase()===c.email.toLowerCase())===i); setSupplierContacts(contacts.map(c=>({...c,selected:true,saveForFuture:true}))); }, [draft.supplier]);
-  useEffect(() => { if (!focusClause) return; docRef.current?.querySelector(`[data-clause="${focusClause}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, [focusClause]);
+  useEffect(() => { const sync=()=>{setSupplierDirectoryRevision(value=>value+1);setDirectoryPermissions(supplierDirectoryPermissions());};window.addEventListener('connect-supplier-directory-updated',sync);return()=>window.removeEventListener('connect-supplier-directory-updated',sync); }, []);
+  useEffect(() => {
+    if (!focusClause) return;
+    const frame=window.requestAnimationFrame(()=>clauseListRef.current?.querySelector<HTMLElement>(`[data-editor-clause-id="${CSS.escape(focusClause)}"]`)?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest'}));
+    return ()=>window.cancelAnimationFrame(frame);
+  }, [focusClause]);
+  useEffect(() => {
+    if (step !== 'type' || !pendingSupplierFieldFocus) return;
+    const frame = window.requestAnimationFrame(() => {
+      const section = pendingSupplierFieldFocus === 'agreement-period' ? document.querySelector<HTMLElement>('[data-form-section="agreement-period"]') : document.querySelector<HTMLElement>(`[data-dag-field="${pendingSupplierFieldFocus}"]`);
+      const target = section?.querySelector<HTMLElement>('input,button,[role="combobox"],select') ?? section;
+      target?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+      target?.focus();
+      setPendingSupplierFieldFocus('');
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [step, pendingSupplierFieldFocus]);
   useEffect(() => {
     if (!pendingPreviewScrollId) return;
     const frame = window.requestAnimationFrame(() => {
       const container = docRef.current;
       const target = container?.querySelector<HTMLElement>(`[data-clause="${pendingPreviewScrollId}"]`);
-      if (!container || !target) return;
+      if (!container || !target) { setPendingPreviewScrollId(null); return; }
       const top = target.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
       container.scrollTo({ top: Math.max(0, top - container.clientHeight / 3), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-      setFocusClause(pendingPreviewScrollId);
-      setMobilePane('preview');
       setPendingPreviewScrollId(null);
     });
     return () => window.cancelAnimationFrame(frame);
   }, [pendingPreviewScrollId, draft.clauses]);
   const template = TEMPLATES.find(t => t.id === draft.templateId);
   const type = template?.type ?? 'MSA';
-  const mandatoryTemplateClauseIds = new Set(readLegalTemplate(type, draft.category, draft.subcategory, draft.zone, draft.country).clauses.filter(rule => rule.mandatory).map(rule => rule.libraryClauseId));
-  const selectedEditors = [...new Set(draft.contractEditors ?? [])];
   const legalEntityValues = draft.legalEntities ?? (draft.entity ? [draft.entity] : []);
-  useEffect(() => { const published = readLegalTemplate(type, draft.category, draft.subcategory, draft.zone, draft.country); setLegalTemplate(published); setTemplateQuestions(published.questions); setTemplateAnswers(current => published.questions.some(question => question.id === 'personal-data') ? { ...current, ...(draft.personalData ? { 'personal-data': 'Yes' } : {}) } : {}); }, [type, draft.category, draft.subcategory, draft.zone, draft.country]);
-  const categoryScopeMatches = !legalTemplate.categories.length || legalTemplate.categories.includes(`group:${draft.category}`) || legalTemplate.categories.includes(`item:${draft.category}:${draft.subcategory}`);
-  const zoneScopeMatches = !legalTemplate.zones.length || legalTemplate.zones.includes('group:GLOBAL') || legalTemplate.zones.includes(`group:${draft.zone}`) || legalTemplate.zones.includes(`item:${draft.zone}:${draft.country}`);
-  const templateApplies = categoryScopeMatches && zoneScopeMatches;
+  const mandatoryTemplateClauseIds = new Set(readLegalTemplate(type, draft.category, draft.subcategory, draft.zone, draft.country, draft.collaborationModel, legalEntityValues).clauses.filter(rule => rule.mandatory).map(rule => rule.libraryClauseId));
+  const selectedEditors = [...new Set(draft.contractEditors ?? [])];
+  const supplierDirectoryData=useMemo(()=>supplierDirectory(),[supplierDirectoryRevision]);
+  const directorySupplierOptions=supplierDirectoryData.suppliers;
+  const directoryParentOptions=supplierDirectoryData.parents.map(parent=>parent.name);
+  const supplierOptionsForSelectedParent=directorySupplierOptions.filter(profile=>!draft.parentSupplier||profile.parentName===draft.parentSupplier);
+  const entityCountry = draft.country === 'USA' ? 'United States' : draft.country === 'Dominican Rep.' ? 'Dominican Republic' : draft.country;
+  const legalEntityOptions = draft.zone === 'GHQ' || draft.zone === 'GLOBAL' || (!draft.zone && !draft.country) ? LEGAL_ENTITIES
+    : entityCountry ? LEGAL_ENTITIES.filter(entity => entity.startsWith(`${entityCountry} ·`))
+    : draft.zone === 'NAZ' ? LEGAL_ENTITIES.filter(entity => entity.startsWith('United States ·'))
+    : draft.zone === 'SAZ' ? LEGAL_ENTITIES.filter(entity => entity.startsWith('Brazil ·'))
+    : draft.zone === 'EUR' ? LEGAL_ENTITIES.filter(entity => ['Switzerland ·', 'Belgium ·'].some(prefix => entity.startsWith(prefix)))
+    : LEGAL_ENTITIES;
+  useEffect(() => {
+    const refreshTemplate = () => {
+      const published = readLegalTemplate(type, draft.category, draft.subcategory, draft.zone, draft.country, draft.collaborationModel, legalEntityValues);
+      setLegalTemplate(current => JSON.stringify(current) === JSON.stringify(published) ? current : published);
+      setTemplateQuestions(current => JSON.stringify(current) === JSON.stringify(published.questions) ? current : published.questions);
+      const restored = { ...(draft.templateQuestionAnswers ?? {}), ...(published.questions.some(question => question.id === 'personal-data') && draft.personalData ? { 'personal-data': 'Yes' } : {}) };
+      setTemplateAnswers(current => JSON.stringify(current) === JSON.stringify(restored) ? current : restored);
+      const patch: Partial<AuthoringDraft> = {};
+      if (draft.versions.length === 0 && draft.origin === 'Buyer template') {
+        const baseline = legalTemplateDraftClauses(published, approvedLibrary);
+        const customClauses = draft.clauses.filter(clause => clause.position !== 'Standard');
+        const nextClauses = [...baseline, ...customClauses];
+        if (JSON.stringify(nextClauses) !== JSON.stringify(draft.clauses)) patch.clauses = nextClauses;
+      }
+      if (JSON.stringify(restored) !== JSON.stringify(draft.templateQuestionAnswers ?? {})) patch.templateQuestionAnswers = restored;
+      if (Object.keys(patch).length) update(patch);
+    };
+    const onTemplateUpdate = (event: Event) => {
+      const templateType = (event as CustomEvent<{ type?: string }>).detail?.type;
+      if (!templateType || templateType === type) refreshTemplate();
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (!event.key || event.key.startsWith('connect-legal-template-demo-v')) refreshTemplate();
+    };
+    refreshTemplate();
+    window.addEventListener(LEGAL_TEMPLATES_UPDATED_EVENT, onTemplateUpdate);
+    window.addEventListener('storage', onStorage);
+    return () => { window.removeEventListener(LEGAL_TEMPLATES_UPDATED_EVENT, onTemplateUpdate); window.removeEventListener('storage', onStorage); };
+  }, [type, draft.category, draft.subcategory, draft.zone, draft.country, draft.collaborationModel, draft.legalEntities, draft.entity, draft.templateQuestionAnswers, draft.personalData, library]);
+  const templateApplies = legalTemplate.configured && legalTemplateAppliesTo(legalTemplate, draft.category, draft.subcategory, draft.zone, draft.country, draft.collaborationModel, legalEntityValues);
   function questionVisible(question: ExtraQuestion, answers = templateAnswers) {
     if (!templateApplies) return false;
     if (!question.showWhen) return true;
     const answer = answers[question.showWhen.questionId] ?? '';
     if (!answer) return false;
-    return question.showWhen.answer === 'Any answer' ? true : answer.split(', ').includes(question.showWhen.answer);
+    return question.showWhen.answer === 'Any answer' ? true : legalQuestionAnswerValues(answer, question.type).includes(question.showWhen.answer);
   }
   function applyQuestionEffects(answers: Record<string, string>, changedQuestionId?: string) {
     const activeEffects = templateQuestions.flatMap(question => {
       if (!question.effectsEnabled || !questionVisible(question, answers)) return [];
       const answer = answers[question.id] ?? '';
-      return question.clauseEffects.filter(effect => effect.answer === 'Any answer' ? Boolean(answer) : answer.split(', ').includes(effect.answer));
+      return question.clauseEffects.filter(effect => effect.answer === 'Any answer' ? Boolean(answer) : legalQuestionAnswerValues(answer, question.type).includes(effect.answer));
     });
     const managedClauseIds = new Set(templateQuestions.filter(question => question.effectsEnabled).flatMap(question => question.clauseEffects.map(effect => effect.clauseId)).filter(Boolean));
     const byClause = new Map<string, ClauseEffect[]>();
@@ -570,7 +835,12 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
       const existing = nextClauses.find(clause => clause.id === clauseId);
       const winningEffect = [...(byClause.get(clauseId) ?? [])].sort((left, right) => right.priority - left.priority)[0];
       if (winningEffect?.action === 'Include') {
-        const source = library.find(clause => clause.id === clauseId);
+        const prototypeClause = clauseId === AI_ANNEX_CLAUSE_ID
+          ? { ...SETUP_AI_CLAUSE, fallbacks: [] as string[] }
+          : clauseId === PERSONAL_DATA_ANNEX_CLAUSE_ID
+            ? { ...SETUP_PERSONAL_DATA_CLAUSE, fallbacks: [] as string[] }
+            : undefined;
+        const source = library.find(clause => clause.id === clauseId) ?? prototypeClause;
         if (!source) continue;
         const text = winningEffect.wording === 'Option A' ? source.fallbacks[0] : winningEffect.wording === 'Option B' ? source.fallbacks[1] : source.standard;
         if (!text) continue;
@@ -581,49 +851,84 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
     const aiQuestion = templateQuestions.find(question => question.id === 'ai-use' || /supplier.*use.*AI|AI.*supplier/i.test(question.label));
     const aiAnswer = aiQuestion ? answers[aiQuestion.id] : undefined;
     const aiAnnex = nextClauses.find(clause => clause.id === AI_ANNEX_CLAUSE_ID);
-    if (aiAnswer === 'Yes' && !aiAnnex) nextClauses = [...nextClauses, AI_ANNEX_CLAUSE];
-    else if (aiAnswer !== 'Yes' && aiAnnex?.position === 'Standard') nextClauses = nextClauses.filter(clause => clause.id !== AI_ANNEX_CLAUSE_ID);
+    const aiHasLibraryMapping = Boolean(aiQuestion?.clauseEffects.some(effect => effect.clauseId));
+    if (!aiHasLibraryMapping && aiAnswer === 'Yes' && !aiAnnex) nextClauses = [...nextClauses, AI_ANNEX_CLAUSE];
+    else if ((!aiHasLibraryMapping || aiAnswer !== 'Yes') && aiAnnex?.position === 'Standard') nextClauses = nextClauses.filter(clause => clause.id !== AI_ANNEX_CLAUSE_ID);
     const personalDataQuestion = templateQuestions.find(question => question.id === 'personal-data' || /process personal data/i.test(question.label));
     const personalDataAnswer = answers['personal-data'];
     const effectivePersonalDataAnswer = personalDataQuestion ? answers[personalDataQuestion.id] : personalDataAnswer;
     const personalDataAnnex = nextClauses.find(clause => clause.id === PERSONAL_DATA_ANNEX_CLAUSE_ID);
-    if (effectivePersonalDataAnswer === 'Yes' && !personalDataAnnex) nextClauses = [...nextClauses, PERSONAL_DATA_ANNEX_CLAUSE];
-    else if (effectivePersonalDataAnswer !== 'Yes' && personalDataAnnex?.position === 'Standard') nextClauses = nextClauses.filter(clause => clause.id !== PERSONAL_DATA_ANNEX_CLAUSE_ID);
-    update({ clauses: nextClauses, ...(effectivePersonalDataAnswer ? { personalData: effectivePersonalDataAnswer === 'Yes' } : {}) });
-    if (changedQuestionId === aiQuestion?.id && aiAnswer === 'Yes') { setMobilePane('preview'); setPreviewVisible(true); setPendingPreviewScrollId(AI_ANNEX_CLAUSE_ID); }
-    if (changedQuestionId === personalDataQuestion?.id && effectivePersonalDataAnswer === 'Yes') { setMobilePane('preview'); setPreviewVisible(true); setPendingPreviewScrollId(PERSONAL_DATA_ANNEX_CLAUSE_ID); }
+    const personalDataHasLibraryMapping = Boolean(personalDataQuestion?.clauseEffects.some(effect => effect.clauseId));
+    if (!personalDataHasLibraryMapping && effectivePersonalDataAnswer === 'Yes' && !personalDataAnnex) nextClauses = [...nextClauses, PERSONAL_DATA_ANNEX_CLAUSE];
+    else if ((!personalDataHasLibraryMapping || effectivePersonalDataAnswer !== 'Yes') && personalDataAnnex?.position === 'Standard') nextClauses = nextClauses.filter(clause => clause.id !== PERSONAL_DATA_ANNEX_CLAUSE_ID);
+    const patch: Partial<AuthoringDraft> = {};
+    if (JSON.stringify(nextClauses) !== JSON.stringify(draft.clauses)) patch.clauses = nextClauses;
+    if (JSON.stringify(answers) !== JSON.stringify(draft.templateQuestionAnswers ?? {})) patch.templateQuestionAnswers = answers;
+    if (effectivePersonalDataAnswer && draft.personalData !== (effectivePersonalDataAnswer === 'Yes')) patch.personalData = effectivePersonalDataAnswer === 'Yes';
+    if (Object.keys(patch).length) update(patch);
+    if (aiQuestion && changedQuestionId === aiQuestion.id && aiAnswer === 'Yes') { setMobilePane('preview'); setPreviewVisible(true); setPendingPreviewScrollId(aiQuestion.clauseEffects.find(effect => effect.answer === aiAnswer)?.clauseId || AI_ANNEX_CLAUSE_ID); }
+    if (personalDataQuestion && changedQuestionId === personalDataQuestion.id && effectivePersonalDataAnswer === 'Yes') { setMobilePane('preview'); setPreviewVisible(true); setPendingPreviewScrollId(personalDataQuestion.clauseEffects.find(effect => effect.answer === effectivePersonalDataAnswer)?.clauseId || PERSONAL_DATA_ANNEX_CLAUSE_ID); }
+  }
+  function setLegalQuestionAnswer(question: ExtraQuestion, option: string) {
+    const selected = legalQuestionAnswerValues(templateAnswers[question.id], question.type);
+    const values = question.type === 'Checkboxes'
+      ? selected.includes(option) ? selected.filter(value => value !== option) : [...selected, option]
+      : [option];
+    const nextAnswers = { ...templateAnswers, [question.id]: serializeLegalQuestionAnswer(values, question.type) };
+    setTemplateAnswers(nextAnswers);
+    applyQuestionEffects(nextAnswers, question.id);
   }
   useEffect(() => {
     if (templateQuestions.some(question => question.effectsEnabled && question.clauseEffects.length > 0)) {
       applyQuestionEffects(templateAnswers);
     }
-  }, [templateApplies, draft.category, draft.subcategory, draft.zone, draft.country]);
+  }, [templateApplies, draft.category, draft.subcategory, draft.zone, draft.country, draft.collaborationModel, templateQuestions, templateAnswers, library]);
   const typeLibrary = approvedLibrary.filter(c => c.contractTypes.includes(type));
   const clauseFamilyOptions=[...new Set(['Commercial',...library.map(clause=>clause.family).filter(family=>family&&family!=='Personal')])];
-  const templateBaseline = draftTemplateClauses(type, approvedLibrary).map(clause=>type==='NDA'&&draft.ndaDirection&&clause.name.toLowerCase().includes('confidential')?{...clause,text:ndaDisclosureText(draft.ndaDirection)}:clause);
+  const templateBaseline = legalTemplateDraftClauses(legalTemplate, approvedLibrary).map(clause=>type==='NDA'&&draft.ndaDirection&&clause.name.toLowerCase().includes('confidential')?{...clause,text:ndaDisclosureText(draft.ndaDirection)}:clause);
   const baselineGoverningLaw = templateBaseline.find(clause => clause.name.toLowerCase() === 'governing law');
   const governingLawClause = draft.clauses.find(clause => clause.name.toLowerCase() === 'governing law');
   const governingLawClauseChanged = Boolean(baselineGoverningLaw && governingLawClause && clausePlainText(baselineGoverningLaw.text) !== clausePlainText(governingLawClause.text));
   const supplierPaperDocument = draft.supportingDocuments?.find(file=>file.id.startsWith('supplier-paper-source-'));
+  const legalWordingMatchesPolicy=(name:string,text:string,baselineText?:string)=>{
+    const libraryClause=approvedLibrary.find(clause=>clause.name.toLowerCase()===name.toLowerCase());
+    const approvedWording=[baselineText??'',...(libraryClause?.fallbacks??[])].filter(Boolean).map(clausePlainText).map(value=>value.replace(/\s+/g,' ').trim().toLowerCase());
+    return approvedWording.includes(clausePlainText(text).replace(/\s+/g,' ').trim().toLowerCase());
+  };
   const templateChanges = [
-    ...draft.clauses.filter(c => { if (c.name.toLowerCase() === 'governing law') return false; const original = templateBaseline.find(b => b.name === c.name); return Boolean(original && c.position !== 'Fallback' && clausePlainText(original.text) !== clausePlainText(c.text)); }).map(c => ({ label: c.name, detail: 'Wording edited' })),
+    ...draft.clauses.filter(c => { if (c.name.toLowerCase() === 'governing law') return false; const original = templateBaseline.find(b => b.name === c.name); return Boolean(original && !legalWordingMatchesPolicy(c.name,c.text,original.text)); }).map(c => ({ label: c.name, detail: 'Wording is outside the approved standard and fallback options' })),
     ...templateBaseline.filter(c => c.name.toLowerCase() !== 'governing law' && !draft.clauses.some(current => current.name === c.name)).map(c => ({ label: c.name, detail: 'Removed from this draft' })),
+    ...draft.clauses.filter(c=>c.reviewOwner==='Legal'&&!templateBaseline.some(b=>b.name.toLowerCase()===c.name.toLowerCase())).map(c=>({label:c.name,detail:'New clause assigned to Legal'})),
+    ...(draft.wordRedlining?.imports.filter(item=>item.status==='Applied').flatMap(item=>item.changes.filter(change=>change.owner==='Legal'&&change.resolution!=='Rejected'&&!draft.clauses.some(clause=>clause.id===change.clauseId&&clause.reviewOwner==='Legal')).map(change=>({label:change.clauseName||'Supplier-returned wording',detail:'Returned Word change assigned to Legal'})))??[]),
   ];
   const currentNegotiation = negotiations.find(item => item.id === draft.id);
   const supplierReviewInFlight = Boolean(currentNegotiation && ['Buyer review','Awaiting supplier'].includes(currentNegotiation.status) && currentNegotiation.supplierReview?.phase !== 'In DAG');
-  const sharedReviewActive = currentNegotiation?.supplierReview ? currentNegotiation.supplierReview.inviteActive && !currentNegotiation.supplierReview.closed : draft.status === 'Negotiation' || supplierReviewInFlight;
+  const wordRoutePending = draft.wordRedlining?.activeChannel==='Word'&&Boolean(draft.wordRedlining.externalCopyOutstanding);
+  const sharedReviewActive = draft.wordRedlining?.activeChannel==='Word' ? false : currentNegotiation?.supplierReview ? currentNegotiation.supplierReview.inviteActive && !currentNegotiation.supplierReview.closed : draft.status === 'Negotiation' || supplierReviewInFlight;
   const supplierReviewState = currentNegotiation?.supplierReview;
   const currentRoundChanges = supplierReviewState?.changes.filter(change => change.round === supplierReviewState.round) ?? [];
-  const interactedChangeStatuses = new Set(['Accepted', 'Rejected', 'Countered', 'Awaiting supplier', 'Confirmed', 'Superseded']);
+  const normalizeClauseName=(value:string)=>value.replace(/^\s*\d+(?:\.\d+)*[.)]?\s*/,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const unresolvedSharedChanges = supplierReviewState?.inviteActive&&!supplierReviewState.closed
+    ? currentRoundChanges.filter(change=>!['Accepted','Confirmed','Rejected','Superseded','Reviewed'].includes(change.status))
+    : [];
+  const supplierAcceptedCurrentVersion=Boolean(supplierReviewState?.inviteActive&&!supplierReviewState.closed&&supplierReviewState.recipients.length>0&&supplierReviewState.recipients.every(person=>person.status==='Submitted')&&currentRoundChanges.every(change=>['Accepted','Confirmed','Superseded','Reviewed'].includes(change.status)));
+  const clauseIdForSharedChange=(change:SupplierReviewChange)=>change.target==='Term'&&change.termKey==='value'?'committed-value':['value','currency','valueBasis'].includes(change.structuredField??'')||change.clauseId==='field-value'?'committed-value':change.structuredField==='pricingVolume'||change.clauseId==='pricing-table'?'pricing-table':['paymentDays','paymentTermMethod','paymentRunFrequency','paymentStructure'].includes(change.structuredField??'')||change.clauseId==='payment-terms'||normalizeClauseName(change.clauseName)==='payment terms'?'payment-terms':['termType','renewalTermMonths','renewalLimit','terminationNoticeDays'].includes(change.structuredField??'')||change.clauseId?.startsWith('field-term')?'term-conditions':change.clauseId;
+  const sharedChangeForClause=(id:string,name?:string)=>unresolvedSharedChanges.find(change=>clauseIdForSharedChange(change)===id||Boolean(name&&normalizeClauseName(change.clauseName)===normalizeClauseName(name)));
+  const interactedChangeStatuses = new Set(['Accepted', 'Rejected', 'Countered', 'Awaiting supplier', 'Confirmed', 'Superseded', 'Reviewed']);
   const supplierFeedbackChanges = currentRoundChanges.filter(change => !interactedChangeStatuses.has(change.status));
   const openFeedbackClauseIds = new Set(supplierFeedbackChanges.map(change => change.clauseId));
   const interactedFeedbackClauseIds = new Set(currentRoundChanges.filter(change => interactedChangeStatuses.has(change.status) && !openFeedbackClauseIds.has(change.clauseId)).map(change => change.clauseId));
   const supplierFeedbackComments = supplierReviewState?.comments.filter(comment => comment.round === supplierReviewState.round && comment.audience === 'Supplier-visible' && comment.authorId !== 'buyer' && !interactedFeedbackClauseIds.has(comment.clauseId)) ?? [];
   const hasSupplierFeedback = supplierFeedbackChanges.length > 0 || supplierFeedbackComments.length > 0;
-  const supplierReviewStatus: ReviewStatusName = draft.supplierPreReviewApproved ? 'Validated' : !supplierReviewState ? 'Not started' : ['Ready for DAG', 'In DAG'].includes(supplierReviewState.phase) ? 'Validated' : !supplierReviewState.inviteActive || supplierReviewState.closed ? 'Not started' : supplierReviewState.changes.some(change=>change.round===supplierReviewState.round&&!['Superseded','Rejected','Confirmed','Accepted'].includes(change.status)) ? 'Changes requested' : supplierReviewState.phase === 'Awaiting supplier' ? 'Waiting review' : 'In progress';
+  const supplierReviewStatus: ReviewStatusName = draft.supplierPreReviewApproved ? 'Validated' : wordRoutePending ? 'Waiting review' : draft.wordRedlining?.imports.some(item=>item.status==='Applied')&&!draft.supplierPreReviewApproved ? 'In progress' : !supplierReviewState ? 'Not started' : ['Ready for DAG', 'In DAG'].includes(supplierReviewState.phase) ? 'Validated' : !supplierReviewState.inviteActive || supplierReviewState.closed ? 'Not started' : supplierReviewState.changes.some(change=>change.round===supplierReviewState.round&&!['Superseded','Rejected','Confirmed','Accepted','Reviewed'].includes(change.status)) ? 'Changes requested' : supplierReviewState.phase === 'Awaiting supplier' ? 'Waiting review' : 'In progress';
   const supplierLegalChanges = supplierReviewState?.changes.filter(change => change.round === supplierReviewState.round && legalControlledChange(change) && !['Rejected', 'Superseded'].includes(change.status)) ?? [];
   const supplierRequestedLegal = Boolean(supplierLegalChanges.length > 0 || supplierReviewState?.changes.some(change => change.round === supplierReviewState.round && (change.status === 'Legal review' || /\blegal\b|counsel/i.test(change.comment))) || supplierReviewState?.comments.some(comment => comment.round === supplierReviewState.round && comment.audience === 'Supplier-visible' && /\blegal\b|counsel/i.test(comment.text)));
   const legalReviewRequired = draft.origin === 'Supplier paper' || templateChanges.length > 0 || supplierRequestedLegal;
+  const wordRedlining=draft.wordRedlining??{exports:[],imports:[]};
+  const currentContentFingerprint=JSON.stringify(draftContent(draft));
+  const legalDeviationForShare=draft.origin==='Supplier paper'||templateChanges.length>0;
+  const legalDeviationAcknowledged=Boolean(wordRedlining.acknowledgedFingerprints?.includes(currentContentFingerprint));
+  const wordReturnPending=wordRedlining.imports.some(item=>item.status==='Needs review');
   const commercial = isCommercial(type);
   type ScheduleNumber = 1 | 2 | 3;
   type ClauseEntry = { id: string; kind: 'schedule' | 'scope' | 'committed-value' | 'payment-terms' | 'pricing-table' | 'rebate-terms' | 'legal'; name: string; schedule: ScheduleNumber; clause?: DraftClause; count?: number };
@@ -632,30 +937,81 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
     .filter(clause => !(clause.id === 'commercial-rebate' && draft.rebateTerms) && !(commercial && clause.name.trim().toLowerCase() === 'payment terms'))
     .map(clause => ({ id: clause.id, kind: 'legal', name: clause.name, clause, schedule: clause.schedule ?? (clauseLibraryFamily.get(clause.id) === 'Commercial' ? 3 : 2) }));
   const groups: { schedule: ScheduleNumber; title: string; subtitle: string; entries: ClauseEntry[] }[] = [
-    { schedule: 1, title: 'Schedule 1', subtitle: 'Scope & core terms', entries: [{ id: 'scope', kind: 'scope', name: 'Scope & deliverables', schedule: 1 }, ...draftClauseEntries.filter(entry => entry.schedule === 1)] },
+    { schedule: 1, title: 'Schedule 1', subtitle: 'Commercial terms, scope & core terms', entries: [...(commercial ? [
+      { id: 'committed-value', kind: 'committed-value' as const, name: 'Contract Spend', schedule: 1 as const },
+      { id: 'payment-terms', kind: 'payment-terms' as const, name: 'Payment terms', schedule: 1 as const },
+    ] : []), { id: 'scope', kind: 'scope', name: 'Scope & deliverables', schedule: 1 }, ...draftClauseEntries.filter(entry => entry.schedule === 1)] },
     { schedule: 2, title: 'Schedule 2', subtitle: 'Legal clauses', entries: draftClauseEntries.filter(entry => entry.schedule === 2) },
     { schedule: 3, title: 'Schedule 3', subtitle: 'Commercial clauses', entries: [
       ...(commercial ? [
-        { id: 'committed-value', kind: 'committed-value' as const, name: 'Contract Spend', schedule: 3 as const },
-        { id: 'payment-terms', kind: 'payment-terms' as const, name: 'Payment terms', schedule: 3 as const },
         ...(draft.pricingVolume ? [{ id: 'pricing-table', kind: 'pricing-table' as const, name: 'Pricing details', schedule: 3 as const }] : []),
         ...(draft.rebateTerms ? [{ id: 'rebate-terms', kind: 'rebate-terms' as const, name: 'Rebate', schedule: 3 as const }] : []),
       ] : []),
       ...draftClauseEntries.filter(entry => entry.schedule === 3),
     ] },
   ];
-  const orderedClauseEntries: ClauseEntry[] = groups.flatMap(group => [
-    { id: `schedule-${group.schedule}`, kind: 'schedule' as const, name: group.title, schedule: group.schedule, count: group.entries.length },
-    ...group.entries,
-  ]);
-  const collapsedScheduleEntries = new Set(orderedClauseEntries.filter(entry => entry.kind !== 'schedule' && !expandedSchedules.has(`schedule-${entry.schedule}`)).map(entry => entry.id));
+  const orderedClauseEntries: ClauseEntry[] = [1, 2, 3].flatMap(schedule => groups.find(group => group.schedule === schedule)?.entries ?? []);
+  const collapsedScheduleEntries = new Set<string>();
   const latest = draft.versions.at(-1);
   const dirty = !latest || JSON.stringify(draftContent(draft)) !== JSON.stringify(latest.content);
-  const saveShape=(value:AuthoringDraft)=>JSON.stringify({content:draftContent(value),files:value.supportingDocuments?.map(({file,...item})=>item)??[]});
-  const taskEditsPending=!finished&&saveShape(draft)!==saveShape(draftAtOpen.current);
+  const taskEditsPending=!finished&&draftSaveShape(draft)!==draftSaveShape(draftAtOpen.current);
   const unsavedChanges=taskEditsPending;
   const blocker=useBlocker({shouldBlockFn:()=>unsavedChanges,withResolver:true,enableBeforeUnload:unsavedChanges});
   const currency = draft.currency ?? 'USD';
+  const valueBasis = draft.valueBasis;
+  const fxSnapshot = DAG_FX_USD_PER_UNIT[currency] ?? DAG_FX_USD_PER_UNIT['USD']!;
+  const durationMonths = durationMonthsRounded(draft.start, draft.end);
+  const dagSpendUsd = draft.noCommittedValue ? 0 : normalizeDagSpendToUsd(Number(draft.value.replace(/,/g,'')) || 0, currency, valueBasis, draft.start, draft.end);
+  const valueBasisLabel = valueBasis === 'Annual value' ? 'Annual value' : valueBasis === 'Total value' ? 'Total contract value' : '';
+  type InferredAnswer = { value:string; reason:string };
+  const inferSuccessFeeAnswer = (): InferredAnswer | undefined => {
+    const clause = draft.clauses.find(item => /success\s*fee/i.test(`${item.name} ${item.text}`));
+    if (!clause) return undefined;
+    const match = clause.text.match(/(?:USD\s*|\$\s*)?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(million|m|k)?\s*(?:USD)?/i);
+    if (!match) return undefined;
+    const amount = Number(match[1]!.replace(/,/g,'')) * (/^(million|m)$/i.test(match[2] ?? '') ? 1_000_000 : /^k$/i.test(match[2] ?? '') ? 1_000 : 1);
+    const amountUsd = amount * (DAG_FX_USD_PER_UNIT[currency]?.usdPerUnit ?? 1);
+    return { value:amountUsd > 1_000_000 ? 'Yes' : 'No', reason:`The success fee clause states ${match[0].trim()}, converted using the ${currency} to USD rate shown for this draft.` };
+  };
+  const inferComplianceAnswer = (id:string):InferredAnswer|undefined => {
+    const clauseFacts:Record<string,{terms:string[];reason:string}> = {
+      'volume-commitment': { terms:['volume commitment','minimum volume'], reason:'A volume commitment clause is present.' },
+      rebate: { terms:['rebate'], reason:'A rebate clause is present.' },
+      'sign-on-bonus': { terms:['sign-on bonus','sign on bonus'], reason:'A sign-on bonus clause is present.' },
+      'asset-disposal': { terms:['asset transfer or disposal','asset disposal','sale, transfer, or disposal'], reason:'An AB InBev asset transfer or disposal clause is present.' },
+      'government-interaction': { terms:['government interaction','government entities or officials'], reason:'A government interaction clause is present.' },
+      'tariffs-customs': { terms:['tariffs and customs','tariffs, customs duties','customs duties'], reason:'A tariffs and customs clause is present.' },
+    };
+    if (id === 'generative-ai') {
+      const question = templateQuestions.find(item => item.id === 'ai-use' || /supplier.*use.*AI|AI.*supplier/i.test(item.label));
+      const answer = question ? templateAnswers[question.id] : undefined;
+      return answer ? { value:answer, reason:'This answer comes from the Generative AI question in Contract Setup.' } : undefined;
+    }
+    if (id === 'success-fee') return inferSuccessFeeAnswer();
+    const fact = clauseFacts[id];
+    if (!fact) return undefined;
+    const terms = fact.terms.map(term => term.toLowerCase());
+    if (id === 'rebate' && draft.rebateTerms) return { value:'Yes', reason:fact.reason };
+    if (draft.clauses.some(clause => terms.some(term => `${clause.id} ${clause.name} ${clause.text}`.toLowerCase().includes(term)))) return { value:'Yes', reason:fact.reason };
+    return undefined;
+  };
+  const effectiveComplianceAnswer = (id:string) => inferComplianceAnswer(id)?.value ?? draft.complianceAnswers?.[id] ?? '';
+  const selectedDagType = effectiveComplianceAnswer('agro-annual-pricing-policy') === 'Yes' ? 'Agro & Raw Materials' : dagTypeForClassification(draft.category ?? '', draft.subcategory ?? '');
+  const inferRiskAnswer = (index:number):InferredAnswer|undefined => {
+    const clauseText = draft.clauses.map(clause => `${clause.name} ${clause.text}`).join('\n').toLowerCase();
+    if (index === 6 && draft.country) {
+      const localCurrency:Record<string,string> = { 'Brazil':'BRL', 'United States':'USD', 'United Kingdom':'GBP', 'Belgium':'EUR', 'Switzerland':'CHF', 'Mexico':'MXN', 'Canada':'CAD', 'China':'CNY', 'Japan':'JPY' };
+      const expected = localCurrency[draft.country];
+      if (expected) return { value:currency === expected ? '1' : '0', reason:`The contract currency is ${currency}; ${draft.country} uses ${expected}.` };
+    }
+    if (index === 8 && /no supplier volume tolerance/.test(clauseText) && /abi volume tolerance.{0,40}maximi[sz]ed/.test(clauseText)) return { value:'1', reason:'The volume clause explicitly removes supplier tolerance and maximizes AB InBev tolerance.' };
+    if (index === 9) {
+      if (/no\s+ppi|excludes?\s+ppi|cpi\s+(?:is\s+)?favou?red\s+(?:over|above)\s+ppi/.test(clauseText)) return { value:'1', reason:'The contract wording explicitly excludes PPI or favors CPI over PPI.' };
+      if (/ppi\s+(?:is\s+)?included|prices?\s+(?:are\s+)?linked\s+to\s+ppi/.test(clauseText)) return { value:'0', reason:'The contract wording explicitly includes PPI.' };
+    }
+    return undefined;
+  };
+  const effectiveRiskAnswer = (index:number) => inferRiskAnswer(index)?.value ?? draft.riskAnswers?.[`risk-${index+1}`] ?? '';
   const supplierLegalApproved = supplierLegalChanges.length > 0 && supplierLegalChanges.every(change => change.legalApproved);
   const legalOk = (isLegalValidated(draft) && !dirty && !supplierLegalChanges.some(change => !change.legalApproved)) || (supplierLegalApproved && !dirty && templateChanges.length === 0 && draft.origin !== 'Supplier paper');
   const supplierLegalWaiting = supplierLegalChanges.some(change => change.status === 'Legal review' || change.assignedTo === 'Legal' && change.assignmentStatus !== 'Resolved');
@@ -681,7 +1037,7 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
   const doc = draft;
   const docCurrency = currency;
   const pricingPreviewLength = doc.pricingVolume ? doc.pricingVolume.columns.reduce((total, column) => total + column.label.length, 0) + doc.pricingVolume.rows.flat().reduce((total, cell) => total + cell.length, 0) : 0;
-  const rebatePreviewText=doc.rebateTerms?rebateClauseText(doc.rebateTerms,currency):'';
+  const rebatePreviewText=doc.rebateTerms?(doc.clauses.find(clause=>clause.id==='commercial-rebate')?.text??rebateClauseText(doc.rebateTerms,currency)):'';
   const firstPageCapacity = Math.max(450, 2450 - 520 - doc.title.length - doc.entity.length - doc.supplier.length - clausePlainText(doc.scope).length - pricingPreviewLength - rebatePreviewText.length);
   const previewClauseEntries = orderedClauseEntries.map(entry => {
     if (entry.kind === 'schedule') return { ...entry, text: '' };
@@ -694,17 +1050,47 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
     return { ...entry, text: entry.clause?.text ?? '' };
   });
   const previewClauseNumbers = new Map(previewClauseEntries.filter(entry => entry.kind !== 'schedule').map((entry, index) => [entry.id, index + 1]));
-  const contractPages = ((approvalOnly || draft.origin === 'No contract') && step === 'terms') ? [[]] : paginatePreviewClauses(previewClauseEntries, firstPageCapacity);
-  const parentAgreements = CONTRACTS.filter(c => c.supplier === draft.supplier && (type === 'SOW' ? c.type === 'MSA' && ['Active', 'Renewal'].includes(c.stage) : c.stage !== 'Request' && c.stage !== 'Authoring'));
+  const contractPages = (((approvalOnly || draft.origin === 'No contract') && step === 'terms') || step === 'type') ? [[]] : paginatePreviewClauses(previewClauseEntries, firstPageCapacity);
+  const parentAgreementRecords: { id: string; title: string; type: ContractType; stage: string }[] = [
+    ...CONTRACTS.filter(c => !['Request', 'Authoring'].includes(c.stage)).map(c => ({ id: c.id, title: c.title, type: c.type, stage: c.stage })),
+    ...drafts.filter(item => item.id !== draft.id && item.status !== 'Archived').map(item => ({
+      id: item.id,
+      title: item.title,
+      type: TEMPLATES.find(template => template.id === item.templateId)?.type ?? 'MSA',
+      stage: item.status,
+    })),
+  ];
+  const parentAgreements = [...new Map(parentAgreementRecords
+    .filter(c => type !== 'SOW' || c.type === 'MSA' && ['Active', 'Renewal'].includes(c.stage))
+    .map(contract => [contract.id, contract])).values()];
+  // Keep a preselected parent visible even if it no longer matches the current type filter.
+  if (draft.parentId && !parentAgreements.some(contract => contract.id === draft.parentId)) {
+    const selectedParent = CONTRACTS.find(contract => contract.id === draft.parentId)
+      ?? drafts.find(item => item.id === draft.parentId);
+    if (selectedParent) parentAgreements.unshift('type' in selectedParent
+      ? { id: selectedParent.id, title: selectedParent.title, type: selectedParent.type, stage: selectedParent.stage }
+      : { id: selectedParent.id, title: selectedParent.title, type: TEMPLATES.find(template => template.id === selectedParent.templateId)?.type ?? 'MSA', stage: selectedParent.status });
+  }
   const requiresParentAgreement = ['SOW', 'Amendment'].includes(type);
-  const parentAgreementField = <div className="text-sm font-medium sm:col-span-2">Parent agreement{requiresParentAgreement && <RequiredDot />}<SearchSelect ariaLabel="Parent agreement" placeholder="Search agreements…" className={field} value={draft.parentId} emptyLabel="No parent agreement" options={[{ value: '', label: 'None' }, ...parentAgreements.map(c => ({ value: c.id, label: `${c.id} · ${c.title}` }))]} onChange={v => update({ parentId: v })} /></div>;
+  const parentAgreementField = <div className="text-sm font-medium sm:col-span-2">Parent agreement{requiresParentAgreement && <RequiredDot />}<SearchSelect ariaLabel="Parent agreement" placeholder="Search agreements…" className={field} value={draft.parentId} emptyLabel="No parent agreement" options={[{ value: '', label: 'None' }, ...parentAgreements.map(c => ({ value: c.id, label: `${c.id} · ${c.title}` }))]} onChange={selectParentAgreement} /></div>;
   const unavailable = !!requestId && !intake;
   const isNoContract = approvalOnly || draft.origin === 'No contract';
+  const complianceTaskApplicable = isCommercial(type) || isNoContract;
+  const applicableComplianceQuestions = COMPLIANCE_QUESTIONS.filter(question=>isComplianceQuestionApplicable(question.id,{zone:draft.zone??'',country:draft.country??''}));
+  const riskTaskApplicable = isCommercial(type) && isRiskAssessmentApplicable({subcategory:draft.subcategory??'',collaborationModel:draft.collaborationModel??'',valueUsd:dagSpendUsd});
+  const complianceTask = { id: 'compliance' as const, title: 'Template & Compliance Questions', hint: 'Answer applicable template questions that can trigger additional DAG reviews.' };
+  const riskTask = { id: 'risk' as const, title: 'Risk Assessment Questions', hint: 'Complete the commodity risk assessment required for this category, spend and collaboration model.' };
   const supportingTask = { id: 'supporting' as const, title: 'Supporting documents', hint: 'Attach Project Evidence and any other material that supports this request.' };
   const visibleSteps = isNoContract
     ? [{ ...STEPS[0], title: 'Project details', hint: 'Describe the deal, project, purpose and timing.' }, { ...STEPS[1], title: 'Spend & timing', hint: 'Record the approved value and payment expectations.' }, supportingTask]
-    : [STEPS[0], supportingTask, STEPS[2], STEPS[3]];
-  const taskList = [...visibleSteps, { id:'approvals' as const, title:'DAG and Signature', hint:isNoContract?'Start project and spend approvals without a contract.':'Start DAG approvals and complete required signatures.' }];
+    : [STEPS[0], supportingTask, STEPS[2]];
+  const questionTasks = [...(complianceTaskApplicable?[complianceTask]:[]), ...(riskTaskApplicable?[riskTask]:[])];
+  const supportingOnly = visibleSteps.filter(task=>task.id==='supporting');
+  const authoringTasks = isNoContract
+    ? [...visibleSteps.filter(task=>task.id!=='supporting'), ...questionTasks, ...supportingOnly]
+    : [STEPS[0], STEPS[2], STEPS[3], ...questionTasks, ...supportingOnly];
+  const taskList = [...authoringTasks, { id:'approvals' as const, title:'DAG and Signature', hint:isNoContract?'Start project and spend approvals without a contract.':'Start DAG approvals and complete required signatures.' }];
+  const nextTaskAfterDone = taskList[taskList.findIndex(task => task.id === step) + 1];
   const questionnaireSections: QuestionnaireSection[] = step === 'type'
     ? [
         ...(!isNoContract ? [{ id: 'agreement-type', label: 'Agreement type', description: 'Choose the agreement structure for this draft.' }] : []),
@@ -722,6 +1108,10 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
           { id: 'project-evidence', label: 'Project Evidence', description: 'Attach the required project deck, negotiation material or project approval.' },
           { id: 'additional-supporting', label: 'Other supporting documents', description: 'Add optional internal, supplier, Legal and other supporting files.' },
         ]
+      : step === 'compliance'
+        ? [{ id: 'compliance-questions', label: 'Compliance questions', description: 'Answer the DAG compliance questions from the approved contract workspace fields.' }]
+        : step === 'risk'
+          ? [{ id: 'risk-questions', label: 'Risk management', description: 'Score each commodity pricing control from 0 to 1.' }]
       : step === 'clauses'
         ? [
             { id: 'commercial-terms', label: 'Commercial clauses', description: 'Set Contract Spend, payment structure and payment terms.' },
@@ -742,7 +1132,7 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
             : [
                 { id: 'dag-start', label: 'DAG approval and signature', description: 'Begin the approval workflow, then track reviewers, Legal release and signatures here.' },
               ];
-  const stepIndex = visibleSteps.findIndex(s => s.id === step);
+  const stepIndex = taskList.findIndex(s => s.id === step);
   function commitTaskEdits(nextTask?: PendingTaskChange, resetImpacts?: DagResetImpact[]) {
     const taskTitle = taskList.find(task => task.id === step)?.title ?? 'Current task';
     const baseline = draftAtOpen.current;
@@ -759,6 +1149,10 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
       toast.success(taskEditsPending ? `${taskTitle} changes saved` : 'All changes saved');
     }
     setPendingDagResetSave(null);
+    setDoneCelebration(true);
+    document.querySelector<HTMLElement>('[data-authoring-scroll]')?.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+    window.setTimeout(() => setDoneCelebration(false), 900);
+    if (!nextTask) setDonePopoverOpen(true);
     if (nextTask) {
       setPendingTaskChange(null);
       goToStep(nextTask.next, nextTask.clauseId, nextTask.editSelected, true);
@@ -766,7 +1160,8 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
   }
   function requestTaskSave(nextTask?: PendingTaskChange) {
     const supplierRound = currentNegotiation?.supplierReview;
-    if (step === 'clauses' && taskEditsPending && supplierRound?.inviteActive && !supplierRound.closed) {
+    const contractVersionChanged=JSON.stringify(draftContent(draft))!==JSON.stringify(draftContent(draftAtOpen.current));
+    if (taskEditsPending && contractVersionChanged && supplierRound?.inviteActive && !supplierRound.closed) {
       setPendingRedliningNextTask(nextTask);
       setRestartSupplierRedliningOpen(true);
       return;
@@ -851,19 +1246,28 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
   const endDateLimit = (draft.start ? [endDateAfterMonths(draft.start,600),maxFutureDate].sort()[0] : maxFutureDate) ?? maxFutureDate;
   const effectiveDateTooFar = Boolean(draft.start&&draft.start>endDateAfterMonths(todayDate,120));
   const endDateTooLong = Boolean(draft.termType !== 'Perpetual' && draft.start && draft.end && draft.end > endDateAfterMonths(draft.start, 120));
-  const isCustomDuration = customDuration || Boolean(draft.end && ![12, 24, 36].some(months => draft.start && draft.end === endDateAfterMonths(draft.start, months)));
-  const durationOptions = <div className="mt-2 flex min-h-11 flex-wrap items-center gap-2" role="group" aria-label="Set contract duration">{[12, 24, 36].map(months => { const matches = draft.start && draft.end === endDateAfterMonths(draft.start, months); return <button key={months} type="button" disabled={!draft.start} aria-pressed={!!matches} onClick={() => { setCustomDuration(false); update({ end: endDateAfterMonths(draft.start, months) }); }} className={`rounded-full border px-3 py-1 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${matches ? 'border-foreground bg-foreground text-background' : 'text-muted-foreground hover:bg-muted'}`}>{months} months</button>; })}<button type="button" aria-pressed={isCustomDuration} onClick={() => { setCustomDuration(true); if (!draft.end && draft.start) update({ end: endDateAfterMonths(draft.start, 12) }); }} className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm font-medium ${isCustomDuration ? 'border-foreground bg-foreground text-background' : 'text-muted-foreground hover:bg-muted'}`}><Pencil className="size-3"/>Custom</button></div>;
+  const matchingDuration = [12, 24, 36].find(months => draft.start && draft.end === endDateAfterMonths(draft.start, months));
+  const isCustomDuration = customDuration || Boolean(draft.end && draft.start && !matchingDuration);
+  const durationPillValue = isCustomDuration ? 'custom' : (matchingDuration ?? selectedDurationMonths)?.toString() ?? '';
+  const durationOptions = <PillFilterGroup ariaLabel="Set contract duration" size="small" className="mt-2 min-h-10 items-start" value={durationPillValue} options={[{value:'12',label:'12 months'},{value:'24',label:'24 months'},{value:'36',label:'36 months'},{value:'custom',label:'Custom',icon:<Pencil className="size-3"/>}]} onValueChange={selected=>{if(selected==='custom'){setCustomDuration(true);setSelectedDurationMonths(null);if(!draft.end&&draft.start)update({end:endDateAfterMonths(draft.start,12)});}else{const months=Number(selected);setCustomDuration(false);setSelectedDurationMonths(months);update({end:draft.start?endDateAfterMonths(draft.start,months):''});}}}/>;
   const dateRangeValid = Boolean(draft.start && draft.start<=maxFutureDate && (draft.termType === 'Perpetual' || draft.end && draft.end > draft.start && draft.end <= endDateLimit) && (!draft.requiredSignatureDate || draft.requiredSignatureDate <= draft.start));
   const stepDone: Record<StepId, boolean> = {
-    type: !!draft.title.trim() && (draft.sapOutlineAgreement === false || !!draft.supplier) && (draft.sapOutlineAgreement !== false || !!draft.parentSupplier) && (!isNoContract || !!draft.businessNeed?.trim()) && legalEntityValues.length > 0 && !!draft.owner && !!draft.category && !!draft.subcategory && !!draft.zone && dateRangeValid && (!['SOW', 'Amendment'].includes(type) || !!draft.parentId),
+    type: !!draft.title.trim() && ((draft.sapOutlineAgreement??true) ? !!draft.supplier : !!draft.parentSupplier) && !!draft.businessNeed?.trim() && Boolean(draft.businessOwners?.length || (draft.businessOwnerName && draft.businessOwnerEmail)) && legalEntityValues.length > 0 && !!draft.owner && !!draft.category && !!draft.subcategory && !!draft.zone && dateRangeValid && (!['SOW', 'Amendment'].includes(type) || !!draft.parentId),
     terms: dateRangeValid && (!commercial || Number(draft.value) >= 0),
-    clauses: !!draft.paymentDays.trim(),
+    clauses: allClausesReviewed && (!commercial || (Boolean(draft.spendReviewed) && (Number(draft.value.replace(/,/g,'')) <= 0 || Boolean(draft.valueBasis)) && !!draft.paymentDays.trim() && Boolean(draft.paymentTermMethod) && Boolean(draft.paymentRunFrequency))),
     legal: !legalReviewRequired || legalOk || Boolean(draft.legalPreReviewSkipped),
-    review: (supplierReviewSkipped || Boolean(draft.supplierReviewSkipped) || Boolean(draft.supplierPreReviewApproved) || negotiations.find(item=>item.id===draft.id)?.status === 'Agreed') && (!legalReviewRequired || legalOk || Boolean(draft.legalPreReviewSkipped) || Boolean(draft.legalPreReviewNotRequired)),
+    review: (supplierReviewSkipped || Boolean(draft.supplierReviewSkipped) || Boolean(draft.supplierPreReviewApproved) || negotiations.find(item=>item.id===draft.id)?.status === 'Agreed') && (!draft.businessOwnerReviewSelected || Boolean(draft.businessOwnerReviewCompleted) || Boolean(draft.supplierReviewers?.some(person=>person.role==='Business owner'&&person.status==='Submitted'))),
     supporting: Boolean(draft.supportingDocuments?.some(document=>document.category==='Project Evidence'||document.category==='Negotiation deck')),
+    compliance: !complianceTaskApplicable || applicableComplianceQuestions.every(question=>Boolean(effectiveComplianceAnswer(question.id))),
+    risk: !riskTaskApplicable || RISK_MANAGEMENT_QUESTIONS.every((_,index)=>Boolean(effectiveRiskAnswer(index))),
     approvals: false,
   };
   const currentApproval = approvals.find(record => record.id === draft.id && !record.workflowWithdrawal);
+  const dagRoute = resolveDagApprovalRoles({category:draft.category??'',subcategory:draft.subcategory??'',zone:draft.zone??'',country:draft.country??'',collaborationModel:draft.collaborationModel??'',valueUsd:dagSpendUsd,paymentDays:draft.paymentDays,contractEntity:[...(draft.legalEntities??[]),draft.entity].filter(Boolean).join(', '),hierarchicalType:type==='MSA'?'Master Agreement':type,templateAnswers:draft.templateQuestionAnswers??templateAnswers,approvalQuestions:{dataPrivacy:effectiveComplianceAnswer('data-privacy-relevant'), 'touch-point-vendor':effectiveComplianceAnswer('touch-point-vendor'), 'agro-annual-pricing-policy':effectiveComplianceAnswer('agro-annual-pricing-policy')}});
+  const paymentExceptionApplies=dagRoute.ruleIds.includes('Payment term exception (VP Procurement)');
+  const requiredDagStages = dagRoute.stages.map(stage=>({...stage,roles:stage.roles.filter(role=>!isNoContract||!role.toLocaleLowerCase().includes('legal'))})).filter(stage=>stage.roles.length>0);
+  const requiredDagRoles = [...new Set(requiredDagStages.flatMap(stage=>stage.roles))];
+  const firstDagApprovalStep = requiredDagStages[0]?.step;
   const dagApproverScope = `${(draft.category || 'uncategorized').trim().toLowerCase()}::${(draft.zone || 'unassigned').trim().toLowerCase()}`;
   const scopedDagApprovers = [...(dagApproverDirectory[dagApproverScope] ?? []).filter(person=>person.role!=='Legal'||person.email!==''), DEFAULT_DAG_LEGAL_APPROVER];
   const platformDagApprovers = [...new Map([...PLATFORM_APPROVER_USERS,...invitedPlatformUsers,...scopedDagApprovers].map(person=>[person.email.toLowerCase(),{name:person.name,email:person.email}])).values()];
@@ -915,38 +1319,85 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
     setBusinessOwner({name,email},inviteToComment);return true;
   }
   const selectedDagPeople = scopedDagApprovers.filter(person=>selectedDagApprovers.includes(dagApproverKey(person)));
-  const missingDagRoles = (isNoContract ? ['Procurement','Finance','Business owner'] as const : ['Procurement','Finance','Business owner','Legal'] as const).filter(role=>!selectedDagPeople.some(person=>person.role===role));
+  const missingDagRoles = requiredDagRoles.filter(role=>!selectedDagPeople.some(person=>person.role===role));
   const currentPacket = signaturePackets.filter(packet=>packet.contractId===draft.id&&packet.status!=='Voided').at(-1);
   const approvalTaskDone = Boolean(currentApproval && ['Approved','Ready for signature'].includes(currentApproval.status) && currentApproval.reviewers.length > 0 && currentApproval.reviewers.every(reviewer=>reviewer.status==='Approved') && (currentApproval.approvalOnly || currentPacket?.status==='Executed'));
   stepDone.approvals = approvalTaskDone;
+  const missingLegalQuestionIds: string[] = templateQuestions.filter(question=>question.required&&questionVisible(question)&&!templateAnswers[question.id]?.trim()).map(question=>question.id);
+  const missingComplianceQuestionIds: string[] = applicableComplianceQuestions.filter(question=>!effectiveComplianceAnswer(question.id)).map(question=>question.id);
+  const missingRiskQuestionIndexes = RISK_MANAGEMENT_QUESTIONS.map((_,index)=>index).filter(index=>!effectiveRiskAnswer(index));
   const allDagRequirements = [
     { id:'name', label:'Contract name', step:'type' as StepId, missing:!draft.title.trim()||draft.title.trim().toLowerCase()==='new contract' },
     ...(type==='NDA'?[{id:'nda-direction',label:'NDA disclosure direction',step:'type' as StepId,missing:!draft.ndaDirection}]:[]),
     ...(draft.otherGoverningLaw?[{id:'other-law',label:'Other governing law',step:'type' as StepId,missing:!draft.law.trim()||draft.law==='Other'}]:[]),
-    { id:'supplier', label:'Supplier', step:'type' as StepId, missing:!draft.supplier },
-    ...(draft.sapOutlineAgreement === false ? [{ id:'parent-supplier', label:'Parent supplier / group', step:'type' as StepId, missing:!draft.parentSupplier }] : []),
+    ...((draft.sapOutlineAgreement??true) ? [{ id:'supplier', label:'Supplier', step:'type' as StepId, missing:!draft.supplier }] : [{ id:'parent-supplier', label:'Parent supplier / group', step:'type' as StepId, missing:!draft.parentSupplier }]),
     { id:'category', label:'Category and subcategory', step:'type' as StepId, missing:!draft.category||!draft.subcategory },
     { id:'zone', label:'Zone', step:'type' as StepId, missing:!draft.zone },
+    { id:'collaboration-model', label:'Collaboration Model', step:'type' as StepId, missing:!draft.collaborationModel },
     { id:'entity', label:'Buyer legal entity', step:'type' as StepId, missing:!(draft.legalEntities?.length ?? (draft.entity?1:0)) },
     { id:'term', label:'Effective and end dates', step:'type' as StepId, missing:!dateRangeValid },
     ...(commercial ? [
       { id:'value', label:'Review Contract Spend', step:(isNoContract?'terms':'clauses') as StepId, missing:!draft.spendReviewed },
-      { id:'payment', label:'Payment term', step:(isNoContract?'terms':'clauses') as StepId, missing:!draft.paymentDays.trim()||!Number.isInteger(Number(draft.paymentDays))||Number(draft.paymentDays)<1 },
+      ...(Number(draft.value.replace(/,/g,''))>0?[{id:'value-basis',label:'Annual or total contract value',step:(isNoContract?'terms':'clauses') as StepId,missing:!draft.valueBasis}]:[]),
+      { id:'payment', label:'Payment term', step:(isNoContract?'terms':'clauses') as StepId, missing:!draft.paymentDays.trim()||!Number.isInteger(Number(draft.paymentDays))||Number(draft.paymentDays)<0||Number(draft.paymentDays)===0&&!paymentExceptionApplies },
       { id:'payment-basis', label:'Payment due date basis', step:(isNoContract?'terms':'clauses') as StepId, missing:!draft.paymentTermMethod },
       { id:'payment-run', label:'Payment run frequency', step:(isNoContract?'terms':'clauses') as StepId, missing:!draft.paymentRunFrequency },
     ] : []),
     ...(draft.requiredSignatureDate && draft.start && draft.requiredSignatureDate > draft.start ? [{id:'signature-date',label:'Required signature date',step:'type' as StepId,missing:true}] : []),
     ...(['SOW','Amendment'].includes(type)?[{id:'parent',label:'Parent agreement',step:'type' as StepId,missing:!draft.parentId}]:[]),
-    ...(isNoContract?[{id:'business-need',label:'Project or deal purpose',step:'type' as StepId,missing:!draft.businessNeed?.trim()}]:[]),
-    ...templateQuestions.filter(q=>q.required&&questionVisible(q)).map(q=>({id:`question-${q.id}`,label:q.label,step:'type' as StepId,missing:!templateAnswers[q.id]?.trim()})),
+    {id:'business-need',label:'Business purpose',step:'type' as StepId,missing:!draft.businessNeed?.trim()},
+    {id:'business-owner',label:'Business owner',step:'type' as StepId,missing:!(draft.businessOwners?.length || draft.businessOwnerName&&draft.businessOwnerEmail)},
+    ...(templateQuestions.some(question=>question.required&&questionVisible(question))?[{id:'legal-questions',label:'Legal questions',step:'type' as StepId,missing:missingLegalQuestionIds.length>0}]:[]),
+    ...(complianceTaskApplicable&&applicableComplianceQuestions.length?[{id:'compliance-questions',label:'Compliance questions',step:'compliance' as StepId,missing:missingComplianceQuestionIds.length>0}]:[]),
+    ...(riskTaskApplicable&&RISK_MANAGEMENT_QUESTIONS.length?[{id:'risk-questions',label:'Risk Assessment Questions',step:'risk' as StepId,missing:missingRiskQuestionIndexes.length>0}]:[]),
     { id:'project-evidence', label:'Project Evidence', step:'supporting' as StepId, missing:!draft.supportingDocuments?.some(document=>document.category==='Project Evidence'||document.category==='Negotiation deck') },
   ];
   const requestApprovalRequirements = allDagRequirements.filter(requirement=>requirement.missing);
   const missingDagDetails = requestApprovalRequirements.filter(requirement=>requirement.id!=='project-evidence');
   const dagEvidenceReady = !requestApprovalRequirements.some(requirement=>requirement.id==='project-evidence');
   const dagReadyRequirements = allDagRequirements.length - requestApprovalRequirements.length;
-  const dagFieldError = (id:string) => dagValidationAttempted&&requestApprovalRequirements.some(requirement=>requirement.id===id) ? 'rounded-sm bg-unfavorable-soft/40 outline outline-1 outline-unfavorable/70 outline-offset-2' : '';
-  const focusDagRequirement=(requirement:{id:string;step:StepId})=>{goToStep(requirement.step);if(['clauses','terms'].includes(requirement.step)&&['value','payment','payment-basis','payment-run'].includes(requirement.id)){const id=requirement.id==='value'?'committed-value':'payment-terms';if(requirement.step==='clauses'){setFocusClause(id);setEditingClause(id);}}window.setTimeout(()=>{const selector=requirement.id==='other-law'?'[aria-label="Other governing law"]':requirement.id==='nda-direction'?'[data-dag-field="nda-direction"] button':requirement.id==='value'?'input[aria-label="Contract Spend"]':requirement.id==='payment-basis'?'[data-payment-term-method="Net"]':requirement.id==='payment-run'?'[data-payment-run-trigger]':`[data-dag-field="${requirement.id}"] input`;const target=document.querySelector<HTMLElement>(selector);target?.scrollIntoView({behavior:'smooth',block:'center'});target?.focus();},160);};
+  const dagFieldError = (id:string) => {
+    const missing = requestApprovalRequirements.some(requirement=>requirement.id===id)
+      || (id.startsWith('question-')&&missingLegalQuestionIds.includes(id.slice(9)))
+      || (id.startsWith('compliance-')&&missingComplianceQuestionIds.includes(id.slice(11)))
+      || (id.startsWith('risk-')&&missingRiskQuestionIndexes.includes(Number(id.slice(5))-1));
+    return dagValidationAttempted&&missing ? 'rounded-sm bg-unfavorable-soft/40 outline outline-1 outline-unfavorable/70 outline-offset-2' : '';
+  };
+  const focusDagRequirement=(requirement:{id:string;step:StepId})=>{
+    goToStep(requirement.step);
+    if(['clauses','terms'].includes(requirement.step)&&['value','value-basis','payment','payment-basis','payment-run'].includes(requirement.id)){
+      const clauseId=requirement.id.startsWith('value')?'committed-value':'payment-terms';
+      if(requirement.step==='clauses'){setFocusClause(clauseId);setEditingClause(clauseId);}
+    }
+    window.setTimeout(()=>{
+      let selector:string;
+      if(requirement.id==='legal-questions'){
+        const firstMissing=missingLegalQuestionIds[0];
+        selector=firstMissing?`[data-dag-field="question-${firstMissing}"]`:'[data-form-section="legal-template-questions"]';
+      }else if(requirement.id==='compliance-questions'){
+        const firstMissing=missingComplianceQuestionIds[0];
+        selector=firstMissing?`[data-compliance-question="${firstMissing}"] button`:'[data-form-section="compliance-questions"]';
+      }else if(requirement.id==='risk-questions'){
+        const firstMissing=missingRiskQuestionIndexes[0];
+        selector=firstMissing!==undefined?`[data-risk-question="risk-${firstMissing+1}"] button`:'[data-form-section="risk-questions"]';
+      }else if(requirement.id==='other-law')selector='[aria-label="Other governing law"]';
+      else if(requirement.id==='nda-direction')selector='[data-dag-field="nda-direction"] button';
+      else if(requirement.id==='parent-supplier')selector='[data-dag-field="parent-supplier"] button';
+      else if(requirement.id==='supplier')selector='[data-dag-field="supplier"] button';
+      else if(requirement.id==='business-owner')selector='[data-dag-field="business-owner"] button';
+      else if(requirement.id==='business-need')selector='[data-dag-field="business-need"] textarea';
+      else if(requirement.id==='value')selector='input[aria-label="Contract Spend"]';
+      else if(requirement.id==='value-basis')selector='[data-value-basis="Annual value"]';
+      else if(requirement.id==='collaboration-model')selector='[data-collaboration-model]';
+      else if(requirement.id==='payment-basis')selector='[data-payment-term-method="Net"]';
+      else if(requirement.id==='payment-run')selector='[data-payment-run-trigger]';
+      else if(requirement.id==='project-evidence')selector='[data-form-section="supporting-documents"]';
+      else selector=`[data-dag-field="${requirement.id}"] input`;
+      const target=document.querySelector<HTMLElement>(selector);
+      target?.scrollIntoView({behavior:'smooth',block:'center'});
+      target?.focus();
+    },160);
+  };
   const notProvidedYet = 'Not provided yet';
   const requestFieldValue = (value:string|number|null|undefined, empty=notProvidedYet) => String(value??'').trim() || empty;
   const requestPricingRows = draft.pricingVolume?.rows.map(row=>row.map((cell,index)=>`${draft.pricingVolume?.columns[index]?.label??`Column ${index+1}`}: ${requestFieldValue(cell)}`).join(' · ')).filter(row=>row.split(' · ').some(cell=>!cell.endsWith(`: ${notProvidedYet}`))) ?? [];
@@ -960,23 +1411,22 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
     {section:'Contract setup',label:'Subcategory',value:requestFieldValue(draft.subcategory)},
     {section:'Contract setup',label:'Zone',value:requestFieldValue(draft.zone)},
     {section:'Contract setup',label:'Country (optional)',value:requestFieldValue(draft.country)},
+    {section:'Contract setup',label:'Collaboration Model',value:requestFieldValue(draft.collaborationModel)},
     {section:'Contract setup',label:'Buyer legal entities',value:requestFieldValue(draft.legalEntities?.join(', ')||draft.entity)},
     {section:'Contract setup',label:'Contract owner',value:requestFieldValue(draft.owner)},
     {section:'Contract setup',label:'Additional editors (optional)',value:requestFieldValue(draft.contractEditors?.join(', '))},
-    {section:'Contract setup',label:'Cost center',value:requestFieldValue(draft.costCenter)},
     {section:'Contract setup',label:'Parent agreement',value:requiresParentAgreement?requestFieldValue(draft.parentId):'Not applicable'},
     {section:'Contract setup',label:'Parent supplier / group (optional)',value:requestFieldValue(draft.parentSupplier)},
     {section:'Contract setup',label:'Effective date',value:requestFieldValue(draft.start)},
     {section:'Contract setup',label:'End date',value:requestFieldValue(draft.end)},
     {section:'Contract setup',label:'Required signature date (optional)',value:requestFieldValue(draft.requiredSignatureDate)},
-    {section:'Contract setup',label:'Source event reference (optional)',value:requestFieldValue(draft.sourcingEvent)},
     {section:'Contract setup',label:'Document source',value:draft.origin==='No contract'?'No contract':draft.origin==='Supplier paper'?'Supplier paper':'Our paper'},
-    {section:'Contract setup',label:'Business need (optional)',value:requestFieldValue(draft.businessNeed)},
-    {section:'Contract setup',label:'Business owner (optional)',value:businessOwnerEntries.length?businessOwnerEntries.map(owner=>`${owner.name}${owner.email?` · ${owner.email}`:''}`).join(', '):notProvidedYet},
+    {section:'Contract setup',label:'Why does the business need this agreement?',value:requestFieldValue(draft.businessNeed)},
+    {section:'Contract setup',label:'Business owner',value:businessOwnerEntries.length?businessOwnerEntries.map(owner=>`${owner.name}${owner.email?` · ${owner.email}`:''}`).join(', '):notProvidedYet},
     {section:'Supporting documents',label:'Project Evidence',value:requestFieldValue(draft.supportingDocuments?.filter(file=>file.category==='Project Evidence'||file.category==='Negotiation deck').map(file=>file.name).join(', '))},
     {section:'Supporting documents',label:'Other supporting documents',value:requestSupportingFiles},
     ...(templateApplies?templateQuestions.filter(question=>questionVisible(question)).map(question=>({section:'Contract setup',label:question.label,value:requestFieldValue(templateAnswers[question.id])})):[]),
-    {section:'Commercial terms',label:'Contract Spend',value:commercial?(Number(draft.value)>0?`${currency} ${fmtAmount(draft.value)}`:'No Contract Spend'):'Not applicable'},
+    {section:'Commercial terms',label:'Contract Spend',value:commercial?(Number(draft.value)>0?`${currency} ${fmtAmount(draft.value)} · ${valueBasisLabel||'basis not selected'} · ≈ USD ${fmtMoney(dagSpendUsd)}`:'No Contract Spend'):'Not applicable'},
     {section:'Commercial terms',label:'Payment run frequency',value:commercial?requestFieldValue(draft.paymentRunFrequency):'Not applicable'},
     {section:'Commercial terms',label:'Currency',value:commercial?requestFieldValue(currency):'Not applicable'},
     {section:'Commercial terms',label:'Payment structure',value:commercial?(draft.paymentTiers?.mode==='installments'?'Instalments':draft.paymentTiers?.mode==='early-payment'?'Early-payment discount':'Single term'):'Not applicable'},
@@ -1020,19 +1470,19 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
       ...recordBase,
       title:saved.title,
       supplier:saved.supplier,
-      value:Number(saved.value)||0,
+      value:saved.noCommittedValue?0:normalizeDagSpendToUsd(Number(String(saved.value).replace(/,/g,''))||0,saved.currency??'USD',saved.valueBasis,saved.start,saved.end),
       entity:(saved.legalEntities?.length?saved.legalEntities:[saved.entity]).join(', '),
       owner:saved.owner,
       status:'In review',
       reason:`Approval round withdrawn after material changes: ${detail}.`,
       version,
       phase,
-      ...(phase==='Request'?{requestSummary:summary,approvalBasis:{origin:saved.origin,supplier:saved.supplier,value:Number(saved.value)>0?saved.value:'',start:saved.start,end:saved.end,category:saved.category??'',subcategory:saved.subcategory??'',zone:saved.zone??'',paymentDays:saved.paymentDays,...(saved.paymentRunFrequency?{paymentRunFrequency:saved.paymentRunFrequency}:{}),...(saved.supplierToBeSelected!==undefined?{supplierToBeSelected:saved.supplierToBeSelected}:{}),businessNeed:saved.businessNeed??'',noCommittedValue:Number(saved.value)<=0}}:{}),
+      ...(phase==='Request'?{requestSummary:summary,approvalBasis:dagApprovalBasis(saved)}:{}),
       ...(phase==='Request'?{legalReleaseReady:false}:_oldLegalReleaseReady!==undefined?{legalReleaseReady:_oldLegalReleaseReady}:{}),
       ...(content?{content}:{}),
       supportingDocuments:saved.supportingDocuments??[],
       document,
-      reviewers:record.reviewers.map(reviewer=>({...reviewer,status:reviewer.role.startsWith('Legal')?'Waiting' as const:'Pending' as const,note:''})),
+      reviewers:record.reviewers.map(reviewer=>({...reviewer,status:'Pending' as const,note:reviewer.role.startsWith('Legal')?'Legal can review this version while supplier redlining remains open.':''})),
       completedAt:undefined,
       signers:[],
       submissions:[...record.submissions,{version,note:`New approval round after withdrawal · changed: ${detail}`,phase,...(phase==='Request'?{requestSummary:summary}:{}),document,...(content?{content}:{})}],
@@ -1040,7 +1490,7 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
     return approvalEvent(next,saved.owner,'DAG approval withdrawn',`Previous decisions withdrawn for v${version}. Changed: ${detail}.`);
   }
   function refreshApprovalWithoutReset(record: ApprovalRecord, saved: AuthoringDraft, baseline: AuthoringDraft): ApprovalRecord {
-    const supplierWasDeferred = record.phase==='Request' && !baseline.supplier && baseline.supplierToBeSelected && Boolean(saved.supplier);
+    const supplierWasDeferred = record.phase==='Request' && baseline.sapOutlineAgreement===false && !baseline.supplier && Boolean(saved.supplier) && baseline.parentSupplier===saved.parentSupplier;
     const phase = record.phase ?? 'Contract';
     const content = currentApprovalContent(record,saved);
     const {content:_oldContent,...recordBase}=record;
@@ -1048,21 +1498,21 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
       ...recordBase,
       title:saved.title,
       supplier:saved.supplier,
-      value:Number(saved.value)||0,
+      value:saved.noCommittedValue?0:normalizeDagSpendToUsd(Number(String(saved.value).replace(/,/g,''))||0,saved.currency??'USD',saved.valueBasis,saved.start,saved.end),
       entity:(saved.legalEntities?.length?saved.legalEntities:[saved.entity]).join(', '),
       owner:saved.owner,
-      ...(phase==='Request'?{requestSummary:currentApprovalRequestSummary(),approvalBasis:{...record.approvalBasis,origin:saved.origin,supplier:saved.supplier,value:Number(saved.value)>0?saved.value:'',start:saved.start,end:saved.end,category:saved.category??'',subcategory:saved.subcategory??'',zone:saved.zone??'',paymentDays:saved.paymentDays,...(saved.paymentRunFrequency?{paymentRunFrequency:saved.paymentRunFrequency}:{}),supplierToBeSelected:Boolean(saved.supplierToBeSelected),businessNeed:saved.businessNeed??'',noCommittedValue:Number(saved.value)<=0}}:{}),
+      ...(phase==='Request'?{requestSummary:currentApprovalRequestSummary(),approvalBasis:dagApprovalBasis(saved)}:{}),
       ...(content?{content}:{}),
       supportingDocuments:saved.supportingDocuments??[],
     };
-    return approvalEvent(updated,saved.owner,supplierWasDeferred?'Supplier selected · early DAG approvals retained':'Request details updated · DAG approvals retained',supplierWasDeferred?'The request started with supplier selection in progress; project and spend approvals remain valid.':'No DAG reset criteria changed; existing approval decisions remain in place.');
+    return approvalEvent(updated,saved.owner,supplierWasDeferred?'Supplier selected within the approved parent group':'Request details updated · DAG approvals retained',supplierWasDeferred?'The DAG approved the parent supplier group, so selecting a supplier within that group does not change the approved project or spend.':'No DAG reset criteria changed; existing approval decisions remain in place.');
   }
   const validationDestination: StepId = errors.some(error => /scope|clause/i.test(error)) ? 'clauses' : errors.some(error => /date|value|payment|committed/i.test(error)) ? 'terms' : 'type';
   const validationDestinationTitle = validationDestination === 'terms' || validationDestination === 'clauses' ? (isNoContract ? 'Spend & timing' : 'Clauses') : isNoContract ? 'Project details' : 'Contract setup';
   const validationSummary = (audience: 'Legal' | 'supplier' | 'DAG') => errors.length > 0 && <div role="alert" aria-live="assertive" className="space-y-3 rounded-md border border-unfavorable/30 bg-unfavorable-soft p-4 text-sm">
     <div><p className="font-semibold">{audience === 'Legal' ? 'This draft is not ready to send to Legal.' : audience === 'supplier' ? 'This draft is not ready to send to the supplier.' : 'The DAG packet is not ready to submit.'}</p><p className="mt-1 text-muted-foreground">{audience === 'Legal' ? 'Review the items below, then send the email again.' : audience === 'supplier' ? 'Fix these details or choose a supplier contact, then try again.' : 'Add the required Project Evidence before submitting.'}</p></div>
     <ul className="list-disc space-y-1 pl-5">{errors.map(error => {const fieldId=/supplier contact|contact|email/i.test(error)?'supplier-review':/supplier/i.test(error)?'supplier':/legal entit/i.test(error)?'entity':/category/i.test(error)?'category':/zone/i.test(error)?'zone':/payment/i.test(error)?'payment':/date|term/i.test(error)?'term':/title|name/i.test(error)?'name':/contract spend/i.test(error)?'value':undefined;return <li key={error}>{fieldId?<button type="button" className="text-left underline decoration-dotted underline-offset-2 hover:text-foreground" onClick={()=>{if(fieldId==='supplier-review'){supplierContactsRef.current?.scrollIntoView({behavior:'smooth',block:'center'});return;}goToStep(fieldId==='value'||fieldId==='payment'?'clauses':'type');if(fieldId==='value'||fieldId==='payment'){const id=fieldId==='value'?'committed-value':'payment-terms';setFocusClause(id);setEditingClause(id);}window.setTimeout(()=>{const target=document.querySelector(`[data-dag-field="${fieldId}"]`);target?.scrollIntoView({behavior:'smooth',block:'center'});target?.querySelector<HTMLElement>('input,button,[role="combobox"]')?.focus();},100);}}>{error}</button>:error}</li>;})}</ul>
-    {audience !== 'DAG' && <Button type="button" size="sm" variant="outline" onClick={() => { if (audience === 'supplier' && errors.some(error => /contact|email/i.test(error))) supplierContactsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); else goToStep(validationDestination); setErrors([]); }}>{audience === 'supplier' && errors.some(error => /contact|email/i.test(error)) ? 'Review supplier contacts' : `Review ${validationDestinationTitle.toLowerCase()}`}</Button>}
+    {audience !== 'DAG' && <Button type="button" size="sm" variant="tertiary" onClick={() => { if (audience === 'supplier' && errors.some(error => /contact|email/i.test(error))) supplierContactsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); else goToStep(validationDestination); setErrors([]); }}>{audience === 'supplier' && errors.some(error => /contact|email/i.test(error)) ? 'Review supplier contacts' : `Review ${validationDestinationTitle.toLowerCase()}`}</Button>}
   </div>;
   function update(patch: Partial<AuthoringDraft>) {
     const ownerOnlyPatch = Object.keys(patch).length > 0 && Object.keys(patch).every(key => ['businessOwners','businessOwnerName','businessOwnerEmail','businessOwnerReviewSelected'].includes(key));
@@ -1074,12 +1524,37 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
       next.zone = country === 'Brazil' ? 'SAZ' : country === 'United States' ? 'NAZ' : country ? 'EUR' : '';
     }
     if (Object.hasOwn(patch, 'category') && !Object.hasOwn(patch, 'subcategory')) next.subcategory = '';
-    if (!titleEdited && !Object.hasOwn(patch, 'title') && ['supplier', 'templateId', 'start', 'end'].some(key => Object.hasOwn(patch, key))) {
-      next.title = makeContractName(next.supplier, TEMPLATES.find(t => t.id === next.templateId)?.type ?? 'MSA', next.start, next.end, next.zone);
+    if (!titleEdited && !Object.hasOwn(patch, 'title') && ['supplier', 'parentSupplier', 'sapOutlineAgreement', 'templateId', 'start', 'end', 'zone'].some(key => Object.hasOwn(patch, key))) {
+      next.title = makeContractName(next.supplier, TEMPLATES.find(t => t.id === next.templateId)?.type ?? 'MSA', next.start, next.end, next.zone, next.parentSupplier ?? '', next.sapOutlineAgreement === false);
     }
     setDraft(next);
     saveDraft(next);
     setFindings(null); setErrors([]); setSetupErrors([]);
+  }
+  function selectParentAgreement(parentId: string) {
+    if (!parentId) { update({ parentId: '' }); return; }
+    const saved = drafts.find(item => item.id === parentId);
+    const record = CONTRACTS.find(item => item.id === parentId);
+    const values: Partial<AuthoringDraft> | undefined = saved ?? (record ? {
+      supplier: record.supplier, parentSupplier: record.parentSupplier, entity: record.legalEntity,
+      legalEntities: record.legalEntities ?? [record.legalEntity], value: String(record.value), currency: record.currency,
+      paymentDays: String(record.paymentTerms), paymentTermMethod: record.paymentTermMethod, paymentRunFrequency: record.paymentRunFrequency,
+      valueBasis: record.dagValueBasis, start: record.start, end: record.end, law: record.law,
+      category: record.category, subcategory: record.subcategory, zone: record.zone, country: record.country,
+      collaborationModel: (record.collaborationModel ?? collaborationModelFor(record.country, record.subcategory)) as AuthoringDraft['collaborationModel'], businessNeed: record.businessNeed,
+      termType: record.termType, renewalTermMonths: record.renewalTermMonths,
+      terminationNoticeDays: String(record.terminationNoticeDays), origin: record.documentOrigin,
+    } : undefined);
+    const inherited: Partial<AuthoringDraft> = { parentId };
+    if (values) {
+      for (const key of ['supplier','parentSupplier','entity','legalEntities','value','currency','paymentDays','paymentTermMethod','paymentRunFrequency','valueBasis','start','end','law','category','subcategory','zone','country','collaborationModel','businessNeed','termType','renewalTermMonths','terminationNoticeDays','origin'] as const) {
+        const value = values[key];
+        if (value !== undefined && value !== '') Object.assign(inherited, { [key]: value });
+      }
+      if (!values.collaborationModel && values.country && values.subcategory) inherited.collaborationModel = collaborationModelFor(values.country, values.subcategory);
+      if (values.businessNeed) inherited.businessNeedManuallyEdited = true;
+    }
+    update(inherited);
   }
   function selectDocumentSource(origin: AuthoringDraft['origin']) {
     const files=draft.supportingDocuments??[];
@@ -1094,16 +1569,32 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
   function removeSupplierPaperFile() {
     update({sourceName:'',supportingDocuments:(draft.supportingDocuments??[]).filter(item=>!item.id.startsWith('supplier-paper-source-'))});
   }
-  function copyAgreement(id: string) {
+  function copyAgreement(id: string, relatedType?: ContractType, renewal = false) {
     const source = CONTRACTS.find(c => c.id === id); if (!source) return;
-    const template = TEMPLATES.find(t => t.type === source.type) ?? TEMPLATES[0];
-    const country = /Brazil/i.test(source.legalEntity) ? 'Brazil' : /Germany|Europe/i.test(source.legalEntity) ? 'Germany' : /United Kingdom|UK/i.test(source.legalEntity) ? 'United Kingdom' : /US|United States/i.test(source.legalEntity) ? 'United States' : '';
-    const zone = country === 'Brazil' ? 'SAZ' : country === 'United States' ? 'NAZ' : country ? 'EUR' : '';
-    const title = makeContractName(source.supplier, source.type, source.start, source.end, zone);
+    const selectedType = relatedType ?? source.type;
+    const contractType = selectedType ?? source.type;
+    const isRelated = relatedType !== undefined || renewal;
+    const template = TEMPLATES.find(t => t.type === contractType) ?? TEMPLATES[0];
+    const country = source.country || (/Brazil/i.test(source.legalEntity) ? 'Brazil' : /Germany|Europe/i.test(source.legalEntity) ? 'Germany' : /United Kingdom|UK/i.test(source.legalEntity) ? 'United Kingdom' : /US|United States/i.test(source.legalEntity) ? 'USA' : /Switzerland/i.test(source.legalEntity) ? 'Switzerland' : /Belgium/i.test(source.legalEntity) ? 'Belgium' : '');
+    const zone = source.zone || (country === 'Brazil' ? 'SAZ' : country === 'USA' || country === 'United States' ? 'NAZ' : country ? 'EUR' : '');
+    const addMonths = (value: string, months: number) => {
+      if (!value) return value;
+      const parts = value.split('-').map(Number);
+      const year = parts[0] ?? 1970;
+      const month = parts[1] ?? 1;
+      const day = parts[2] ?? 1;
+      const target = new Date(Date.UTC(year, month - 1 + months, 1));
+      const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+      target.setUTCDate(Math.min(day, lastDay));
+      return target.toISOString().slice(0, 10);
+    };
+    const end = renewal ? addMonths(source.end, source.renewalTermMonths || 12) : source.end;
+    const supplier = source.supplier || (source.parentSupplier ? '' : '');
+    const title = isRelated ? makeContractName(supplier, contractType, source.start, end, source.zone || zone, source.parentSupplier ?? '', !source.supplier && Boolean(source.parentSupplier)) : `${source.title} (Copy)`;
     setTitleEdited(false);
-    update({ templateId: template?.id ?? 'T-MSA', supplier: source.supplier, entity: source.legalEntity, legalEntities: [source.legalEntity], parentId: source.parentId ?? '', title, value: String(source.value), currency: source.currency, start: source.start, end: source.end, law: source.law, category: source.category, subcategory: source.subcategory, country, zone, businessUnit: source.businessUnit, costCenter: source.costCenter, sourcingEvent: source.sourcingEvent, clauses: draftTemplateClauses(source.type, approvedLibrary), sourceName: '', origin: 'Buyer template' });
+    update({ templateId: template?.id ?? 'T-MSA', supplier: source.supplier, parentSupplier: source.parentSupplier ?? '', sapOutlineAgreement: source.supplier ? true : false, entity: source.legalEntity, legalEntities: source.legalEntities ?? [source.legalEntity], parentId: isRelated ? source.id : source.parentId ?? '', title, value: String(source.value), valueBasis: source.dagValueBasis, paymentDays: String(source.paymentTerms), paymentTermMethod: source.paymentTermMethod, paymentRunFrequency: source.paymentRunFrequency, currency: source.currency, start: source.start, end, law: source.law, category: source.category, subcategory: source.subcategory, country: source.country || country, zone: source.zone || zone, collaborationModel: (source.collaborationModel ?? collaborationModelFor(country, source.subcategory)) as AuthoringDraft['collaborationModel'], businessUnit: source.businessUnit, costCenter: source.costCenter, sourcingEvent: source.sourcingEvent, businessNeed: source.businessNeed ?? '', businessNeedManuallyEdited: Boolean(source.businessNeed), termType: source.termType, renewalTermMonths: source.renewalTermMonths || 12, terminationNoticeDays: String(source.terminationNoticeDays), clauses: draftTemplateClauses(contractType, approvedLibrary), sourceName: '', origin: source.documentOrigin });
     setSetupErrors([]);
-    toast.success('Agreement details copied. Review them before continuing.');
+    toast.success(renewal ? 'Renewal draft created with the extended end date.' : `Linked ${contractType} draft created. Review the copied details before continuing.`);
   }
   async function readAgreementFile(file: File) {
     setExtracting(true);
@@ -1114,7 +1605,7 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
       const template = TEMPLATES.find(t => t.type.toLowerCase() === terms.type.toLowerCase());
       const supplier = SUPPLIERS.find(name => name.toLowerCase() === terms.supplier.toLowerCase()) ?? '';
       const next = { ...draft, sourceName: file.name, supplier: supplier || draft.supplier, templateId: template?.id ?? draft.templateId, value: terms.value || draft.value, start: terms.start || draft.start, end: terms.end || draft.end, law: terms.law || draft.law, paymentDays: terms.paymentDays || draft.paymentDays, clauses: template ? draftTemplateClauses(template.type, approvedLibrary) : draft.clauses, status: 'Draft' as const };
-      next.title = titleEdited && terms.title ? terms.title : makeContractName(next.supplier, TEMPLATES.find(t => t.id === next.templateId)?.type ?? 'MSA', next.start, next.end, next.zone);
+      next.title = titleEdited && terms.title ? terms.title : makeContractName(next.supplier, TEMPLATES.find(t => t.id === next.templateId)?.type ?? 'MSA', next.start, next.end, next.zone, next.parentSupplier ?? '', next.sapOutlineAgreement === false);
       setDraft(next);saveDraft(next);
       setTitleEdited(false);
       setSetupErrors([]);
@@ -1128,6 +1619,7 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
     const starter = consumeContractCreation();
     if (!starter) return;
     if (starter.kind === 'copy') copyAgreement(starter.contractId);
+    else if (starter.kind === 'related') copyAgreement(starter.contractId, starter.contractType, starter.renewal);
     else void readAgreementFile(starter.file);
   }, []);
   function addNewClause() {
@@ -1143,7 +1635,7 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
     const contractType=TEMPLATES.find(template=>template.id===draft.templateId)?.type??'MSA';
     saveClause(personalClause(id,me,name,clausePlainText(newClauseText),contractType,{family:newClauseFamily,categoryScope:clauseScopeFromSelection(newClauseCategorySelection)}));
     setClauseInsertAt(null); setNewClauseName(''); setNewClauseText(''); setClauseCreateOpen(false);
-    setFocusClause(id); setEditingClause(id);
+    focusAddedClause(id);
     toast.success(`${name} added to the contract and Buyer clauses`);
   }
   function updateRebateTerms(rebateTerms:NonNullable<AuthoringDraft['rebateTerms']>|undefined) {
@@ -1153,18 +1645,97 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
     }
     update({rebateTerms,clauses});
   }
+  function updateRebateClauseText(text:string) {
+    const existing=draft.clauses.find(clause=>clause.id==='commercial-rebate');
+    const clause:DraftClause=existing?{...existing,text,position:'Custom'}:{id:'commercial-rebate',name:'Rebate',text,position:'Custom',comments:[]};
+    update({clauses:existing?draft.clauses.map(item=>item.id===clause.id?clause:item):[...draft.clauses,clause]});
+  }
+  function addComplianceClause(id:string) {
+    const source=COMPLIANCE_CLAUSE_TEMPLATES[id];
+    if(!source||draft.clauses.some(clause=>clause.id===`compliance-${id}`))return;
+    const clause:DraftClause={id:`compliance-${id}`,name:source.name,text:source.text,position:'Custom',comments:[],schedule:3};
+    update({clauses:[...draft.clauses,clause]});
+    focusAddedClause(clause.id);
+    toast.success(`${source.name} clause added`);
+  }
+  function runClauseQuickAction(id:string) {
+    if(id==='rebate') { updateRebateTerms({rate:'',threshold:'',frequency:'quarterly'});focusAddedClause('rebate-terms');return; }
+    if(id==='pricing-table') { update({pricingVolume:{columns:[{id:'item',label:'Item'},{id:'price',label:'Unit price'},{id:'volume',label:'Volume'}],rows:[['','','']]}});focusAddedClause('pricing-table');return; }
+    addComplianceClause(id);
+  }
+  function removeClauseOption(clause:LibraryClause) {
+    const systemActionId=clause.id.startsWith('system:')?clause.id.slice('system:'.length):'';
+    if(systemActionId==='pricing-table'){setPendingOptionalRemoval('pricing-table');return;}
+    if(systemActionId==='rebate'){setPendingOptionalRemoval('rebate');return;}
+    const draftClause=draft.clauses.find(item=>systemActionId?item.id===`compliance-${systemActionId}`:item.id===clause.id);
+    if(draftClause)setPendingClauseRemoval(draftClause);
+  }
+  function focusAddedClause(id:string) {
+    setCoreTermsInitiallyOpen(false);
+    setFocusClause(id);
+    setEditingClause(id);
+    setPendingPreviewScrollId(id);
+  }
   function applyFromLibrary(c: LibraryClause, text: string, position: 'Standard' | 'Fallback', insertionIndex = clauseInsertAt ?? draft.clauses.length, schedule: 1 | 2 | 3 = 2) {
     if (draft.clauses.some(d => d.id === c.id)) editClause(c.id, { text, position, schedule });
     else {
       const index = Math.max(0, Math.min(insertionIndex, draft.clauses.length));
       update({ clauses: [...draft.clauses.slice(0, index), { id: c.id, name: c.name, text, position, comments: [], schedule }, ...draft.clauses.slice(index)] });
     }
-    setClauseInsertAt(null); setFocusClause(c.id); if (step === 'clauses') setEditingClause(c.id);
+    setClauseInsertAt(null); if (step === 'clauses') focusAddedClause(c.id);
     toast.success(`${c.name} · ${position} wording from library`);
   }
-  function startCreatingClause(index:number, schedule:1 | 2 | 3 = 2) { const categorySelection=draft.category?(draft.subcategory?[`item:${draft.category}:${draft.subcategory}`]:[`group:${draft.category}`]):[];setClauseInsertAt(index);setNewClauseSchedule(schedule);setNewClauseName('');setNewClauseText('');setNewClauseFamily(schedule===3?'Commercial':'Legal');setNewClauseCategorySelection(categorySelection);setClauseCreateOpen(true); }
-  function startCustomRebateClause() { startCreatingClause(draft.clauses.length,3);setNewClauseName('Custom rebate');setNewClauseText('The Supplier will provide a [rebate percentage]% rebate on eligible purchases above [spend threshold] during each [quarterly, annual, or contract-term] period. The rebate will be calculated against eligible spend and reconciled at the end of each period.');setNewClauseFamily('Commercial'); }
+  function startCreatingClause(index:number, schedule:1 | 2 | 3 = 2) {
+    const categorySelection=draft.category
+      ? draft.subcategory
+        ? CONTRACT_CATEGORY_GROUPS.flatMap(group=>group.items.flatMap(category=>(category.children??[]).filter(item=>item.id===`${draft.category}::${draft.subcategory}`).map(item=>`item:${group.id}:${item.id}`)))
+        : CONTRACT_CATEGORY_GROUPS.flatMap(group=>group.items.filter(category=>category.id===draft.category).map(category=>`item:${group.id}:${category.id}`))
+      : [];
+    setClauseInsertAt(index);setNewClauseSchedule(schedule);setNewClauseName('');setNewClauseText('');setNewClauseFamily(schedule===3?'Commercial':'Legal');setNewClauseCategorySelection(categorySelection);setClauseCreateOpen(true);
+  }
+  const supplierCreationCandidates=supplierCreationKind==='supplier'?directorySupplierOptions.map(profile=>profile.name):directoryParentOptions;
+  const supplierCreationDuplicates=supplierCreationKind?similarSupplierNames(supplierCreation.name,supplierCreationCandidates):[];
+  const supplierCreationExactMatch=supplierCreationCandidates.some(name=>name.trim().toLocaleLowerCase()===supplierCreation.name.trim().toLocaleLowerCase());
+  const supplierCreationCategory=categoryFromTreeSelection(supplierCreation.categorySelection);
+  const supplierCreationZone=zoneFromTreeSelection(supplierCreation.zoneSelection);
+  const supplierCoverageOtherSelected=supplierCreation.coverageSelection.includes('group:OTHER');
+  const supplierCreationSelectedSuppliers=directorySupplierOptions.filter(profile=>supplierCreation.supplierNames.includes(profile.name));
+  const inheritedSupplierContacts=supplierCreationSelectedSuppliers.filter(profile=>profile.email).map(profile=>({value:profile.email,label:`${profile.contact || profile.name} · ${profile.email}`}));
+  const supplierCreationReady=Boolean(supplierCreationKind&&supplierCreation.name.trim()&&supplierCreation.reason.trim()&&(supplierCreation.reason!=='Other'||supplierCreation.reasonOther.trim())&&!supplierCreationExactMatch&&(!supplierCreationDuplicates.length||supplierCreationConfirmed)&&(supplierCreation.categorySelection.length>0)&&(supplierCreationKind==='supplier'?supplierCreation.zoneSelection.length>0:(supplierCreation.coverageSelection.length>0&&(!supplierCoverageOtherSelected||supplierCreation.coverageOther.trim())&&(supplierCreation.email.trim()||supplierCreation.inheritedContactEmail))));
+  function openSupplierCreation(kind:'supplier'|'parent') {
+    const selectedSupplier=directorySupplierOptions.find(profile=>profile.name===draft.supplier);
+    const matchingGroupSuppliers=directorySupplierOptions.filter(profile=>profile.parentName===draft.parentSupplier).map(profile=>profile.name);
+    setSupplierCreationKind(kind);
+    setSupplierCreation({name:'',sapCode:'',categorySelection:categoryTreeSelection(draft.category,draft.subcategory),zoneSelection:zoneTreeSelection(draft.zone,draft.country),coverageSelection:zoneTreeSelection(draft.zone,draft.country),coverageOther:'',contact:'',email:'',parentName:draft.parentSupplier??selectedSupplier?.parentName??'',supplierNames:selectedSupplier?[selectedSupplier.name]:matchingGroupSuppliers,inheritedContactEmail:'',reason:'',reasonOther:''});
+    setSupplierCreationConfirmed(false);
+  }
+  function createSupplierDirectoryRecord() {
+    if(!supplierCreationReady||!supplierCreationKind)return;
+    if(supplierCreationKind==='supplier'){
+      const created={id:supplierCreation.sapCode.trim()||`PENDING-${Date.now()}`,name:supplierCreation.name.trim(),parentName:supplierCreation.parentName,category:supplierCreationCategory.category,subcategory:supplierCreationCategory.subcategory,zone:supplierCreationZone.zone,country:supplierCreationZone.country,headquarters:[supplierCreationZone.country,supplierCreationZone.zone].filter(Boolean).join(' · '),contact:supplierCreation.contact.trim(),contactRole:'Supplier contact',email:supplierCreation.email.trim(),reason:supplierCreation.reason==='Other'?supplierCreation.reasonOther.trim():supplierCreation.reason};
+      addSupplierProfile(created);update({supplier:created.name,parentSupplier:created.parentName,parentId:''});
+      toast.success('Supplier profile created', {description:created.id.startsWith('PENDING-')?'Profile marked as onboarding; SAP code can be added after MDM registration.':'Supplier and parent relationship saved.'});
+    }else{
+      const selectedContact=inheritedSupplierContacts.find(contact=>contact.value===supplierCreation.inheritedContactEmail);
+      const created={id:`PG-${Date.now()}`,name:supplierCreation.name.trim(),headquarters:supplierCreation.coverageOther.trim()||supplierCreation.coverageSelection.map(value=>value.replace(/^group:/,'').replace(/^item:/,'').replace(/:/g,' · ')).join(', '),reason:supplierCreation.reason==='Other'?supplierCreation.reasonOther.trim():supplierCreation.reason,category:supplierCreationCategory.category,subcategory:supplierCreationCategory.subcategory,coverage:supplierCreation.coverageSelection,coverageOther:supplierCreation.coverageOther.trim(),contact:supplierCreation.contact.trim()||selectedContact?.label.split(' · ')[0]||'',email:supplierCreation.email.trim()||supplierCreation.inheritedContactEmail,supplierNames:supplierCreation.supplierNames};
+      addSupplierParent(created);update({parentSupplier:created.name,supplier:''});toast.success('Parent supplier group created',{description:'The group is available in Contract Setup.'});
+    }
+    setSupplierCreationKind(null);setSupplierCreationConfirmed(false);
+  }
+  function submitMdmRequest() {
+    if(!mdmDetails.trim())return;
+    saveMdmRequest({id:`MDM-${Date.now()}`,contractId:draft.id,supplier:draft.supplier,parent:draft.parentSupplier??'',issue:mdmIssue,details:mdmDetails.trim(),createdAt:new Date().toISOString()});
+    setMdmRequestOpen(false);setMdmDetails('');toast.success('Master data request recorded',{description:'The request is saved in this prototype; no ticket was sent outside Connect.'});
+  }
   function editClause(id: string, patch: Partial<DraftClause>) { update({ clauses: draft.clauses.map(c => c.id === id ? { ...c, ...patch } : c) }); }
+  function setClauseAlert(id: string, alert: DraftClause['alert']) {
+    update({ clauses: draft.clauses.map(clause => {
+      if (clause.id !== id) return clause;
+      if (alert) return { ...clause, alert };
+      const { alert: _alert, ...withoutAlert } = clause;
+      return withoutAlert;
+    }) });
+  }
   async function removePendingClause() {
     const clause = pendingClauseRemoval;
     if (!clause) return;
@@ -1189,9 +1760,9 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
     const selected = TEMPLATES.find(item => item.id === id);
     if (!selected) return;
     const approved = approvedLibrary.filter(clause => clause.contractTypes.includes(selected.type));
-    const published = readLegalTemplate(selected.type, draft.category, draft.subcategory, draft.zone, draft.country);
-    const categoriesMatch = !published.categories.length || published.categories.includes(`group:${draft.category}`) || published.categories.includes(`item:${draft.category}:${draft.subcategory}`);
-    const zonesMatch = !published.zones.length || published.zones.includes('group:GLOBAL') || published.zones.includes(`group:${draft.zone}`) || published.zones.includes(`item:${draft.zone}:${draft.country}`);
+    const entities = draft.legalEntities ?? (draft.entity ? [draft.entity] : []);
+    const published = readLegalTemplate(selected.type, draft.category, draft.subcategory, draft.zone, draft.country, draft.collaborationModel, entities);
+    const templateApplies = published.configured && legalTemplateAppliesTo(published, draft.category, draft.subcategory, draft.zone, draft.country, draft.collaborationModel, entities);
     const ruleMatches = (rule: PublishedLegalTemplate['clauses'][number]) => {
       if (rule.appliesWhen.field === 'Always') return true;
       const value = rule.appliesWhen.value ?? '';
@@ -1200,26 +1771,45 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
         : value === 'group:GLOBAL' || value === `group:${draft.zone}` || value === `item:${draft.zone}:${draft.country}`;
     };
     const conditionalClauseIds = new Set(published.questions.filter(question => question.effectsEnabled).flatMap(question => question.clauseEffects.map(effect => effect.clauseId)).filter(clauseId => !published.clauses.some(rule => rule.libraryClauseId === clauseId && rule.mandatory)));
-    const rawClauses = published.configured && categoriesMatch && zonesMatch
+    const rawClauses = templateApplies
       ? published.clauses.filter(rule => ruleMatches(rule) && !conditionalClauseIds.has(rule.libraryClauseId)).flatMap(rule => {
         const clause = approved.find(item => item.id === rule.libraryClauseId);
         return clause ? [{ id: clause.id, name: clause.name, text: clause.standard, position: 'Standard' as const, comments: [] }] : [];
       })
-      : draftTemplateClauses(selected.type, approved);
+      : [];
     const clauses=selected.type==='NDA'&&draft.ndaDirection?rawClauses.map(clause=>clause.name.toLowerCase().includes('confidential')?{...clause,text:ndaDisclosureText(draft.ndaDirection!)}:clause):rawClauses;
     update({ templateId: selected.id, clauses, value: isCommercial(selected.type) ? draft.value : '0' });
   }
   function save() { const saved = saveDraftVersion(draft, note); saveDraft(saved); setDraft(saved); setNote(''); toast.success(`Draft v${saved.versions.length} saved`); return saved; }
-  function ask(kind: 'supplier') {
+  function ask(kind: 'supplier', channel: 'Connect' | 'Word' = 'Connect') {
     const issues = authoringErrors(draft);
+    if (kind === 'supplier' && !draft.supplier) issues.push('Select a supplier before sending the contract for review.');
     if (kind === 'supplier' && !supplierContacts.some(contact => contact.selected)) issues.push('Select at least one supplier contact before sending the draft.');
+    if (kind === 'supplier' && (issues.length || unavailable)) { setErrors([]); setSupplierSendIssues(unavailable ? ['This request is unavailable. Return to intake to continue.'] : issues); return; }
+    setSupplierSendIssues([]);
     setErrors(issues);
-    if (issues.length || unavailable) {
-      if (kind === 'supplier' && !supplierContacts.some(contact => contact.selected)) supplierContactsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (issues.length || unavailable) return;
+    if(kind==='supplier'){setSupplierVersionConfirmed(false);setSupplierLegalAcknowledged(false);setSupplierExternalAcknowledged(false);setSupplierWordExportId('');setSupplierChannel(channel);setConfirm('supplier-confirm');return;}
+    setConfirm(kind);
+  }
+  function reviewSupplierIssue(issue: string) {
+    const message = issue.toLowerCase();
+    if (message.includes('supplier contact')) {
+      supplierContactsRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+      window.setTimeout(() => supplierContactsRef.current?.querySelector<HTMLElement>('button')?.focus(), 180);
       return;
     }
-    if(kind==='supplier'){setSupplierVersionConfirmed(false);setConfirm('supplier-confirm');return;}
-    setConfirm(kind);
+    if (message.includes('spend')) { goToStep('clauses', 'committed-value', true); return; }
+    if (message.includes('payment')) { goToStep('clauses', 'payment-terms', true); return; }
+    if (message.includes('clause') || message.includes('scope')) { goToStep('clauses', 'scope', true); return; }
+    const id = message.includes('supplier') ? 'supplier'
+      : message.includes('legal entit') ? 'entity'
+      : message.includes('category') || message.includes('subcategory') ? 'category'
+      : message.includes('zone') ? 'zone'
+      : message.includes('signature') ? 'signature-date'
+      : message.includes('date') ? 'agreement-period' : 'supplier';
+    setPendingSupplierFieldFocus(id);
+    goToStep('type');
   }
   function requestLegalSkip() { setConfirm('skipLegal'); }
   function addSupplierContact(newContact:{name:string;role:string;email:string},rememberReviewer:boolean) {
@@ -1255,9 +1845,20 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
   function sendSupplier() {
     const recipients=supplierContacts.filter(c=>c.selected);
     if (!recipients.length) { setErrors(['Select at least one supplier contact before sending the draft.']); supplierContactsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    if(supplierChannel==='Word'){
+      const exportSnapshot=draft.wordRedlining?.exports.find(item=>item.id===supplierWordExportId);
+      if(!exportSnapshot){toast.error('Download the Word version before continuing to supplier email.');setConfirm('supplier-channel');return;}
+      const legalAcknowledged=supplierLegalAcknowledged&&legalDeviationForShare;
+      const state={...wordRedlining,activeChannel:'Word' as const,externalCopyOutstanding:true,...(legalAcknowledged?{acknowledgedFingerprints:[...new Set([...(wordRedlining.acknowledgedFingerprints??[]),JSON.stringify(exportSnapshot.content)])]}:{})};
+      const reviewers=recipients.map((person,index)=>({id:`word-reviewer-${draft.id}-${index}-${person.email.toLowerCase().replace(/[^a-z0-9]+/g,'-')}`,name:person.name,role:person.role,email:person.email,status:'Invited' as const}));
+      const shared:AuthoringDraft={...draft,status:'Negotiation',sharedAt:new Date().toISOString(),supplierReviewers:reviewers,wordRedlining:state,activity:[`Buyer marked editable Word v${exportSnapshot.version} as sent to ${recipients.map(person=>person.name).join(', ')} · simulated`,...(legalAcknowledged?[`Buyer acknowledged unapproved Legal wording before Word sharing · v${exportSnapshot.version}`]:[]),...draft.activity]};
+      saveDraft(shared);setDraft(shared);draftAtOpen.current=shared;setConfirm(null);setStep('review');setSupplierMessage('');toast.success(`Word v${exportSnapshot.version} marked as sent · simulated.`);return;
+    }
     const saved=dirty?saveDraftVersion(draft,'Supplier pre-review'):draft;
+    const legalAcknowledged=supplierLegalAcknowledged&&legalDeviationForShare;
+    const connectWordState={...wordRedlining,activeChannel:'Connect' as const,...(legalAcknowledged?{acknowledgedFingerprints:[...new Set([...(wordRedlining.acknowledgedFingerprints??[]),JSON.stringify(draftContent(saved))])]}:{})};
     const legalNotRequired=!legalReviewRequired;
-    const shared=sendAuthoringDraft({ ...saved, supplierReviewSkipped: false, ...(legalNotRequired?{legalPreReviewNotRequired:true}:{}) }, { legalValidationRequired: legalReviewRequired });
+    const shared=sendAuthoringDraft({ ...saved, wordRedlining:connectWordState, supplierReviewSkipped: false, ...(legalNotRequired?{legalPreReviewNotRequired:true}:{}) }, { legalValidationRequired: legalReviewRequired });
     if(shared.status!=='Negotiation') { toast.error('Could not start supplier review. Check the required details and save the draft.'); return; }
     const legalReviewers=selectedDagPeople.filter(person=>person.role==='Legal');
     const selectedBusinessOwners=(shared.businessOwners??(shared.businessOwnerName&&shared.businessOwnerEmail?[{name:shared.businessOwnerName,email:shared.businessOwnerEmail,reviewSelected:shared.businessOwnerReviewSelected}]:[])).filter(owner=>owner.reviewSelected);
@@ -1293,6 +1894,7 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
       toast.success(`${reviewer.name} submitted ${demoRequests.length} supplier proposals · demo`);
     },2800);
     setSupplierReviewSkipped(false); setErrors([]); setStep('review');
+    setConfirm(null);
     setSupplierMessage('');
     toast.success(`Draft shared with ${recipients.length} supplier contact${recipients.length===1?'':'s'} · simulated`);
   }
@@ -1315,38 +1917,42 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
   }
   function startRequestApprovals() {
     setDagValidationAttempted(true);
-    if(requestApprovalRequirements.length){toast.error('Complete the DAG start requirements before starting approvals.');return;}
+    if(requestApprovalRequirements.length){
+      toast.error('Complete the highlighted DAG requirements before starting approvals.');
+      const firstMissingId = requestApprovalRequirements[0]?.id;
+      if (firstMissingId) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-dag-field="${firstMissingId}"]`)?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'}));
+      return;
+    }
+    if(!requiredDagRoles.length){toast.error('No approval groups match these contract details. Check the category, spend, payment term, zone, collaboration model and applicable answers.');return;}
     if(currentApproval)return;
-    if(missingDagRoles.length){toast.error(`Select at least one approver for ${missingDagRoles.join(', ')}.`);return;}
-    const roles=approvalRoute({value:Number(draft.value)||0,data:draft.personalData,critical:draft.category==='IT & Software',supplierPaper:draft.origin==='Supplier paper'}).filter(role=>!role.startsWith('Legal'));
-    const reviewers=[
-      ...selectedDagPeople.filter(person=>!isNoContract||person.role!=='Legal').map(person=>({role:person.role==='Legal'?`Legal · final review · ${person.name}`:`${person.role} · ${person.name}`,who:person.name,status:person.role==='Legal'?'Waiting' as const:'Pending' as const,note:person.role==='Legal'?'Released after all earlier approvals and the supplier-reviewed final contract.':''})),
-      ...roles.filter(role=>!['Business owner','Procurement','Finance'].includes(role)).map(role=>({role,who:role==='Privacy'?'Privacy counsel':'IT Risk',status:'Pending' as const,note:''})),
-    ];
-    reviewers.sort((a,b)=>Number(a.role.toLowerCase().includes('legal'))-Number(b.role.toLowerCase().includes('legal')));
+    if(missingDagRoles.length){toast.error(`Select at least one approver for ${missingDagRoles.join(', ')}.`);requestAnimationFrame(()=>document.querySelector<HTMLElement>(`[data-dag-role="${missingDagRoles[0]}"]`)?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'}));return;}
+    const reviewers=requiredDagStages.flatMap(stage=>stage.roles.flatMap(role=>selectedDagPeople
+      .filter(person=>person.role===role)
+      .map(person=>({role,who:person.name,step:stage.step,status:stage.step===requiredDagStages[0]?.step&&!role.toLocaleLowerCase().includes('legal')?'Pending' as const:'Waiting' as const,note:role.toLocaleLowerCase().includes('legal')?'Released when this approval step is reached and the final contract is ready.':''}))));
     const requestSummary:ApprovalRequestSummary={
       contractType:isNoContract?'Deal approval · no contract attached':template?.name??type,
       supplier:draft.supplier,
       legalEntities:(draft.legalEntities?.length?draft.legalEntities:[draft.entity]).join(', '),
       category:[draft.category,draft.subcategory].filter(Boolean).join(' · ')||notProvidedYet,
       zone:[draft.zone,draft.country].filter(Boolean).join(' · ')||notProvidedYet,
-      value:commercial?(Number(draft.value)>0?`${currency} ${fmtAmount(draft.value)}`:'No Contract Spend'):'Not applicable',
+      value:commercial?(Number(draft.value)>0?`USD ${fmtMoney(dagSpendUsd)} approval basis`:'No Contract Spend'):'Not applicable',
       term:`${draft.start} to ${draft.end}`,
       paymentTerms:commercial?requestFieldValue(draft.paymentTiers?paymentTiersText(draft.paymentTiers):draft.paymentDays?`${draft.paymentDays} days`:''):'Not applicable',
       paperType:draft.origin==='Supplier paper'?'Supplier paper':'Our paper',
       negotiationDeck:requestFieldValue(draft.supportingDocuments?.filter(file=>file.category==='Project Evidence'||file.category==='Negotiation deck').map(file=>file.name).join(', ')),
       fields:requestPreviewFields,
     };
-    const basis={origin:draft.origin,supplier:draft.supplier,value:Number(draft.value)>0?draft.value:'',start:draft.start,end:draft.end,category:draft.category??'',subcategory:draft.subcategory??'',zone:draft.zone??'',paymentDays:draft.paymentDays,...(draft.paymentRunFrequency?{paymentRunFrequency:draft.paymentRunFrequency}:{}),...(draft.supplierToBeSelected!==undefined?{supplierToBeSelected:draft.supplierToBeSelected}:{}),businessNeed:draft.businessNeed??'',noCommittedValue:Number(draft.value)<=0};
+    const basis=dagApprovalBasis(draft);
     const withdrawnApproval=approvals.find(record=>record.id===draft.id&&record.workflowWithdrawal);
     const version=(withdrawnApproval?.version??0)+1;
-    const base:ApprovalRecord={id:draft.id,title:draft.title,supplier:requestSummary.supplier,value:Number(draft.value)||0,entity:requestSummary.legalEntities,owner:draft.owner,source:'Contract',status:'In review',reason:isNoContract?'Project and spend approvals only. No contract or signature is attached to this deal.':'Early approvals started from a contract request. The final contract will be added after supplier review.',version,phase:'Request',approvalOnly:isNoContract,requestSummary,approvalBasis:basis,legalReleaseReady:false,document:[],reviewers,events:withdrawnApproval?.events??[],submissions:[...(withdrawnApproval?.submissions??[]),{version,note:isNoContract?'Deal approval · no contract attached':'Contract request · early DAG approvals',phase:'Request',requestSummary,document:[]}],supportingDocuments:draft.supportingDocuments??[],signers:[]};
+    const base:ApprovalRecord={id:draft.id,title:draft.title,supplier:requestSummary.supplier,value:dagSpendUsd,entity:requestSummary.legalEntities,owner:draft.owner,source:'Contract',status:'In review',reason:isNoContract?'Project and spend approvals only. No contract or signature is attached to this deal.':'Early approvals started from a contract request. The final contract will be added after supplier review.',version,phase:'Request',approvalOnly:isNoContract,requestSummary,approvalBasis:basis,legalReleaseReady:false,document:[],reviewers,events:withdrawnApproval?.events??[],submissions:[...(withdrawnApproval?.submissions??[]),{version,note:isNoContract?'Deal approval · no contract attached':'Contract request · early DAG approvals',phase:'Request',requestSummary,document:[]}],supportingDocuments:draft.supportingDocuments??[],signers:[]};
     const record=approvalEvent(base,draft.owner,isNoContract?'Deal submitted for project and spend approvals':'Contract request submitted for early DAG approvals',isNoContract?'No contract or signature is part of this approval request.':'The final contract will follow after supplier review. Legal is held until the final copy is ready.');
     saveDraft(draft);saveApproval(record);setStep('approvals');toast.success(isNoContract?'Deal sent for DAG approval':'Early DAG approvals started · Legal will follow the supplier-reviewed contract');
   }
   function finishDraft() {
+    if(!dagRoute.roles.length){toast.error('No approval groups match these contract details. Check the category, spend, payment term, zone, collaboration model and applicable answers.');setStep('type');return;}
     const saved = dirty ? saveDraftVersion(draft, 'Ready for DAG approval') : draft;
-    const roles = ['Business owner','Procurement','Legal'];
+    const roles = [...new Set(dagRoute.roles)];
     const document = saved.clauses.map(c=>({id:c.id,name:c.name,text:clausePlainText(c.text),risk:null}));
     const supplierPending = !saved.supplierPreReviewApproved;
     const acknowledgements = [
@@ -1354,18 +1960,21 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
     ];
     const noteText = [supplierPending?'Supplier approval pending at DAG handoff.':'',legalSkipped || saved.legalPreReviewSkipped?'Legal pre-review skipped; Legal may still assess the contract during DAG.':'',supplierReviewSkipped || saved.supplierReviewSkipped ? 'Supplier pre-review skipped after confirming supplier alignment.':'',supplierMessage.trim()].filter(Boolean).join(' · ');
     const approvalDraft = { ...saved, ...(!legalReviewRequired?{legalPreReviewNotRequired:true}:{}), ...(acknowledgements.length?{activity:[...acknowledgements.map(event=>`${event.action} by ${saved.owner} · simulated`), ...saved.activity]}:{}) };
-    const record: ApprovalRecord = { id:saved.id,title:saved.title,supplier:saved.supplier,value:Number(saved.value)||0,entity:(saved.legalEntities?.length?saved.legalEntities:[saved.entity]).join(', '),owner:saved.owner,source:'Contract',status:'In review',reason:noteText||'Contract submitted for DAG approval',version:Math.max(1,saved.versions.length),document,reviewers:roles.map(role=>({role,who:role==='Legal'?'S. Kim':saved.owner,status:'Pending' as const,note:''})),events:acknowledgements.slice().reverse().map((event,index)=>({sequence:acknowledgements.length-index,who:saved.owner,action:event.action,note:event.note,version:Math.max(1,saved.versions.length)})),submissions:[{version:Math.max(1,saved.versions.length),note:noteText||'Ready for DAG approval',document}],supportingDocuments: saved.supportingDocuments ?? [],signers:[]};
+    const supplierRedliningComplete=Boolean(saved.supplierPreReviewApproved||supplierReviewSkipped||saved.supplierReviewSkipped);
+    const record: ApprovalRecord = { id:saved.id,title:saved.title,supplier:saved.supplier,value:saved.noCommittedValue?0:normalizeDagSpendToUsd(Number(String(saved.value).replace(/,/g,''))||0,saved.currency??'USD',saved.valueBasis,saved.start,saved.end),entity:(saved.legalEntities?.length?saved.legalEntities:[saved.entity]).join(', '),owner:saved.owner,source:'Contract',status:'In review',reason:noteText||'Contract submitted for DAG approval',version:Math.max(1,saved.versions.length),phase:'Contract',legalReleaseReady:true,supplierRedliningComplete,document,reviewers:dagRoute.stages.flatMap(stage=>stage.roles.map(role=>({role,who:selectedDagPeople.find(person=>person.role===role)?.name??'Approver to be assigned',step:stage.step,status:stage.step===dagRoute.stages[0]?.step?'Pending' as const:'Waiting' as const,note:role.toLocaleLowerCase().includes('legal')?'Legal can review when this approval step is reached.':''}))),events:acknowledgements.slice().reverse().map((event,index)=>({sequence:acknowledgements.length-index,who:saved.owner,action:event.action,note:event.note,version:Math.max(1,saved.versions.length)})),submissions:[{version:Math.max(1,saved.versions.length),note:noteText||'Ready for DAG approval',phase:'Contract',document}],supportingDocuments: saved.supportingDocuments ?? [],signers:[]};
     saveDraft(approvalDraft); saveApproval(record);
     persistSupplierContacts();
-    setDraft(approvalDraft);setFinished(false);setStep('approvals');
+    setDraft(approvalDraft);draftAtOpen.current=approvalDraft;setFinished(false);setStep('approvals');
   }
   function markReviewCompleted() {
+    if(draft.wordRedlining?.activeChannel==='Word'&&draft.wordRedlining.externalCopyOutstanding){toast.error('Upload the supplier-returned Word document and resolve every detected change first.');return;}
     const completionActivity = `Contract review manually completed by ${draft.owner} · simulated`;
     const saved = dirty ? saveDraftVersion(draft, 'Contract review completed') : draft;
     const completedDraft: AuthoringDraft = {
       ...saved,
       supplierPreReviewApproved: true,
-      ...(legalReviewRequired && !legalOk ? { legalPreReviewSkipped: true } : {}),
+      businessOwnerReviewCompleted: true,
+      legalPreReviewSkipped: false,
       supplierReviewers: (saved.supplierReviewers ?? []).map(reviewer => ({ ...reviewer, status: 'Submitted' as const })),
       activity: [completionActivity, ...saved.activity],
     };
@@ -1390,21 +1999,170 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
       });
     }
     saveDraft(completedDraft);
+    const approval=approvals.find(record=>record.id===draft.id&&record.phase==='Contract');
+    if(approval)saveApproval(approvalEvent({...approval,supplierRedliningComplete:true},draft.owner,'Supplier redlining completed','Supplier changes were resolved and the final contract is ready for signature preparation.'));
     setDraft(completedDraft);
     draftAtOpen.current = completedDraft;
     setSupplierReviewSkipped(false);
     setLegalSkipped(Boolean(completedDraft.legalPreReviewSkipped));
     setErrors([]);
-    toast.success('Contract Review completed · final Legal approval remains in DAG.');
+    toast.success('Supplier redlining and selected Business Owner review completed · simulated. Legal approval remains in DAG.');
   }
   async function review() { setBusy(true); setFindings(await simulateAI(authoringFindings(draft))); setBusy(false); }
-  function exportDocument() {
-    const pricingVolumeText = draft.pricingVolume ? `\n\nPricing & volume\n${draft.pricingVolume.columns.map(column => column.label).join(' | ')}\n${draft.pricingVolume.rows.map(row => row.join(' | ')).join('\n')}` : '';
-    const text = `${draft.title}\n${draft.id} · ${template?.name}\n${(draft.legalEntities?.length ? draft.legalEntities : [draft.entity]).join(', ')} / ${draft.supplier}` + "\n" + `Contract owner: ${draft.owner}` + "\n" + `Editors: ${[...(draft.createdBy && draft.createdBy !== draft.owner ? [draft.createdBy] : []), ...(draft.contractEditors ?? [])].join(', ') || draft.owner}\nEffective: ${draft.start} · End: ${draft.end}${draft.terminationNoticeDays?`\nTermination notice: ${draft.terminationNoticeDays} days before expiry · notice by ${noticeDeadline(draft.end,draft.terminationNoticeDays)}`:''}\nContract Spend: ${commercial ? fmtAmount(draft.value) : '0'} ${currency}\nPayment terms: ${draft.paymentTiers ? paymentTiersText(draft.paymentTiers) : `${draft.paymentDays} days`}\nLegal: ${!legalReviewRequired ? 'pre-review not required; approved wording unchanged' : legalOk ? `validated v${draft.legal?.version}` : 'not validated'}\nScope: ${clausePlainText(draft.scope)}\nParent agreement: ${draft.parentId || 'None'}\nGoverning law: ${draft.law}${pricingVolumeText}\n\n${draft.clauses.filter(c => !(commercial && c.name.trim().toLowerCase() === 'payment terms')).map((c, i) => `${i + 1}. ${c.name}\n${clausePlainText(c.text)}`).join('\n\n')}\n\nDRAFT · Fictional presentation document · Not executed`;
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' })); const a = document.createElement('a'); a.href = url; a.download = `${draft.id}-draft.txt`; a.click(); URL.revokeObjectURL(url);
+  function createWordExport(acknowledgedLegal=false, sourceDraft:AuthoringDraft=draft, activityLabel='Editable Word copy exported', saveNewVersion=true) {
+    const sourceRedlining=sourceDraft.wordRedlining??{exports:[],imports:[]};
+    const saved=saveNewVersion?saveDraftVersion(sourceDraft,activityLabel):sourceDraft;
+    const content=draftContent(saved);
+    const previous=sourceRedlining.exports.at(-1)?.content;
+    const previousClauses=new Map((previous?.clauses??[]).map(clause=>[clause.name.toLowerCase(),clause.text]));
+    const changed=content.clauses.filter(clause=>previousClauses.has(clause.name.toLowerCase())&&previousClauses.get(clause.name.toLowerCase())!==clause.text).map(clause=>clause.name);
+    const added=content.clauses.filter(clause=>!previousClauses.has(clause.name.toLowerCase())).map(clause=>clause.name);
+    const removed=(previous?.clauses??[]).filter(clause=>!content.clauses.some(item=>item.name.toLowerCase()===clause.name.toLowerCase())).map(clause=>clause.name);
+    const changeSummary=previous? [...changed.map(name=>`Changed: ${name}`),...added.map(name=>`Added: ${name}`),...removed.map(name=>`Removed: ${name}`)]:['Initial contract export'];
+    const version=saved.versions.length;
+    const snapshot:WordExportSnapshot={id:`word-${sourceDraft.id}-${version}-${Date.now()}`,version,exportedAt:new Date().toISOString(),clauseCount:wordClauseCount(content),changeSummary,content,acknowledgedLegalDeviation:acknowledgedLegal&&legalDeviationForShare};
+    const state={...sourceRedlining,exports:[...sourceRedlining.exports,snapshot],externalCopyOutstanding:true,activeChannel:'Word' as const,...(acknowledgedLegal&&legalDeviationForShare?{acknowledgedFingerprints:[...new Set([...(sourceRedlining.acknowledgedFingerprints??[]),JSON.stringify(content)])]}:{})};
+    const next={...saved,wordRedlining:state,activity:[`${activityLabel.replace(/ exported$/,'')} · v${version} · ${snapshot.clauseCount} clauses · external copy may circulate`,...saved.activity]};
+    saveDraft(next);setDraft(next);draftAtOpen.current=next;
+    const safeName=(sourceDraft.title||sourceDraft.id).replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase()||sourceDraft.id.toLowerCase();
+    downloadBlob(contractDocxBlob(content,sourceDraft.id,version),`${safeName}-v${version}.docx`);
+    setSupplierWordExportId(snapshot.id);
+    setDownloadDialogOpen(false);setDownloadAcknowledged(false);
+    toast.success(`Editable Word v${version} downloaded. The Connect preview is now marked as potentially out of date.`);
+    return snapshot;
+  }
+  function openWordDownload() { setDownloadAcknowledged(false);setDownloadLegalAcknowledged(false);setDownloadDialogOpen(true); }
+  function updateWordReviewChange(index:number, patch:Partial<WordClauseChange>) {
+    setWordReviewChanges(current=>current.map((change,itemIndex)=>itemIndex===index?{...change,...patch}:change));
+  }
+  async function loadWordReturn(file:File) {
+    setWordUploadFile(file);setWordUploadParagraphs([]);setWordUploadError('');
+    if(!file.name.toLowerCase().endsWith('.docx')){setWordUploadError('This file format is not supported. Upload a .docx file to continue.');return;}
+    setWordUploadBusy(true);
+    try { const paragraphs=await docxParagraphs(file);if(!paragraphs.length)throw new Error('No readable text was found in this Word document. Save it again as .docx and retry.');setWordUploadParagraphs(paragraphs); }
+    catch(error) { setWordUploadParagraphs([]);setWordUploadError(error instanceof Error?error.message:'The Word document could not be read. Save it again as .docx and retry.'); }
+    finally { setWordUploadBusy(false); }
+  }
+  function openWordReturn() {
+    let baselineExports=wordRedlining.exports;
+    if(!baselineExports.length){const content=draftContent(draft);const snapshot:WordExportSnapshot={id:`word-baseline-${draft.id}-${Date.now()}`,version:Math.max(1,draft.versions?.length??1),exportedAt:new Date().toISOString(),clauseCount:wordClauseCount(content),changeSummary:['Current Connect version · baseline captured for comparison'],content,acknowledgedLegalDeviation:false};baselineExports=[snapshot];const next={...draft,wordRedlining:{...wordRedlining,exports:baselineExports}};saveDraft(next);setDraft(next);draftAtOpen.current=next;}
+    setWordUploadFile(null);setWordUploadParagraphs([]);setWordUploadError('');setWordUploadBusy(false);setWordCompareBusy(false);setWordReviewMode('upload');setWordReviewChanges([]);setWordCounterproposalOpenIds(new Set());setWordImportId('');setWordBaselineId(baselineExports.at(-1)?.id??'');setWordUploadOpen(true);
+  }
+  function advanceSupplierChannel() {
+    if(supplierChannel==='Connect'){setConfirm('supplier');return;}
+    const snapshot=createWordExport(supplierLegalAcknowledged);
+    setSupplierWordExportId(snapshot.id);
+    setConfirm('supplier');
+  }
+  async function compareWordReturn() {
+    const baseline=wordRedlining.exports.find(item=>item.id===wordBaselineId);
+    if(!baseline||!wordUploadFile||!wordUploadParagraphs.length){setWordUploadError('Choose the Word file and the export version it was based on.');return;}
+    setWordCompareBusy(true);setWordUploadError('');
+    await new Promise<void>(resolve=>window.requestAnimationFrame(()=>resolve()));
+    try {
+      const changes=compareReturnedWord(baseline.content,wordUploadParagraphs);
+      const id=`word-return-${draft.id}-${Date.now()}`;
+      const imported:WordReturnImport={id,fileName:wordUploadFile.name,uploadedAt:new Date().toISOString(),baselineExportId:baseline.id,changes,status:'Needs review'};
+      const existingSession=negotiations.find(item=>item.id===draft.id);
+      const recipients=draft.supplierReviewers?.length?draft.supplierReviewers:existingSession?.supplierReview?.recipients.length?existingSession.supplierReview.recipients:[{id:`word-supplier-${draft.id}`,name:'Supplier reviewer',role:'Supplier reviewer',email:'supplier@example.com',status:'Submitted' as const}];
+      const reviewer=recipients[0]!;
+      const round=(existingSession?.supplierReview?.round??0)+1;
+      const clauses:NegotiationSession['clauses']=[
+        {id:'scope',name:'Scope & Deliverables',original:clausePlainText(baseline.content.scope),proposed:clausePlainText(baseline.content.scope),resolved:clausePlainText(baseline.content.scope),decision:'Accepted',risk:null,guidance:'Returned Word baseline',comments:[]},
+        ...(baseline.content.paymentTermsClause?[{id:'payment-terms',name:'Payment Terms',original:clausePlainText(baseline.content.paymentTermsClause),proposed:clausePlainText(baseline.content.paymentTermsClause),resolved:clausePlainText(baseline.content.paymentTermsClause),decision:'Accepted' as const,risk:null,guidance:'Returned Word baseline',comments:[]}]:[]),
+        ...baseline.content.clauses.filter(clause=>!(clause.name.trim().toLowerCase()==='payment terms'&&baseline.content.paymentTermsClause)).map(clause=>({id:clause.id,name:clause.name,original:clausePlainText(clause.text),proposed:clausePlainText(clause.text),resolved:clausePlainText(clause.text),decision:'Accepted' as const,risk:null,guidance:'Returned Word baseline',comments:clause.comments.map(text=>({who:'Buyer',text}))})),
+        ...(baseline.content.pricingVolume?[{id:'pricing-table',name:'Pricing details',original:[baseline.content.pricingVolume.columns.map(column=>column.label).join(' | '),...baseline.content.pricingVolume.rows.map(row=>row.join(' | '))].join('\n'),proposed:[baseline.content.pricingVolume.columns.map(column=>column.label).join(' | '),...baseline.content.pricingVolume.rows.map(row=>row.join(' | '))].join('\n'),resolved:[baseline.content.pricingVolume.columns.map(column=>column.label).join(' | '),...baseline.content.pricingVolume.rows.map(row=>row.join(' | '))].join('\n'),decision:'Accepted' as const,risk:null,guidance:'Returned Word baseline',comments:[]}]:[]),
+        ...changes.filter(change=>change.kind==='Added').map(change=>({id:`word-${id}-${change.id}`,name:change.clauseName||'Custom clause',original:'',proposed:change.proposedText,resolved:'',decision:'Pending' as const,risk:null,guidance:'New clause from returned Word document',comments:[]})),
+      ];
+      const normalizeTemplateName=(name:string)=>name.replace(/^\s*\d+(?:\.\d+)*[.)]?\s*/,'').trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ');
+      const legalTemplateNames=new Set(draftTemplateClauses(draft.templateId).map(clause=>normalizeTemplateName(clause.name)));
+      const reviewChanges:SupplierReviewState['changes']=changes.map(change=>{
+        const structuredField=change.structuredField??(change.clauseId==='payment-terms'?'paymentDays':undefined);
+        const termKey=structuredField==='value'?'value':structuredField==='effectiveDate'?'effectiveDate':structuredField==='endDate'?'endDate':undefined;
+        const legalTemplateChange=change.clauseId!=='governing-law'&&normalizeTemplateName(change.clauseName)!=='governing law'&&legalTemplateNames.has(normalizeTemplateName(change.clauseName));
+        return {
+          id:`${round}-${reviewer.id}-${change.clauseId??`word-${id}-${change.id}`}`,round,clauseId:change.clauseId??`word-${id}-${change.id}`,clauseName:change.clauseName||'Custom clause',reviewerId:reviewer.id,reviewerName:reviewer.name,
+          kind:change.kind==='Modified'?'Edit':change.kind==='Removed'?'Remove':'Add',original:change.originalText,proposed:change.proposedText,comment:`Returned Word document · compared with Connect v${baseline.version}`,
+          status:'Needs buyer' as const,sourceWordImportId:id,sourceWordChangeId:change.id,...(legalTemplateChange?{assignedTo:'Legal' as const,assignmentStatus:'Open' as const}:{}),
+          ...(structuredField?{structuredField}:{}),...(change.structuredValue?{structuredValue:change.structuredValue}:{}),...(termKey?{target:'Term' as const,termKey}:{}),
+        };
+      });
+      const sessionBase=existingSession??newNegotiation(draft);
+      const nextSession:NegotiationSession={...sessionBase,title:baseline.content.title||draft.title,supplier:baseline.content.supplier||draft.supplier,value:Number(baseline.content.value)||0,status:'Buyer review',round,clauses,snapshots:[{version:round,round,actor:reviewer.name,note:`Supplier returned ${wordUploadFile.name} · based on Connect v${baseline.version}`,clauses}],activity:[`Supplier returned ${wordUploadFile.name} · compared with Connect v${baseline.version}`,...sessionBase.activity],supplierReview:{phase:'Buyer review',inviteActive:true,round,closed:false,recipients:recipients.map(person=>({...person,status:'Submitted'})),changes:reviewChanges,comments:[],activity:[`Supplier returned ${wordUploadFile.name} · compared with Connect v${baseline.version}`]}};
+      const next={...draft,wordRedlining:{...wordRedlining,imports:[...wordRedlining.imports,imported],externalCopyOutstanding:false}};
+      saveDraft(next);saveNegotiation(nextSession);setDraft(next);setWordImportId(id);setWordReviewChanges(changes);setWordUploadOpen(false);setWordReviewMode('upload');setWordUploadError('');
+      if(!changes.length)toast.success('No wording changes were detected. Verify spend and payment terms in Shared Document to complete the import.');
+      else toast.success(`${changes.length} imported change${changes.length===1?'':'s'} ready for review in Shared Document.`);
+      onOpenSharedDocument(draft.id,'review');
+    } catch(error) { setWordUploadError(error instanceof Error?error.message:'Could not compare this Word file.'); }
+    finally { setWordCompareBusy(false); }
+  }
+  function applyWordChanges() {
+    if(wordReviewChanges.some(change=>change.resolution==='Pending'||change.kind==='Added'&&!change.owner||change.resolution==='Counterproposed'&&!change.buyerCounterProposal?.trim())){setWordUploadError('Resolve each change, add wording to every counterproposal, and assign an owner to new clauses.');return;}
+    const accepted=wordReviewChanges.filter(change=>change.resolution==='Accepted'||change.resolution==='Counterproposed');
+    const counterproposed=wordReviewChanges.some(change=>change.resolution==='Counterproposed');
+    const wordingFor=(change:WordClauseChange)=>change.resolution==='Counterproposed'?change.buyerCounterProposal??'':change.proposedText;
+    let nextContent=draftContent(draft);
+    for(const change of accepted){
+      const resolvedText=wordingFor(change);
+      if(change.kind==='Added'){
+        const name=change.clauseName.trim()||'Custom clause';
+        const clause:DraftClause={id:`word-${wordImportId}-${change.id}`,name,text:resolvedText,position:'Custom',comments:[],schedule:change.owner==='Legal'?2:3,...(change.owner?{reviewOwner:change.owner}:{})};
+        nextContent={...nextContent,clauses:[...nextContent.clauses,clause]};
+      } else if(change.clauseId==='scope') nextContent={...nextContent,scope:change.kind==='Removed'&&change.resolution==='Accepted'?'':resolvedText};
+      else if(change.clauseId==='payment-terms') nextContent={...nextContent,paymentTermsClause:change.kind==='Removed'&&change.resolution==='Accepted'?'':resolvedText};
+      else if(change.clauseId==='pricing-table') {
+        const clauses=nextContent.clauses.filter(clause=>clause.id!=='word-pricing-table');
+        if(change.kind==='Removed'&&change.resolution==='Accepted') nextContent={...nextContent,pricingVolume:undefined,clauses};
+        else nextContent={...nextContent,pricingVolume:undefined,clauses:[...clauses,{id:'word-pricing-table',name:'Pricing details',text:resolvedText,position:'Custom',comments:[],schedule:3,reviewOwner:change.owner??'Buyer'}]};
+      } else if(change.kind==='Removed'&&change.resolution==='Accepted') nextContent={...nextContent,clauses:nextContent.clauses.filter(clause=>clause.id!==change.clauseId)};
+      else nextContent={...nextContent,clauses:nextContent.clauses.map(clause=>clause.id===change.clauseId?{...clause,text:resolvedText,position:'Custom',...(change.owner?{reviewOwner:change.owner}:{})}:clause)};
+    }
+    const imported=wordRedlining.imports.find(item=>item.id===wordImportId);
+    const nextImports=wordRedlining.imports.map(item=>item.id===wordImportId?{...item,status:'Applied' as const,changes:wordReviewChanges}:item);
+    const rejected=wordReviewChanges.filter(change=>change.resolution==='Rejected').length;
+    const updated={...draft,...nextContent,wordRedlining:{...wordRedlining,imports:nextImports,externalCopyOutstanding:false},activity:[`Supplier returned ${imported?.fileName??'Word document'} · compared with v${wordRedlining.exports.find(item=>item.id===imported?.baselineExportId)?.version??'?'} · ${accepted.length} applied, ${rejected} declined${counterproposed?' · buyer counterproposal prepared':''} · simulated`,...wordReviewChanges.filter(change=>change.kind==='Added'&&change.resolution!=='Rejected').map(change=>`New clause “${change.clauseName||'Custom clause'}” assigned to ${change.owner}`),...draft.activity]};
+    const saved=saveDraftVersion(updated,'Supplier Word changes applied');
+    saveDraft(saved);setDraft(saved);draftAtOpen.current=saved;setWordUploadOpen(false);setWordReviewMode('upload');
+    const approval=approvals.find(record=>record.id===draft.id&&record.phase==='Contract');
+    if(approval){
+      const nextVersion=approval.version+1;
+      const document=[{id:'scope',name:'Scope & Deliverables',text:clausePlainText(saved.scope),risk:null},...saved.clauses.map(clause=>({id:clause.id,name:clause.name,text:clausePlainText(clause.text),risk:null}))];
+      const legalControlledWordChanged=accepted.some(change=>{
+        if(change.kind==='Added')return change.owner==='Legal';
+        if(change.owner==='Legal')return true;
+        const existing=saved.clauses.find(clause=>clause.id===change.clauseId);
+        if(existing?.reviewOwner==='Legal')return true;
+        const baseline=templateBaseline.find(clause=>clause.name.toLowerCase()===change.clauseName.toLowerCase());
+        if(!baseline)return false;
+        if(change.kind==='Removed'&&change.resolution==='Accepted')return true;
+        return !legalWordingMatchesPolicy(change.clauseName,wordingFor(change),baseline.text);
+      });
+      const reviewers=approval.reviewers.map(reviewer=>{const legal=reviewer.role.toLowerCase().includes('legal');const reset=!legal||legalControlledWordChanged;return {...reviewer,...(reset?{status:'Pending' as const,note:legal?'Legal is reviewing the returned Word changes against the approved standard and fallback wording.':''}:{})};});
+      const approvalContent=currentApprovalContent(approval,saved);
+      const updatedApproval={...approval,...(approvalContent?{content:approvalContent}:{}),title:saved.title,supplier:saved.supplier,version:nextVersion,status:'In review' as const,supplierRedliningComplete:false,document,reviewers,completedAt:undefined,reason:`Supplier Word changes applied; approval groups are reviewing the returned version.${legalControlledWordChanged?' Legal approval is required for changes outside the approved standard and fallbacks.':' Legal-approved wording is unchanged.'}`,submissions:[...approval.submissions,{version:nextVersion,note:'Returned supplier Word document · buyer-reviewed changes',phase:'Contract' as const,document,...(approvalContent?{content:approvalContent}:{})}]};
+      saveApproval(approvalEvent(updatedApproval,draft.owner,'Returned Word version submitted to DAG',`Previously completed DAG roles were reset for the buyer-confirmed returned version. ${legalControlledWordChanged?'Legal was also returned to pending review.':'Prior Legal decision retained because Legal-controlled wording still matches policy.'} Legal can decide in parallel with supplier redlining.`));
+    }
+    if(counterproposed){
+      const counterDraft={...saved,wordRedlining:{...(saved.wordRedlining??{exports:[],imports:[]}),externalCopyOutstanding:false,activeChannel:'Word' as const}};
+      createWordExport(false,counterDraft,'Buyer counterproposal Word copy generated',false);
+      toast.success('Buyer counterproposal applied and a revised Word document downloaded. Legal-owned wording will be reviewed in DAG.');
+    }else toast.success(`${accepted.length} Word change${accepted.length===1?'':'s'} applied to the Connect draft. Review Legal-owned clauses in DAG.`);
   }
   function trackPreviewField(event: React.FocusEvent<HTMLDivElement>) {
     const target=event.target as HTMLElement;
+    const editable=target.matches('input:not([type="button"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]),textarea,select,[contenteditable="true"],[role="combobox"]')&&!target.hasAttribute('disabled');
+    const editableContractContent=['type','clauses','terms'].includes(step);
+    const externalWordCopy=wordRedlining.externalCopyOutstanding&&wordRedlining.exports.length>0;
+    const supplierRoundActive=Boolean(supplierReviewState?.inviteActive&&!supplierReviewState.closed&&supplierEditWarningRoundRef.current!==supplierReviewState.round);
+    const showWordConflict=externalWordCopy&&!suppressEditWarningRef.current;
+    const showSupplierConflict=supplierRoundActive;
+    if(allowNextEditFocus.current)allowNextEditFocus.current=false;
+    else if(editable&&editableContractContent&&(showWordConflict||showSupplierConflict)&&!editConflictDialogOpen){
+      pendingEditFocus.current=target;
+      setEditConflictReason(showSupplierConflict?(showWordConflict?'both':'supplier'):'word');
+      setEditConflictDialogOpen(true);target.blur();return;
+    }
     const explicit=target.closest<HTMLElement>('[data-preview-field]')?.dataset['previewField'];
     if(explicit){setActivePreviewField(explicit);return;}
     const inputLabel=target.closest('label')?.textContent?.trim().toLowerCase()??'';
@@ -1417,11 +2175,20 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
     else if(target.closest('[data-form-section="contracting-parties"]'))setActivePreviewField(accessibleText.includes('parent')?'Parent supplier / group (optional)':accessibleText.includes('legal entit')?'Buyer legal entities':'Supplier');
     else if(target.closest('[data-form-section="agreement-period"]'))setActivePreviewField(accessibleText.includes('end')?'End date':accessibleText.includes('signature')?'Required signature date (optional)':'Effective date');
     else if(target.closest('[data-form-section="contract-name"]'))setActivePreviewField('Contract name');
-    else if(target.closest('[data-form-section="business-context"]'))setActivePreviewField(accessibleText.includes('cost')?'Cost center':accessibleText.includes('business unit')?'Business unit':'Business need (optional)');
+    else if(target.closest('[data-form-section="business-context"]'))setActivePreviewField(accessibleText.includes('business owner')?'Business owner':'Why does the business need this agreement?');
     else if(target.closest('[data-form-section="governing-law"]'))setActivePreviewField('Governing law');
     else if(target.closest('[data-form-section="pricing-details"]'))setActivePreviewField('Pricing table');
     else if(target.closest('[data-form-section="scope"]'))setActivePreviewField('Scope');
     else setActivePreviewField('');
+  }
+  function continueEditingAfterConflictWarning() {
+    if((editConflictReason==='word'||editConflictReason==='both')&&suppressEditWarningChecked){
+      suppressEditWarningRef.current=true;
+      const next={...draft,wordRedlining:{...wordRedlining,suppressEditWarning:true}};saveDraft(next);setDraft(next);
+    }
+    if((editConflictReason==='supplier'||editConflictReason==='both')&&supplierReviewState)supplierEditWarningRoundRef.current=supplierReviewState.round;
+    const target=pendingEditFocus.current;pendingEditFocus.current=null;allowNextEditFocus.current=true;setEditConflictDialogOpen(false);
+    window.setTimeout(()=>target?.focus(),30);
   }
   const hl = (_s: StepId) => 'transition-colors';
   const previewFieldHighlight = (field:string) => activePreviewField===field?'rounded-sm bg-primary-soft/70 px-1 transition-colors':'';
@@ -1438,11 +2205,12 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
       return;
     }
     const apply = () => {
+      if (destination !== step) resetTaskScrollOnChange.current = !clauseId;
       setStep(destination);
       if (destination === 'clauses') {
-        const target = clauseId ?? 'scope';
-        setFocusClause(target);
-        setEditingClause(editSelected || target === 'scope' ? target : '');
+        setCoreTermsInitiallyOpen(!clauseId);
+        setFocusClause(clauseId ?? '');
+        setEditingClause(clauseId && editSelected ? clauseId : '');
       } else {
         setFocusClause('');
         setEditingClause('');
@@ -1451,8 +2219,8 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
     apply();
   }
 
-  function finishCurrentClause() {
-    const currentId = focusClause || 'scope';
+  function finishCurrentClause(clauseId?: string) {
+    const currentId = clauseId || focusClause || 'scope';
     const currentIndex = clauseSequence.indexOf(currentId);
     const currentEntry = orderedClauseEntries.find(entry => entry.id === currentId);
     const currentText = currentId === 'scope' ? clausePlainText(draft.scope)
@@ -1489,29 +2257,65 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
   const requestPreview = isNoContract && (step === 'type' || step === 'terms');
   const taskProgress = (id: StepId) => {
     if (id === 'type') {
-      const filled = [draft.title.trim() && draft.title !== 'New Contract', draft.supplier || draft.supplierToBeSelected, draft.category && draft.subcategory, draft.zone, legalEntityValues.length, draft.start, draft.end].filter(Boolean).length;
-      return { filled, total: 7, started: filled > 0, done: stepDone.type };
+      const filled = [draft.title.trim() && draft.title !== 'New Contract', (draft.sapOutlineAgreement??true)?draft.supplier:draft.parentSupplier, draft.category && draft.subcategory, draft.zone, legalEntityValues.length, draft.start, draft.end, draft.businessNeed?.trim(), draft.businessOwners?.length || (draft.businessOwnerName&&draft.businessOwnerEmail)].filter(Boolean).length;
+      return { filled, total: 9, started: filled > 0, done: stepDone.type };
     }
     if (id === 'supporting') {
       const attached = Boolean(draft.supportingDocuments?.some(document => document.category === 'Project Evidence' || document.category === 'Negotiation deck'));
       return { filled: attached ? 1 : 0, total: 1, started: attached, done: stepDone.supporting };
     }
+    if (id === 'compliance') {
+      const filled = applicableComplianceQuestions.filter(question=>Boolean(effectiveComplianceAnswer(question.id))).length;
+      return { filled, total: applicableComplianceQuestions.length, started: filled>0, done: stepDone.compliance };
+    }
+    if (id === 'risk') {
+      const filled = RISK_MANAGEMENT_QUESTIONS.filter((_,index)=>Boolean(effectiveRiskAnswer(index))).length;
+      return { filled, total: RISK_MANAGEMENT_QUESTIONS.length, started: filled>0, done: stepDone.risk };
+    }
     if (id === 'clauses' || id === 'terms') {
-      const filled = stepDone.clauses ? 7 : [true, draft.paymentDays, draft.paymentRunFrequency, draft.paymentTermMethod, draft.spendReviewed, draft.pricingVolume, reviewedClauseIds.size > 0].filter(Boolean).length;
-      return { filled, total: 7, started: filled > 0, done: stepDone.clauses };
+      const items = commercial ? [
+        Boolean(draft.spendReviewed),
+        Number(draft.value.replace(/,/g,'')) <= 0 || Boolean(draft.valueBasis),
+        Boolean(draft.paymentDays.trim()),
+        Boolean(draft.paymentTermMethod),
+        Boolean(draft.paymentRunFrequency),
+        allClausesReviewed,
+      ] : [allClausesReviewed];
+      return { filled: items.filter(Boolean).length, total: items.length, started: items.some(Boolean), done: stepDone.clauses };
     }
     if (id === 'review' || id === 'legal') {
-      const filled = [draft.status === 'Negotiation' || supplierReviewSkipped || draft.supplierReviewSkipped, draft.legal?.status === 'In review' || legalOk || draft.legalPreReviewSkipped || draft.legalPreReviewNotRequired].filter(Boolean).length;
-      return { filled, total: 2, started: filled > 0, done: stepDone.review && stepDone.legal };
+      const filled = [draft.status === 'Negotiation' || supplierReviewSkipped || draft.supplierReviewSkipped || draft.supplierPreReviewApproved, !draft.businessOwnerReviewSelected || draft.businessOwnerReviewCompleted || draft.supplierReviewers?.some(person=>person.role==='Business owner'&&person.status==='Submitted'), draft.legal?.status === 'In review' || legalOk || draft.legalPreReviewSkipped || draft.legalPreReviewNotRequired].filter(Boolean).length;
+      return { filled, total: 2, started: filled > 0, done: stepDone.review };
     }
     return { filled: currentApproval ? 1 : 0, total: 1, started: Boolean(currentApproval), done: approvalTaskDone };
   };
+  const buyerQuickActions = [{id:'rebate',label:'Rebate'},{id:'pricing-table',label:'Pricing Table'},...Object.entries(COMPLIANCE_CLAUSE_TEMPLATES).map(([id,item])=>({id,label:item.name}))];
+  const activeQuickActionIds = [...(draft.rebateTerms||draft.clauses.some(clause=>clause.id==='commercial-rebate')?['rebate']:[]),...(draft.pricingVolume?['pricing-table']:[]),...Object.keys(COMPLIANCE_CLAUSE_TEMPLATES).filter(id=>draft.clauses.some(clause=>clause.id===`compliance-${id}`))];
+  const renderClauseAddButton = (label:string, schedule:1|2|3=3, style:'primary'|'secondary'='primary') => <ClauseLibraryPopover index={draft.clauses.length} library={typeLibrary} mine={myClauses} clauses={draft.clauses} onOpen={setClauseInsertAt} onUse={(insertIndex,clause,wording,position)=>applyFromLibrary(clause,wording,position,insertIndex,schedule)} onCreateNew={index=>startCreatingClause(index,schedule)} onQuickAction={runClauseQuickAction} onRemove={removeClauseOption} quickActions={buyerQuickActions} activeQuickActions={activeQuickActionIds}><Button type="button" variant={style==='secondary'?'secondary':'primary'} size="small" className={style==='secondary'?'h-11 w-full justify-start px-3':''}><Plus className="size-4"/>{label}</Button></ClauseLibraryPopover>;
+  const valueBasisControl = <div data-dag-field="value-basis" className={`mt-3 ${dagFieldError('value-basis')}`}><p className="mb-1 text-xs font-medium text-muted-foreground">Value basis<RequiredDot/></p><PillFilterGroup ariaLabel="Value basis" size="small" value={valueBasis??''} options={[{value:'Annual value',label:'Annual value'},{value:'Total value',label:'Total value'}]} onValueChange={option=>update({valueBasis:option})}/></div>;
+  const enteredSpendLabel = currency === 'USD' ? fmtAbbreviatedUsd(Number(draft.value.replace(/,/g,'')) || 0) : `${currency} ${fmtMoney(Number(draft.value.replace(/,/g,'')) || 0)}`;
+  const valueNormalizationNote = Number(draft.value.replace(/,/g,''))>0 ? <div className="mt-2 space-y-1 text-xs text-muted-foreground">{valueBasis&&<><p>{valueBasis==='Annual value' ? `Annual value × ${durationMonths} months (${(durationMonths/12).toFixed(2)} years)` : 'Total contract value used as entered'}</p><p>Approval basis ≈ <strong className="font-semibold text-foreground">{fmtAbbreviatedUsd(dagSpendUsd)}</strong></p></>}{currency!=='USD'&&<p>FX snapshot · 1 {currency} = USD {fxSnapshot.usdPerUnit.toFixed(6)} · {fxSnapshot.asOf}, {fxSnapshot.quoteTime} · Investing.com</p>}</div> : null;
   return <div className="space-y-5">
     {finished && <DraftCompletionOverlay draft={draft} templateName={template?.name} legalPending={legalReviewRequired && !legalOk}/>}
-    <header className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b pb-2">
-      <div className="flex min-w-0 items-center gap-2.5"><Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" aria-label="Back to contracts" onClick={() => navigate({ to: '/my-contracts' })}><ArrowLeft className="size-4" /></Button><div className="min-w-0"><h1 className="truncate text-base font-semibold leading-5">{draft.title || 'Untitled contract'}</h1><div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground"><span className="tabular-nums">{draft.id}</span><span aria-hidden="true">·</span><Pill tone={currentApproval?.phase==='Request'||sharedReviewActive ? 'primary' : 'neutral'}>{currentApproval?.phase==='Request'?'DAG in progress':sharedReviewActive ? 'Supplier review' : 'Draft'}</Pill><span aria-live="polite">{taskEditsPending ? 'Unsaved changes' : 'All changes saved'}</span></div></div></div>
-      <div className="flex items-center gap-2">{currentApproval ? <span className="hidden text-xs text-muted-foreground sm:inline">DAG in progress · {currentApproval.reviewers.filter(reviewer=>reviewer.status==="Approved").length}/{currentApproval.reviewers.length} approved</span> : null}<Button size="sm" variant="ghost" onClick={() => setHistory(true)}><History className="size-4" />History</Button></div>
-    </header>
+    <Heading className="min-h-14 border-b pb-2">
+      <HeadingContent className="flex min-w-0 items-center gap-2.5">
+        <IconButton icon={<ArrowLeft className="size-4" />} label="Back to contracts" onClick={() => navigate({ to: '/my-contracts' })} className="shrink-0 bg-transparent" />
+        <div className="min-w-0">
+          <HeadingTitle level={1} className="truncate">{draft.title || 'Untitled contract'}</HeadingTitle>
+          <HeadingDescription className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-support">
+            <span className="tabular-nums">{draft.id}</span><span aria-hidden="true">·</span>
+            <Pill tone={currentApproval?.phase==='Request'||sharedReviewActive ? 'primary' : 'neutral'}>{currentApproval?.phase==='Request'?'DAG in progress':sharedReviewActive ? 'Supplier review' : 'Draft'}</Pill>
+            <span aria-live="polite">{taskEditsPending ? 'Unsaved changes' : 'All changes saved'}</span>
+          </HeadingDescription>
+        </div>
+      </HeadingContent>
+      <HeadingActions className="gap-1.5">
+        {currentApproval ? <HeadingStatus className="hidden text-support text-muted-foreground sm:inline-flex">DAG in progress · {currentApproval.reviewers.filter(reviewer=>reviewer.status==="Approved").length}/{currentApproval.reviewers.length} approved</HeadingStatus> : null}
+        <Popover><PopoverTrigger asChild><Button size="small" variant="tertiary"><Share2 className="size-4"/>Share Document</Button></PopoverTrigger><PopoverContent align="end" className="w-72 space-y-1.5 p-2"><p className="px-2 py-1 text-xs font-semibold text-muted-foreground">Send to supplier</p><Button type="button" variant="ghost" className="h-auto w-full justify-start gap-2.5 py-2 text-left" onClick={()=>ask('supplier','Connect')}><ExternalLink className="size-4 shrink-0"/><span><span className="block text-sm font-medium">Send online document link</span><span className="block text-xs font-normal text-muted-foreground">Supplier reviews in Connect</span></span></Button><Button type="button" variant="ghost" className="h-auto w-full justify-start gap-2.5 py-2 text-left" onClick={()=>ask('supplier','Word')}><WordDocumentIcon/><span><span className="block text-sm font-medium">Send editable Word document</span><span className="block text-xs font-normal text-muted-foreground">Download a .docx and email it</span></span></Button><DropdownMenuSeparator/><p className="px-2 py-1 text-xs font-semibold text-muted-foreground">Copy a link</p><Button type="button" variant="ghost" className="w-full justify-start" onClick={async()=>{const link=`${window.location.origin}/supplier-review/${encodeURIComponent(draft.id)}`;try{await navigator.clipboard.writeText(link);toast.success('Supplier link copied');}catch{toast.error('Could not copy the supplier link');}}}><Copy className="size-4"/>Copy supplier link</Button><Button type="button" variant="ghost" className="w-full justify-start" onClick={async()=>{const link=`${window.location.origin}/contract-creation?contractId=${encodeURIComponent(draft.id)}&step=review`;try{await navigator.clipboard.writeText(link);toast.success('Internal link copied');}catch{toast.error('Could not copy the internal link');}}}><Copy className="size-4"/>Copy internal link</Button></PopoverContent></Popover>
+        <DropdownMenu><DropdownMenuTrigger asChild><Button size="small" variant="tertiary" aria-label="Word document actions"><WordDocumentIcon/>Download / Upload<ChevronDown className="size-3.5"/></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-64"><DropdownMenuItem onSelect={()=>openWordDownload()}><Download className="size-4"/>Download Word<span className="ml-auto text-xs text-muted-foreground">Editable copy</span></DropdownMenuItem><DropdownMenuSeparator/><DropdownMenuItem disabled={step!=='review'} onSelect={()=>openWordReturn()}><Upload className="size-4"/>Upload revised Word<span className="ml-auto text-xs text-muted-foreground">Review changes</span></DropdownMenuItem></DropdownMenuContent></DropdownMenu>
+        <Button size="small" variant="tertiary" onClick={() => setHistory(true)}><History className="size-4"/>History</Button>
+      </HeadingActions>
+    </Heading>
     {!canvasMode && intake && <div className="rounded-md border-l-4 border-primary bg-primary-soft/40 p-3 text-sm"><b>From request {intake.id}</b> · {intake.supplier} · needed by {intake.neededBy}<p className="text-xs text-muted-foreground">{intake.purpose}</p></div>}
     {!canvasMode && unavailable && <div className="rounded-md bg-unfavorable-soft p-3 text-sm">This request must finish intake review before drafting.</div>}
     {!canvasMode && draft.legal?.status === 'Changes proposed' && <div className="border-l-4 border-primary bg-primary-soft/40 p-3 text-sm"><strong>Legal returned v{draft.legal.version} to Procurement</strong><p className="mt-1 whitespace-pre-wrap">{draft.legal.note}</p></div>}
@@ -1521,127 +2325,136 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
     </nav>
     {step!=='approvals'&&<div className="hidden justify-end min-[1024px]:flex min-[1440px]:hidden"><Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={()=>setPreviewVisible(value=>!value)}>{previewVisible?<><EyeOff className="size-3.5"/>Hide preview</>:<><Eye className="size-3.5"/>Show preview</>}</Button></div>}
     {step==='approvals' ? (
-      <section data-authoring-scroll data-form-section="dag-start" className={`flex min-w-0 flex-1 flex-col bg-card p-5 sm:p-6 ${currentApproval ? 'min-h-[1500px] overflow-visible' : 'h-[calc(100dvh-180px)] min-h-[480px] overflow-hidden'}`}>
+      <section data-authoring-scroll data-form-section="dag-start" className={`flex min-w-0 flex-1 flex-col bg-card p-5 sm:p-6 ${currentApproval || (viewportMode === 'small' && step === 'approvals') ? 'min-h-[100dvh] overflow-visible' : 'h-[calc(100dvh-180px)] min-h-0 overflow-y-auto overscroll-contain'}`}>
         {currentApproval ? <div className="flex h-full min-h-0 flex-1 flex-col gap-3"><ApprovalWorkspace key={draft.id} contractId={draft.id}/></div> : <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)]">
           <section className="min-w-0 space-y-5 rounded-md border bg-card p-5 sm:p-6">
-            <h2 className="text-base font-semibold">Approval groups</h2>
-            {([{label:'Procurement',roles:['Procurement'] as const},{label:'Finance & Business',roles:['Finance','Business owner'] as const},{label:'Legal',roles:['Legal'] as const}] as const).map(group=>{
-              const picker=(role:DagApproverRole,className?:string)=><DagApproverPicker role={role} users={platformDagApprovers} buttonClassName={className ?? 'h-8 w-auto shrink-0'} onSelect={user=>addDagApprover(user,role)} onInvite={email=>createApproverAccess(role,email)}/>;
-              return <section key={group.label} className="space-y-3">
-                <div className="flex items-center justify-between gap-3"><h3 className="text-xs font-medium text-muted-foreground">{group.label}</h3>{group.roles.length===1&&picker(group.roles[0])}</div>
-                {group.roles.map(role=>{const people=scopedDagApprovers.filter(person=>person.role===role);return <div key={role} className="space-y-2">
-                  {group.roles.length>1&&<div className="flex items-center justify-between gap-3"><p className="text-xs font-medium text-muted-foreground">{role === 'Business owner' ? 'Business Owner' : role}</p>{picker(role)}</div>}
-                  {people.length>0?<div className="divide-y rounded-md border">{people.map(person=><label key={dagApproverKey(person)} className="flex min-w-0 cursor-pointer items-center gap-3 p-3"><Checkbox checked={selectedDagApprovers.includes(dagApproverKey(person))} onCheckedChange={checked=>toggleDagApprover(person,checked===true)} aria-label={`Select ${person.name} for ${role} approval`}/><span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-semibold text-primary" aria-hidden="true">{person.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{person.name}</span><span className="block truncate text-xs text-muted-foreground">{person.email}</span></span></label>)}</div>:<div className="flex min-h-14 items-center gap-3 rounded-md border px-3 py-2"><Users className="size-4 shrink-0 text-muted-foreground"/><span className="flex-1 text-sm text-muted-foreground">No approvers added</span></div>}
-                </div>})}
+              <div><h2 className="text-base font-semibold">Approval groups</h2><p className="mt-1 text-xs text-muted-foreground">Review the required roles, then add or change people for this request before starting.</p></div>
+            {!requiredDagStages.length&&<div role="status" className="rounded-md border border-unfavorable/40 bg-unfavorable-soft/30 p-3 text-sm"><p className="font-medium">No approval groups match this request yet.</p><p className="mt-1 text-xs text-muted-foreground">Check Category and subcategory, Contract Spend, payment term, Zone and country, Collaboration Model, contract type, entity and applicable compliance answers.</p></div>}
+            {requiredDagStages.map(stage=><section key={stage.step} className="space-y-3 rounded-md border p-3"><div><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Step {stage.step}</h3><p className="mt-1 text-xs text-muted-foreground">Roles in this step can approve in parallel.</p></div><div className="space-y-3">{stage.roles.map(role=>{
+              const picker=(className?:string)=><DagApproverPicker role={role} users={platformDagApprovers} buttonClassName={className ?? 'h-8 w-auto shrink-0'} onSelect={user=>addDagApprover(user,role)} onInvite={email=>createApproverAccess(role,email)}/>;
+              const people=scopedDagApprovers.filter(person=>person.role===role);
+              return <section key={role} data-dag-role={role} className={`space-y-2 ${dagValidationAttempted&&missingDagRoles.includes(role)?"rounded-sm outline outline-1 outline-unfavorable outline-offset-2":""}`}>
+                <div className="flex items-center justify-between gap-3"><p className="text-xs font-medium text-foreground">{role}</p>{picker()}</div>
+                {people.length>0?<div className="divide-y rounded-md border">{people.map(person=><label key={dagApproverKey(person)} className="flex min-w-0 cursor-pointer items-center gap-3 p-3"><Checkbox checked={selectedDagApprovers.includes(dagApproverKey(person))} onCheckedChange={checked=>toggleDagApprover(person,checked===true)} aria-label={`Select ${person.name} for ${role} approval`}/><span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-semibold text-primary" aria-hidden="true">{person.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{person.name}</span><span className="block truncate text-xs text-muted-foreground">{person.email}</span></span></label>)}</div>:<div className="flex min-h-14 items-center gap-3 rounded-md border px-3 py-2"><Users className="size-4 shrink-0 text-muted-foreground"/><span className="flex-1 text-sm text-muted-foreground">No approvers added</span></div>}
               </section>;
-            })}
+            })}</div></section>)}
             {dagValidationAttempted&&missingDagRoles.length>0&&<p role="alert" className="text-xs text-unfavorable">Select at least one approver for {missingDagRoles.join(', ')}.</p>}
           </section>
-          <aside className="min-w-0 space-y-3"><Button type="button" disabled={requestApprovalRequirements.length>0||missingDagRoles.length>0} className="h-11 w-full justify-center bg-[#f4c542] text-[#20242b] hover:bg-[#e7b934]" onClick={startRequestApprovals}><Send className="size-4"/>Start DAG</Button>
+          <aside className="min-w-0 space-y-3"><Button type="button" variant="primary" size="medium" className="h-11 w-full justify-center active:scale-[.98]" onClick={startRequestApprovals}><Send className="size-4"/>Start DAG</Button>
             <section className="space-y-4 rounded-md border bg-card p-5 sm:p-6"><div className="flex items-center justify-between gap-3"><h2 className="text-base font-semibold">Requirements to start</h2><span className="text-xs text-muted-foreground">{dagReadyRequirements} of {allDagRequirements.length} ready</span></div><div className="h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width]" style={{width:`${dagReadyRequirements/Math.max(1,allDagRequirements.length)*100}%`}}/></div><ul className="space-y-1">{allDagRequirements.map(requirement=><li key={requirement.id}><button type="button" onClick={()=>focusDagRequirement(requirement)} className={`flex w-full items-center gap-2 rounded-sm px-1 py-1.5 text-left text-sm hover:bg-muted ${requirement.missing&&dagValidationAttempted?'text-unfavorable':''}`}><span className="grid size-4 shrink-0 place-items-center">{requirement.missing?<CircleDashed className="size-3.5"/>:<Check className="size-3.5 text-favorable"/>}</span><span className="min-w-0 flex-1">{requirement.label}</span><span className="text-xs text-muted-foreground">{requirement.missing?'Required':'Complete'}</span>{requirement.missing&&<ChevronRight className="size-3.5 text-muted-foreground"/>}</button></li>)}</ul></section>
           </aside>
         </div>}
       </section>):<div className="h-[calc(100dvh-250px)] min-h-[420px] min-[1024px]:min-h-[480px]"><ResizablePanelGroup orientation="horizontal" className="h-full min-h-0 items-stretch gap-0 overflow-hidden rounded-md"><ResizablePanel panelRef={formPanelRef} defaultSize={formPanelSize} minSize={viewportMode==='small'||(viewportMode==='notebook'&&!previewVisible)?'0':'38'} collapsible collapsedSize="0" className={`flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-card ${viewportMode==='small'||(viewportMode==='notebook'&&!previewVisible)?'':'min-w-[560px]'}`}><div data-authoring-scroll className="flex min-h-0 min-w-0 flex-1 overflow-y-auto bg-card">
-      {step !== 'supporting' && step !== 'review' && <div className="hidden w-11 shrink-0 border-r bg-card pt-16 min-[1440px]:sticky min-[1440px]:top-0 min-[1440px]:z-20 min-[1440px]:block"><QuestionnaireSectionRail sections={questionnaireSections} /></div>}
+      {step !== 'supporting' && step !== 'review' && step !== 'compliance' && step !== 'risk' && <div className="hidden w-11 shrink-0 border-r bg-card pt-16 min-[1440px]:sticky min-[1440px]:top-0 min-[1440px]:z-20 min-[1440px]:block"><QuestionnaireSectionRail sections={questionnaireSections} /></div>}
       <div className="min-w-0 flex-1 px-5" onFocusCapture={trackPreviewField} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setActivePreviewField('');}}>
     {/* LEFT · guided builder */}
     <div className="min-w-0">
       <section className="flex min-h-full flex-col bg-card px-3 py-2 sm:px-5">
         <div className="min-h-0 flex-1 pb-5">
-        {step === 'review' ? <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-semibold">{visibleSteps[stepIndex]?.title}</h2><p className="mt-1 text-[13px] text-muted-foreground">{visibleSteps[stepIndex]?.hint}</p></div><div className="flex flex-wrap items-center gap-2"><Popover><PopoverTrigger asChild><Button type="button" size="sm" variant="outline"><Copy className="size-4"/>Copy shared link</Button></PopoverTrigger><PopoverContent align="end" className="w-64 space-y-2 p-3"><p className="text-sm font-semibold">Choose a shared link</p><Button type="button" variant="ghost" className="w-full justify-start" onClick={async()=>{const link=`${window.location.origin}/supplier-review/${encodeURIComponent(draft.id)}`;try{await navigator.clipboard.writeText(link);toast.success('Supplier link copied');}catch{toast.error('Could not copy the supplier link');}}}><Copy className="size-4"/>Copy Supplier Link</Button><Button type="button" variant="ghost" className="w-full justify-start" onClick={async()=>{const link=`${window.location.origin}/contract-creation?contractId=${encodeURIComponent(draft.id)}&step=review`;try{await navigator.clipboard.writeText(link);toast.success('Internal review link copied');}catch{toast.error('Could not copy the internal link');}}}><Copy className="size-4"/>Copy Internal Link</Button></PopoverContent></Popover><Button type="button" size="sm" onClick={()=>{if(taskEditsPending)saveTaskEdits();onOpenSharedDocument(draft.id,'review');}}><ExternalLink className="size-4"/>Open shared document</Button></div></div> : <><h2 className="text-2xl font-semibold">{visibleSteps[stepIndex]?.title}</h2><p className="mb-6 text-[13px] text-muted-foreground">{visibleSteps[stepIndex]?.hint}</p></>}
+        {step === 'review' ? <div className="mb-6 flex min-w-0 flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h2 className="text-2xl font-semibold">{taskList.find(task => task.id === step)?.title}</h2></div><div className="flex min-w-0 flex-wrap justify-start gap-2"><Popover><PopoverTrigger asChild><Button type="button" size="small" variant="tertiary" className="min-w-0 justify-center"><Share2 className="size-4"/>Share Document</Button></PopoverTrigger><PopoverContent align="end" className="w-72 space-y-1.5 p-2"><p className="px-2 py-1 text-xs font-semibold text-muted-foreground">Send to supplier</p><Button type="button" variant="ghost" className="h-auto w-full justify-start gap-2.5 py-2 text-left" onClick={()=>ask('supplier','Connect')}><ExternalLink className="size-4 shrink-0"/><span><span className="block text-sm font-medium">Send online document link</span><span className="block text-xs font-normal text-muted-foreground">Supplier reviews in Connect</span></span></Button><Button type="button" variant="ghost" className="h-auto w-full justify-start gap-2.5 py-2 text-left" onClick={()=>ask('supplier','Word')}><WordDocumentIcon/><span><span className="block text-sm font-medium">Send editable Word document</span><span className="block text-xs font-normal text-muted-foreground">Download a .docx and email it</span></span></Button><DropdownMenuSeparator/><p className="px-2 py-1 text-xs font-semibold text-muted-foreground">Copy a link</p><Button type="button" variant="ghost" className="w-full justify-start" onClick={async()=>{const link=`${window.location.origin}/supplier-review/${encodeURIComponent(draft.id)}`;try{await navigator.clipboard.writeText(link);toast.success('Supplier link copied');}catch{toast.error('Could not copy the supplier link');}}}><Copy className="size-4"/>Copy supplier link</Button><Button type="button" variant="ghost" className="w-full justify-start" onClick={async()=>{const link=`${window.location.origin}/contract-creation?contractId=${encodeURIComponent(draft.id)}&step=review`;try{await navigator.clipboard.writeText(link);toast.success('Internal link copied');}catch{toast.error('Could not copy the internal link');}}}><Copy className="size-4"/>Copy internal link</Button></PopoverContent></Popover><DropdownMenu><DropdownMenuTrigger asChild><Button type="button" size="small" variant="tertiary"><WordDocumentIcon/>Download / Upload<ChevronDown className="size-3.5"/></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-64"><DropdownMenuItem onSelect={()=>openWordDownload()}><Download className="size-4"/>Download Word</DropdownMenuItem><DropdownMenuSeparator/><DropdownMenuItem onSelect={()=>openWordReturn()}><Upload className="size-4"/>Upload revised Word</DropdownMenuItem></DropdownMenuContent></DropdownMenu><Button type="button" size="small" variant="secondary" className="min-w-0 justify-center" onClick={()=>{if(taskEditsPending)saveTaskEdits();onOpenSharedDocument(draft.id,'review');}}><ExternalLink className="size-4"/>Open Shared Document</Button></div></div> : <><div className="mb-1 flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-2xl font-semibold">{taskList.find(task => task.id === step)?.title}</h2><p className="mb-6 text-[13px] text-muted-foreground">{taskList.find(task => task.id === step)?.hint}</p></div>{(step === 'type' || step === 'clauses') && <div className="flex shrink-0 flex-wrap gap-2">{step === 'clauses' && <Button type="button" size="small" variant="tertiary" onClick={openWordDownload}><WordDocumentIcon/>Download Word</Button>}<Button type="button" size="small" variant="secondary" onClick={()=>{if(taskEditsPending)saveTaskEdits();stageAiCreationContext({draft});void navigate({to:'/contract-bulk-import',search:{contractId:draft.id}});}}><Sparkles className="size-4"/>Fill with AI</Button></div>}</div></>}
         {extracting && <p role="status" className="-mt-3 mb-4 text-xs text-muted-foreground">Reading document and extracting suggested details…</p>}
         {step === 'type' && draft.sourceName && !extracting && <p className="-mt-3 mb-4 rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground">Started from <span className="font-medium text-foreground">{draft.sourceName}</span>. Review any extracted values before continuing.</p>}
 
         {step === 'type' && <div className="space-y-8">
           {!isNoContract && <section data-form-section="agreement-type" className="scroll-mt-5 border-t pt-6">
-            <h3 className="text-lg font-semibold">Agreement type<RequiredDot /></h3>
-            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">{[...TEMPLATES].sort((a,b)=>AGREEMENT_TYPE_ORDER.indexOf(a.type)-AGREEMENT_TYPE_ORDER.indexOf(b.type)).map(t => { const selected = draft.templateId === t.id; return <button key={t.id} type="button" onClick={() => pickTemplate(t.id)} aria-pressed={selected} className={`flex min-h-12 min-w-0 items-center justify-between gap-2 rounded-md border px-3 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selected ? 'border-primary bg-primary-soft/50' : 'hover:border-foreground/30 hover:bg-muted'}`}><span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5"><span className="text-sm font-semibold">{t.type === 'Short-term' ? 'Short Term' : t.type}</span><span aria-hidden="true" className="text-muted-foreground">•</span><span className="text-[13px] text-muted-foreground">{t.name}</span></span><span aria-hidden="true" className={`grid size-4 shrink-0 place-items-center rounded-full border ${selected ? 'border-primary' : 'border-muted-foreground/50'}`}>{selected && <span className="size-2 rounded-full bg-primary" />}</span></button>; })}</div>
-            {type==='NDA'&&<div data-dag-field="nda-direction" className={`mt-4 space-y-2 rounded-md border p-3 ${dagFieldError('nda-direction')}`}><p className="text-sm font-medium">Who will disclose confidential information?<RequiredDot /></p><div className="flex flex-wrap gap-2">{([{value:'One-way',label:'One-way NDA',description:'Only the supplier discloses confidential information to AB InBev.'},{value:'Two-way',label:'Two-way NDA',description:'Both AB InBev and the supplier may disclose confidential information.'}] as const).map(option=><button key={option.value} type="button" aria-pressed={draft.ndaDirection===option.value} onClick={()=>update({ndaDirection:option.value,clauses:draft.clauses.map(clause=>clause.name.toLowerCase().includes('confidential')?{...clause,text:ndaDisclosureText(option.value)}:clause)})} className={`rounded-full border px-3 py-1.5 text-sm ${draft.ndaDirection===option.value?'border-primary bg-primary-soft':'hover:bg-muted'}`} title={option.description}>{option.label}</button>)}</div></div>}
+            <h3 className="text-section-title font-semibold">Agreement type<RequiredDot /></h3>
+            <OptionSelect label="Agreement type" value={draft.templateId} onValueChange={pickTemplate} className="mt-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3" optionClassName="min-h-12 px-3 py-2" options={[...TEMPLATES].sort((a,b)=>AGREEMENT_TYPE_ORDER.indexOf(a.type)-AGREEMENT_TYPE_ORDER.indexOf(b.type)).map(t=>({value:t.id,title:<span className="flex flex-wrap items-baseline gap-x-1.5"><span className="font-semibold">{t.type==='Short-term'?'Short Term':t.type}</span><span aria-hidden="true" className="text-muted-foreground">·</span><span className="text-muted-foreground">{t.name}</span></span>}))}/>
+            {type==='NDA'&&<div data-dag-field="nda-direction" className={`mt-4 space-y-2 rounded-md border p-3 ${dagFieldError('nda-direction')}`}><p className="text-sm font-medium">Who will disclose confidential information?<RequiredDot /></p><PillFilterGroup ariaLabel="NDA disclosure direction" size="small" value={draft.ndaDirection??''} options={[{value:'One-way',label:'One-way NDA',description:'Only the supplier discloses confidential information to AB InBev.'},{value:'Two-way',label:'Two-way NDA',description:'Both AB InBev and the supplier may disclose confidential information.'}]} onValueChange={option=>update({ndaDirection:option,clauses:draft.clauses.map(clause=>clause.name.toLowerCase().includes('confidential')?{...clause,text:ndaDisclosureText(option)}:clause)})}/></div>}
           </section>}
           <section data-form-section="document-source" className="scroll-mt-5 border-t pt-6">
-            <div className="flex flex-wrap items-center gap-2"><h3 className="text-lg font-semibold">Document source<RequiredDot /></h3><TooltipProvider delayDuration={200}><Tooltip><TooltipTrigger asChild><button type="button" aria-label="About document source" className="rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Info className="size-4" /></button></TooltipTrigger><TooltipContent side="right" className="w-72 space-y-2 text-xs leading-relaxed"><p><b>Our paper</b> starts from the company’s contract template.</p><p><b>Supplier paper</b> starts from a document provided by the supplier.</p><p><b>No paper</b> starts project and spend approvals without attaching a contract document. The contract can be added later.</p></TooltipContent></Tooltip></TooltipProvider></div>
-            <div className="mt-3 flex flex-wrap gap-2"><button type="button" aria-pressed={draft.origin==='Buyer template'} onClick={()=>selectDocumentSource('Buyer template')} className={`rounded-md border px-3 py-2 text-sm font-medium transition-colors ${draft.origin==='Buyer template'?'border-primary bg-primary-soft':'hover:bg-muted'}`}>Our paper</button><button type="button" aria-pressed={draft.origin==='Supplier paper'} onClick={()=>selectDocumentSource('Supplier paper')} className={`rounded-md border px-3 py-2 text-sm font-medium transition-colors ${draft.origin==='Supplier paper'?'border-primary bg-primary-soft':'hover:bg-muted'}`}>Supplier paper</button><TooltipProvider delayDuration={200}><Tooltip><TooltipTrigger asChild><span tabIndex={0}><button type="button" disabled aria-disabled="true" className="cursor-not-allowed rounded-md border px-3 py-2 text-sm font-medium opacity-50">No paper</button></span></TooltipTrigger><TooltipContent side="bottom" className="text-xs">This option is disabled for your user profile.</TooltipContent></Tooltip></TooltipProvider></div>
+            <div className="flex flex-wrap items-center gap-2"><h3 className="text-section-title font-semibold">Document source<RequiredDot /></h3><TooltipProvider delayDuration={200}><Tooltip><TooltipTrigger asChild><button type="button" aria-label="About document source" className="rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Info className="size-4" /></button></TooltipTrigger><TooltipContent side="right" className="w-72 space-y-2 text-xs leading-relaxed"><p><b>Our paper</b> starts from the company’s contract template.</p><p><b>Supplier paper</b> starts from a document provided by the supplier.</p><p><b>No paper</b> starts project and spend approvals without attaching a contract document. The contract can be added later.</p></TooltipContent></Tooltip></TooltipProvider></div>
+            <div className="mt-3"><PillFilterGroup ariaLabel="Document source" size="medium" value={draft.origin==='Supplier paper'?'Supplier paper':'Our paper'} options={[{value:'Our paper',label:'Our paper',tooltip:'Start from the company’s contract template.'},{value:'Supplier paper',label:'Supplier paper',tooltip:'Start from a document provided by the supplier.'},{value:'No paper',label:'No paper',disabled:true,tooltip:'This option is disabled for your user profile.'}]} onValueChange={source=>selectDocumentSource(source==='Our paper'?'Buyer template':'Supplier paper')}/></div>
             {draft.origin==='Supplier paper'&&<div className={`mt-4 rounded-md border p-3 ${!supplierPaperDocument?'border-unfavorable bg-unfavorable-soft/30':''}`}><div className="flex flex-wrap items-center gap-3"><div className="min-w-0 flex-1"><p className="text-sm font-medium">Supplier paper document<RequiredDot /></p><p className="mt-1 text-xs text-muted-foreground">Upload the supplier-provided contract so it can be reviewed before approval and signature.</p>{supplierPaperDocument&&<p className="mt-2 truncate text-xs font-medium text-favorable">Attached · {supplierPaperDocument.name}</p>}</div><label className="shrink-0 cursor-pointer rounded-md border bg-background px-3 py-2 text-xs font-medium hover:bg-muted focus-within:ring-2 focus-within:ring-ring">{supplierPaperDocument?'Replace document':'Upload document'}<input className="sr-only" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" aria-label="Upload supplier paper document" onChange={event=>{const file=event.currentTarget.files?.[0];if(file)attachSupplierPaperFile(file);event.currentTarget.value='';}}/></label>{supplierPaperDocument&&<Button type="button" size="icon" variant="ghost" className="size-8" aria-label="Remove supplier paper document" onClick={removeSupplierPaperFile}><X className="size-4"/></Button>}</div></div>}
           </section>
           <section data-form-section="classification" className="scroll-mt-5 border-t pt-6">
-            <h3 className="text-lg font-semibold">Classification</h3>
-            <p className="mt-1 text-[13px] text-muted-foreground">Select a category and subcategory, then choose a zone. Country is optional.</p>
+            <h3 className="text-section-title font-semibold">Classification</h3>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <div data-dag-field="category" className={dagFieldError('category')}><p className="mb-1 text-sm font-medium">Category & subcategory<RequiredDot /></p><TreeMultiSelect label="Category & subcategory" showLabelInTrigger={false} emptyLabel="Select a subcategory" groups={CONTRACT_CATEGORY_GROUPS} value={draft.category && draft.subcategory ? [`item:${draft.category}:${draft.subcategory}`] : []} singleItemSelection allowGroupSelection={false} onApply={selection => { const child = selection.find(item => item.startsWith('item:')); const [category = '', subcategory = ''] = child ? child.slice(5).split(':') : ['', '']; update({ category, subcategory }); }} /></div>
-              <div data-dag-field="zone" className={dagFieldError('zone')}><p className="mb-1 text-sm font-medium">Zone & country<RequiredDot /></p><TreeMultiSelect label="Zone & country" showLabelInTrigger={false} emptyLabel="Select a zone" groups={CONTRACT_ZONE_GROUPS} value={draft.zone ? [draft.country ? `item:${draft.zone}:${draft.country}` : `group:${draft.zone}`] : []} onApply={selection => { const child = selection.find(item => item.startsWith('item:')); const [zone = '', country = ''] = child ? child.slice(5).split(':') : [selection.find(item => item.startsWith('group:'))?.slice(6) ?? '']; update({ zone, country }); }} /></div>
+              <div data-dag-field="category" className={dagFieldError('category')}><p className="mb-1 text-sm font-medium">Category & subcategory<RequiredDot /></p><TreeMultiSelect label="Category & subcategory" showLabelInTrigger={false} fieldSize="medium" emptyLabel="Select a subcategory" groups={CONTRACT_CATEGORY_GROUPS} value={draft.category && draft.subcategory ? CONTRACT_CATEGORY_GROUPS.flatMap(group=>group.items.flatMap(category=>category.children??[]).filter(item=>item.id===`${draft.category}::${draft.subcategory}`).map(item=>`item:${group.id}:${item.id}`)) : []} singleItemSelection allowGroupSelection={false} onApply={selection => { const selected=selection.find(item=>item.startsWith('item:'));const payload=selected?.slice(5)??'';const familyEnd=payload.indexOf(':');const encoded=familyEnd>=0?payload.slice(familyEnd+1):'';const pair=encoded.indexOf('::');const category=pair>=0?encoded.slice(0,pair):'';const subcategory=pair>=0?encoded.slice(pair+2):'';const suggested=collaborationModelFor(draft.country,subcategory);update({category,subcategory,...(!draft.collaborationModelManual?{collaborationModel:suggested}: {})}); }} />{draft.category&&draft.subcategory&&<p className="mt-1 text-xs text-muted-foreground">DAG triggered: <span className="font-medium text-foreground">{selectedDagType??'No DAG assigned'}</span></p>}</div>
+              <div data-dag-field="zone" className={dagFieldError('zone')}><p className="mb-1 text-sm font-medium">Zone & country<RequiredDot /></p><TreeMultiSelect label="Zone & country" showLabelInTrigger={false} fieldSize="medium" emptyLabel="Select a zone" groups={CONTRACT_ZONE_GROUPS} value={draft.zone ? [draft.country ? `item:${draft.zone}:${draft.country}` : `group:${draft.zone}`] : []} onApply={selection => { const child = selection.find(item => item.startsWith('item:')); const [zone = '', country = ''] = child ? child.slice(5).split(':') : [selection.find(item => item.startsWith('group:'))?.slice(6) ?? ''];const suggested=collaborationModelFor(country,draft.subcategory);const normalizedCountry=country==='USA'?'United States':country==='Dominican Rep.'?'Dominican Republic':country;const prefixes=zone==='GHQ'?null:country?[`${normalizedCountry} ·`]:zone==='NAZ'?['United States ·']:zone==='SAZ'?['Brazil ·']:zone==='EUR'?['Switzerland ·','Belgium ·']:[];const autoEntities=prefixes===null?[...LEGAL_ENTITIES]:prefixes.length?LEGAL_ENTITIES.filter(entity=>prefixes.some(prefix=>entity.startsWith(prefix))):[];update({zone,country,legalEntities:autoEntities,entity:autoEntities[0]??'',...(!draft.collaborationModelManual?{collaborationModel:suggested}:{})}); }} /></div>
+              <div data-dag-field="collaboration-model" data-collaboration-model className={`sm:col-span-2 ${dagFieldError('collaboration-model')}`}><p className="mb-1 text-sm font-medium">Collaboration Model<RequiredDot /></p><SearchSelect ariaLabel="Collaboration Model" placeholder="Search collaboration models…" emptyLabel="Select a model" fieldSize="medium" isInvalid={Boolean(dagFieldError('collaboration-model'))} value={draft.collaborationModel??''} options={collaborationModelOptions} onChange={value=>update({collaborationModel:value as NonNullable<AuthoringDraft['collaborationModel']>,collaborationModelManual:true})}/>{draft.collaborationModel&&!draft.collaborationModelManual&&<p className="mt-1 text-xs text-muted-foreground">Suggested from the selected country and procurement subcategory. You can change it.</p>}</div>
             </div>
 
           </section>
           <section data-form-section="contracting-parties" className="scroll-mt-5 border-t pt-6">
-            <h3 className="text-lg font-semibold">Contracting parties</h3>
-            <div data-dag-field="sap-record" className="mt-4">
-              <h4 className="text-sm font-medium">How will this agreement be used?<RequiredDot /></h4>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {[{value:true,label:'With one single supplier',help:'Use this agreement to purchase directly from one supplier. The supplier record is required.'},{value:false,label:'With supplier group or global use',help:'Use this agreement across a supplier group or globally, then allocate purchases to legal entities by zone.'}].map(option=><TooltipProvider key={String(option.value)} delayDuration={250}><Tooltip><TooltipTrigger asChild><button type="button" aria-pressed={(draft.sapOutlineAgreement??true)===option.value} onClick={()=>update({sapOutlineAgreement:option.value})} className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${((draft.sapOutlineAgreement??true)===option.value)?'border-primary bg-primary-soft/50':'hover:bg-muted'}`}>{option.label}<Info aria-hidden="true" className="size-3.5 text-muted-foreground"/></button></TooltipTrigger><TooltipContent side="bottom" className="max-w-80 text-xs leading-5">{option.help}</TooltipContent></Tooltip></TooltipProvider>)}
+            <h3 className="text-section-title font-semibold">Contracting parties</h3>
+            <div className="mt-4 space-y-5">
+              <div data-dag-field="sap-record" className="space-y-2">
+                <p className="text-sm font-medium">Who will this agreement cover?</p>
+                <PillFilterGroup ariaLabel="Agreement coverage" size="medium" value={(draft.sapOutlineAgreement??true)?'one-supplier':'supplier-group'} options={[{value:'supplier-group',label:'Parent supplier or group',description:'Use this agreement for a parent supplier or group. Select the parent first; supplier choices can then be narrowed to that group.'},{value:'one-supplier',label:'One single supplier',description:'Use this agreement for one supplier. The supplier is required; its parent group is filled when available.'}]} onValueChange={selected=>update({sapOutlineAgreement:selected==='one-supplier'})}/>
               </div>
-            </div>
-            <div className="mt-3 grid gap-5 sm:grid-cols-2">
-              <div data-dag-field="supplier" className={`text-sm font-medium ${dagFieldError('supplier')}`}>Supplier {(draft.sapOutlineAgreement??true) && <RequiredDot />}<SearchSelect ariaLabel="Supplier" placeholder="Search suppliers…" className={field} value={draft.supplier} options={SUPPLIER_PROFILES.map(profile=>({value:profile.name,label:`${profile.name} · SAP ${profile.id}`}))} onChange={v => update({ supplier: v, parentSupplier: v, parentId: '' })} renderOptionAction={option => {
-                const profile = SUPPLIER_PROFILES.find(s => s.name === option.value);
-                return profile ? <button type="button" onClick={() => setSupplierProfileName(profile.name)} className="shrink-0 rounded px-2 py-1.5 text-xs font-medium text-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">View profile<ExternalLink className="ml-1 inline size-3" /></button> : null;
-              }} /></div>
-              <div data-dag-field="parent-supplier" className={`text-sm font-medium ${dagFieldError('parent-supplier')}`}>Parent supplier / group {draft.sapOutlineAgreement===false && <RequiredDot />}<SearchSelect ariaLabel="Parent supplier group" placeholder="Search supplier groups…" className={`${field} h-11`} value={draft.parentSupplier ?? ''} emptyLabel="Select a parent supplier or group" options={SUPPLIERS} onChange={v => update({ parentSupplier: v })} /></div>
-              {requiresParentAgreement && <div data-dag-field="parent" className={dagFieldError('parent')}>{parentAgreementField}</div>}
-              <div data-dag-field="entity" className={`text-sm font-medium ${dagFieldError('entity')}`}>Our legal entities<RequiredDot /><TreeMultiSelect label="Legal entities" emptyLabel="Select legal entities" groups={AUTHORING_LEGAL_ENTITY_GROUPS} value={legalEntityValues.map(entity => `item:legal-entities:${entity}`)} onApply={selection => { const entities = selection.includes('group:legal-entities') ? [...LEGAL_ENTITIES] : selection.filter(item => item.startsWith('item:legal-entities:')).map(item => item.slice('item:legal-entities:'.length)); update({ entity: entities[0] ?? '', legalEntities: entities, ...(draft.country!==undefined?{country:draft.country}:{}), ...(draft.zone!==undefined?{zone:draft.zone}:{}) }); }} /></div>
-              {type !== 'MSA' && !requiresParentAgreement && parentAgreementField}
+              <div className="grid gap-4 md:grid-cols-2">
+              <div data-dag-field="parent-supplier" className={`text-sm font-medium ${dagFieldError('parent-supplier')}`}>
+                <p>Parent supplier or group {draft.sapOutlineAgreement===false&&<RequiredDot />}</p>
+                <SearchSelect ariaLabel="Parent supplier or group" placeholder="Search parent suppliers…" className="mt-2" value={draft.parentSupplier ?? ''} emptyLabel="Select a parent supplier or group" options={directoryParentOptions} onChange={value=>{const supplier=directorySupplierOptions.find(profile=>profile.name===draft.supplier);update({parentSupplier:value,...(supplier&&supplier.parentName!==value?{supplier:''}:{})});}} footer={<div className="flex items-center gap-2"><Button type="button" size="xSmall" variant="tertiary" outlined={false} disabled={!directoryPermissions.createParent} onClick={()=>openSupplierCreation('parent')}><Plus className="size-4"/>Create parent group</Button>{!directoryPermissions.createParent&&<p className="px-1 pt-1.5 text-xs text-muted-foreground">Enable this permission in Settings → Access & AI.</p>}</div>} />
+              </div>
+              <div data-dag-field="supplier" className={`text-sm font-medium ${dagFieldError('supplier')}`}>
+                <p>Supplier {(draft.sapOutlineAgreement??true)&&<RequiredDot />}</p>
+                <SearchSelect ariaLabel="Supplier" placeholder={draft.parentSupplier?`Search suppliers in ${draft.parentSupplier}…`:'Search suppliers…'} className="mt-2" value={draft.supplier} options={supplierOptionsForSelectedParent.map(profile=>({value:profile.name,label:`${profile.name} · ${profile.id.startsWith('PENDING-')?'SAP code pending':`SAP ${profile.id}`}`}))} onChange={value=>{const profile=directorySupplierOptions.find(item=>item.name===value);update({supplier:value,parentSupplier:profile?.parentName||draft.parentSupplier||'',parentId:''});}} renderOptionAction={option=>SUPPLIER_PROFILES.some(profile=>profile.name===option.value)?<button type="button" onClick={()=>setSupplierProfileName(option.value)} className="shrink-0 rounded px-2 py-1.5 text-xs font-medium text-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">View profile<ExternalLink className="ml-1 inline size-3"/></button>:null} footer={<div className="flex items-center gap-2"><Button type="button" size="xSmall" variant="tertiary" outlined={false} disabled={!directoryPermissions.createSupplier} onClick={()=>openSupplierCreation('supplier')}><Plus className="size-4"/>Create supplier</Button>{!directoryPermissions.createSupplier&&<p className="px-1 pt-1.5 text-xs text-muted-foreground">Enable this permission in Settings → Access & AI.</p>}</div>} />
+              </div>
+              </div>
+              <div className="-mt-2"><Button type="button" size="xSmall" variant="tertiary" outlined={false} onClick={()=>setMdmRequestOpen(true)}><TicketCheck className="size-3.5"/>Report a supplier data issue</Button></div>
+              <div data-dag-field="parent" className={dagFieldError('parent')}>{parentAgreementField}</div>
+              <div data-dag-field="entity" className={`block w-full min-w-0 text-sm font-medium ${dagFieldError('entity')}`}><p>Buyer legal entities<RequiredDot /></p><TreeMultiSelect label="Buyer legal entities" showLabelInTrigger={false} fieldSize="medium" emptyLabel="Select legal entities" showGroupLabels={false} allowGroupSelection={false} groups={[{id:'legal-entities',label:'Legal entities',items:legalEntityOptions.map(entity=>({id:entity,label:entity}))}]} value={legalEntityValues.filter(entity=>legalEntityOptions.includes(entity)).map(entity => `item:legal-entities:${entity}`)} onApply={selection => { const entities = selection.includes('group:legal-entities') ? [...legalEntityOptions] : selection.filter(item => item.startsWith('item:legal-entities:')).map(item => item.slice('item:legal-entities:'.length)); update({ entity: entities[0] ?? '', legalEntities: entities, ...(draft.country!==undefined?{country:draft.country}:{}), ...(draft.zone!==undefined?{zone:draft.zone}:{}) }); }} /></div>
             </div>
           </section>
           <section data-form-section="agreement-period" className="scroll-mt-5 border-t pt-6">
-            <h3 className="text-lg font-semibold">Agreement period</h3>
+            <h3 className="text-section-title font-semibold">Agreement period</h3>
             <div className="mb-4 space-y-3">
-              <div><p className="text-sm font-medium">Contract term</p><TooltipProvider delayDuration={200}><div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Contract term type">{([
-                ['Fixed Term','The contract expires on the date you choose. An optional notice period gives both parties time to renegotiate or decide whether to extend.'],
-                ['Automatic Renewal','The contract renews automatically at the end of each term unless a party gives notice before the renewal date.'],
-                ['Perpetual','There is no expiry date. Termination follows the conditions in the agreement.'],
-              ] as const).map(([value,description])=><Tooltip key={value}><TooltipTrigger asChild><button type="button" aria-pressed={(draft.termType??'Fixed Term')===value} onClick={()=>{setCustomDuration(false);const end=value==='Perpetual'?'':draft.end||(draft.start?endDateAfterMonths(draft.start,12):'');update({termType:value,...(end!==draft.end?{end}:{})});}} className={`rounded-full border px-3 py-1 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${(draft.termType??'Fixed Term')===value?'border-foreground bg-foreground text-background':'hover:bg-muted'}`}>{value==='Automatic Renewal'?'Automatically Renew':value}</button></TooltipTrigger><TooltipContent side="top" className="max-w-64 text-left">{description}</TooltipContent></Tooltip>)}</div></TooltipProvider>
+              <div><p className="text-sm font-medium">Contract term</p><div className="mt-2"><PillFilterGroup ariaLabel="Contract term type" size="medium" value={draft.termType??'Fixed Term'} options={[{value:'Fixed Term',label:'Fixed Term',description:'The contract expires on the date you choose. An optional notice period gives both parties time to renegotiate or decide whether to extend.'},{value:'Automatic Renewal',label:'Automatically Renew',description:'The contract renews automatically at the end of each term unless a party gives notice before the renewal date.'},{value:'Perpetual',label:'Perpetual',description:'There is no expiry date. Termination follows the conditions in the agreement.'}]} onValueChange={value=>{setCustomDuration(false);const end=value==='Perpetual'?'':draft.end||(draft.start?endDateAfterMonths(draft.start,12):'');update({termType:value,...(end!==draft.end?{end}:{})});}}/></div>
               </div>
-              {draft.termType==='Automatic Renewal'&&<div className="grid gap-3 rounded-md border p-3"><div><span className="text-sm font-medium">Renew for</span><div className="mt-2 flex flex-wrap gap-2">{[3,6,12,24,36].map(months=><button key={months} type="button" aria-pressed={(draft.renewalTermMonths??12)===months} onClick={()=>update({renewalTermMonths:months})} className={`rounded-full border px-3 py-1 text-xs ${(draft.renewalTermMonths??12)===months?'border-foreground bg-foreground text-background':'hover:bg-muted'}`}>{months} months</button>)}<label className="flex items-center gap-1 text-xs text-muted-foreground">Custom <input type="number" aria-label="Custom renewal period in months" min="1" max="600" className="h-8 w-20 rounded-md border bg-background px-2 text-foreground" value={[3,6,12,24,36].includes(draft.renewalTermMonths??12)?'':draft.renewalTermMonths??12} placeholder="Months" onChange={event=>update({renewalTermMonths:Math.min(600,Math.max(1,Number(event.target.value)||1))})}/></label></div></div><div><div className="flex items-center gap-1 text-sm font-medium">Automatic renewals<TooltipProvider delayDuration={200}><Tooltip><TooltipTrigger asChild><button type="button" aria-label="About automatic renewal limits" className="rounded-sm text-muted-foreground hover:text-foreground"><Info className="size-3.5"/></button></TooltipTrigger><TooltipContent className="max-w-64 text-xs">How many times the agreement renews automatically if it is not ended or terminated earlier.</TooltipContent></Tooltip></TooltipProvider></div><div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label="Automatic renewal limit"><button type="button" aria-pressed={draft.renewalLimit==null} onClick={()=>update({renewalLimit:null})} className={`rounded-full border px-3 py-1 text-xs ${draft.renewalLimit==null?'border-foreground bg-foreground text-background':'hover:bg-muted'}`}>No limits</button><button type="button" aria-pressed={draft.renewalLimit!=null} onClick={()=>update({renewalLimit:Math.max(1,draft.renewalLimit??1)})} className={`rounded-full border px-3 py-1 text-xs ${draft.renewalLimit!=null?'border-foreground bg-foreground text-background':'hover:bg-muted'}`}>Set a limit</button>{draft.renewalLimit!=null&&<label className="flex items-center gap-2 text-xs text-muted-foreground"><Input type="number" aria-label="Maximum number of automatic renewals" min="1" max="99" className="h-8 w-20" value={draft.renewalLimit} onChange={event=>update({renewalLimit:Math.min(99,Math.max(1,Number(event.target.value)||1))})}/>renewals</label>}</div></div></div>}
+              {draft.termType==='Automatic Renewal'&&<div className="grid gap-3 rounded-md border p-3"><div><span className="text-sm font-medium">Renew for</span><div className="mt-2 flex flex-wrap gap-2">{[3,6,12,24,36].map(months=><button key={months} type="button" aria-pressed={(draft.renewalTermMonths??12)===months} onClick={()=>update({renewalTermMonths:months})} className={`rounded-full border px-3 py-1 text-xs ${(draft.renewalTermMonths??12)===months?'border-primary bg-primary text-primary-foreground':'border-input bg-background hover:border-primary hover:bg-primary-soft'}`}>{months} months</button>)}<label className="flex items-center gap-1 text-xs text-muted-foreground">Custom <Input type="number" aria-label="Custom renewal period in months" min="1" max="600" fieldSize="small" className="w-20" value={[3,6,12,24,36].includes(draft.renewalTermMonths??12)?'':draft.renewalTermMonths??12} placeholder="Months" onChange={event=>update({renewalTermMonths:Math.min(600,Math.max(1,Number(event.target.value)||1))})}/></label></div></div><div><div className="flex items-center gap-1 text-sm font-medium">Automatic renewals<TooltipProvider delayDuration={200}><Tooltip><TooltipTrigger asChild><button type="button" aria-label="About automatic renewal limits" className="rounded-sm text-muted-foreground hover:text-foreground"><Info className="size-3.5"/></button></TooltipTrigger><TooltipContent className="max-w-64 text-xs">How many times the agreement renews automatically if it is not ended or terminated earlier.</TooltipContent></Tooltip></TooltipProvider></div><div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label="Automatic renewal limit"><button type="button" aria-pressed={draft.renewalLimit==null} onClick={()=>update({renewalLimit:null})} className={`rounded-full border px-3 py-1 text-xs ${draft.renewalLimit==null?'border-primary bg-primary text-primary-foreground':'border-input bg-background hover:border-primary hover:bg-primary-soft'}`}>No limits</button><button type="button" aria-pressed={draft.renewalLimit!=null} onClick={()=>update({renewalLimit:Math.max(1,draft.renewalLimit??1)})} className={`rounded-full border px-3 py-1 text-xs ${draft.renewalLimit!=null?'border-primary bg-primary text-primary-foreground':'border-input bg-background hover:border-primary hover:bg-primary-soft'}`}>Set a limit</button>{draft.renewalLimit!=null&&<label className="flex items-center gap-2 text-xs text-muted-foreground"><Input type="number" aria-label="Maximum number of automatic renewals" min="1" max="99" className="h-8 w-20" value={draft.renewalLimit} onChange={event=>update({renewalLimit:Math.min(99,Math.max(1,Number(event.target.value)||1))})}/>renewals</label>}</div></div></div>}
             </div>
                         <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-              <label data-dag-field="term" className={`text-sm font-medium ${dagFieldError('term')}`}>Effective date<RequiredDot /><input type="date" max={maxFutureDate} className={`${field} mt-2 h-11`} value={draft.start} onChange={e => update({ start: e.target.value })} />{effectiveDateTooFar&&<span role="status" className="mt-2 block text-xs font-normal text-primary">This date is far in the future. Is it correct?</span>}</label>
+                <div data-dag-field="term" className={`text-sm font-medium ${dagFieldError('term')}`}><label htmlFor="contract-effective-date">Effective date<RequiredDot /></label><DateInput id="contract-effective-date" max={maxFutureDate} className="mt-2" value={draft.start} onChange={e => update({ start: e.target.value, ...(!isCustomDuration && selectedDurationMonths ? { end: e.target.value ? endDateAfterMonths(e.target.value, selectedDurationMonths) : '' } : {}) })} />{effectiveDateTooFar&&<span role="status" className="mt-2 block text-xs font-normal text-primary">This date is far in the future. Is it correct?</span>}</div>
               {draft.termType!=='Perpetual'&&<div className={`min-w-0 ${isCustomDuration?'space-y-3':''}`}>
-                {isCustomDuration&&<label data-dag-field="term" className={`text-sm font-medium ${dagFieldError('term')}`}>{draft.termType==='Automatic Renewal'?'Initial term end date':'End date'}<RequiredDot /><input type="date" min={draft.start ? dayAfter(draft.start) : undefined} max={endDateLimit} className={`${field} mt-2 h-11`} value={draft.end} onChange={e=>update({end:e.target.value})}/>{endDateTooLong&&<span role="status" className="mt-2 block text-xs font-normal text-primary">This date is far in the future. Are you sure it’s correct?</span>}</label>}
+                 {isCustomDuration&&<div data-dag-field="term" className={`text-sm font-medium ${dagFieldError('term')}`}><label htmlFor="contract-end-date">{draft.termType==='Automatic Renewal'?'Initial term end date':'End date'}<RequiredDot /></label><DateInput id="contract-end-date" min={draft.start ? dayAfter(draft.start) : undefined} max={endDateLimit} className="mt-2" value={draft.end} onChange={e=>update({end:e.target.value})}/>{endDateTooLong&&<span role="status" className="mt-2 block text-xs font-normal text-primary">This date is far in the future. Are you sure it’s correct?</span>}</div>}
                 <div><p className="text-sm font-medium">Duration<RequiredDot /></p>{durationOptions}</div>
               </div>}
             </div>
             {!dateRangeValid&&draft.start&&draft.end&&<p role="alert" className="mt-2 text-xs text-unfavorable">The dates must be in a valid order, no more than 50 years ahead, and the signature date must be on or before the effective date.</p>}
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <label data-form-section="notice-period" className="text-sm font-medium">Notice Deadline <Input type="number" min="0" step="1" inputMode="numeric" aria-label="Notice period in days" className="mt-2 h-11" value={draft.terminationNoticeDays??''} onChange={event=>update({terminationNoticeDays:event.target.value.replace(/[^0-9]/g,'')})} placeholder="Number of days"/>{draft.terminationNoticeDays&&draft.end&&draft.start&&draft.termType!=='Perpetual'&&noticeDeadline(draft.end,draft.terminationNoticeDays)<draft.start?<span role="alert" className="mt-2 block text-xs font-normal text-unfavorable">The notice deadline falls before the effective date. Reduce the notice period or extend the agreement.</span>:draft.terminationNoticeDays&&draft.end&&draft.termType!=='Perpetual'?<span role="status" className="mt-2 block text-xs font-normal text-muted-foreground">Give notice by {displayDate(noticeDeadline(draft.end,draft.terminationNoticeDays))}.</span>:draft.terminationNoticeDays&&draft.termType==='Perpetual'?<span role="status" className="mt-2 block text-xs font-normal text-muted-foreground">Notice is given under the termination conditions in the agreement.</span>:null}</label>
-              <label data-dag-field="signature-date" className="text-sm font-medium">Required signature date <input type="date" max={draft.start||undefined} className={`${field} mt-2 h-11`} value={draft.requiredSignatureDate ?? ''} onChange={e => update({ requiredSignatureDate: e.target.value })} /></label>
+            <label data-form-section="notice-period" className="text-sm font-medium">Notice Deadline <Input type="number" min="0" step="1" inputMode="numeric" aria-label="Notice period in days" className="mt-2" value={draft.terminationNoticeDays??''} onChange={event=>update({terminationNoticeDays:event.target.value.replace(/[^0-9]/g,'')})} placeholder="Number of days"/>{draft.terminationNoticeDays&&draft.end&&draft.start&&draft.termType!=='Perpetual'&&noticeDeadline(draft.end,draft.terminationNoticeDays)<draft.start?<span role="alert" className="mt-2 block text-xs font-normal text-unfavorable">The notice deadline falls before the effective date. Reduce the notice period or extend the agreement.</span>:draft.terminationNoticeDays&&draft.end&&draft.termType!=='Perpetual'?<span role="status" className="mt-2 block text-xs font-normal text-muted-foreground">Give notice by {displayDate(noticeDeadline(draft.end,draft.terminationNoticeDays))}.</span>:draft.terminationNoticeDays&&draft.termType==='Perpetual'?<span role="status" className="mt-2 block text-xs font-normal text-muted-foreground">Notice is given under the termination conditions in the agreement.</span>:null}</label>
+               <div data-dag-field="signature-date" className="text-sm font-medium"><label htmlFor="contract-required-signature-date">Required signature date</label><DateInput id="contract-required-signature-date" max={draft.start||undefined} className="mt-2" value={draft.requiredSignatureDate ?? ''} onChange={e => update({ requiredSignatureDate: e.target.value })} /></div>
             </div>
+            {draft.termType==='Fixed Term'&&<div className="mt-4 space-y-3">
+              <div className="flex items-center gap-2"><label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={!!draft.extensionOption} onChange={event=>update({extensionOption:event.target.checked,extensionDurationDefined:event.target.checked?!!draft.extensionDurationDefined:false,extensionMonths:event.target.checked?draft.extensionMonths??null:null})}/>Extension option in contract</label><Popover><PopoverTrigger asChild><button type="button" aria-label="About extension options" className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Info className="size-4"/></button></PopoverTrigger><PopoverContent side="top" align="start" className="max-w-xs text-xs leading-relaxed">Select this when the signed contract lets the parties extend the term. If the contract sets a maximum length, add it below so the renewal step can respect it.</PopoverContent></Popover></div>
+              {draft.extensionOption&&<div className="ml-6 flex flex-wrap items-center gap-x-5 gap-y-3"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!draft.extensionDurationDefined} onChange={event=>update({extensionDurationDefined:event.target.checked,extensionMonths:event.target.checked?draft.extensionMonths??null:null})}/>Contract sets an extension length</label>{draft.extensionDurationDefined&&<label className="flex items-center gap-2 text-sm font-medium">Maximum extension<Input type="number" min="1" max="600" fieldSize="small" className="w-24" value={draft.extensionMonths??''} onChange={event=>update({extensionMonths:event.target.value?Math.min(600,Math.max(1,Number(event.target.value)||1)):null})} placeholder="Months"/><span className="text-xs font-normal text-muted-foreground">months</span></label>}</div>}
+            </div>}
             <div className="mt-4"><TermTimeline type={draft.termType??'Fixed Term'} start={draft.start} end={draft.end} noticeDays={termNoticeDays(draft)} renewalMonths={draft.renewalTermMonths??12}/>{draft.termType!=='Perpetual'&&<details className="mt-2 rounded-md border"><summary className="flex cursor-pointer list-none items-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Bell className="size-4 text-muted-foreground"/>Configure Reminders<ChevronDown className="ml-auto size-4 text-muted-foreground"/></summary><div className="space-y-3 border-t px-3 py-3"><p className="text-xs text-muted-foreground">Following your profile settings · email reminders.</p>{profileAlertDays.map((days,index)=><label key={index} className="flex flex-wrap items-center gap-2 text-sm"><span className="w-16 font-medium">Alert {index+1}</span><Input type="number" min="1" max="730" aria-label={`Alert ${index+1} days before`} className="h-9 w-24" value={days} onChange={event=>{const next=profileAlertDays.map((item,i)=>i===index?Math.max(1,Math.min(730,Number(event.target.value)||1)):item).sort((a,b)=>b-a);setProfileAlertDays(next);localStorage.setItem('connect-profile-term-alert-days',JSON.stringify(next));update({alertDays:next});}}/><span className="text-xs text-muted-foreground">days before {termNoticeDays(draft)>0?'notice deadline':draft.termType==='Automatic Renewal'?'renewal date':'end date'}</span></label>)}</div></details>}</div>
           </section>
           <section data-form-section="contract-ownership" className="scroll-mt-5 border-t pt-6">
-            <h3 className="text-lg font-semibold">Contract ownership</h3>
-            <p className="mt-1 text-xs text-muted-foreground">If you assign another owner, you will retain editor access.</p>
+            <h3 className="text-section-title font-semibold">Contract ownership</h3>
             <div className="mt-3 grid gap-4 sm:grid-cols-2">
-              <div><p className="text-sm font-medium">Contract owner<RequiredDot /></p><SearchSelect ariaLabel="Contract owner" placeholder="Search colleagues…" className={`${field} h-11`} value={draft.owner} options={[...new Set([...CONTRACT_OWNERS, draft.owner].filter(Boolean))]} onChange={owner => { const contractEditors = owner !== me ? [...new Set([...(draft.contractEditors ?? []), me])] : (draft.contractEditors ?? []); update({ owner, contractEditors }); toast.success(owner !== me ? `${owner} assigned; you remain an editor` : `${owner} assigned as contract owner`); }} /></div>
-              <div><p className="mb-1 text-sm font-medium">Additional editors</p><SearchMultiSelect ariaLabel="Additional editors" placeholder="Search colleagues…" emptyLabel="Search and add people" options={[...new Set([...CONTRACT_OWNERS, ...selectedEditors])]} value={selectedEditors} onChange={editors=>{update({contractEditors:editors});if(editors.length)toast.success('Editor access updated');}} /></div>
+              <div><p className="mb-1 text-sm font-medium">Contract owner<RequiredDot /></p><SearchSelect ariaLabel="Contract owner" placeholder="Search colleagues…" fieldSize="medium" value={draft.owner} options={[...new Set([...CONTRACT_OWNERS, draft.owner].filter(Boolean))]} onChange={owner => { const contractEditors = owner !== me ? [...new Set([...(draft.contractEditors ?? []), me])] : (draft.contractEditors ?? []); update({ owner, contractEditors }); toast.success(owner !== me ? `${owner} assigned; you remain an editor` : `${owner} assigned as contract owner`); }} /></div>
+              <div><p className="mb-1 text-sm font-medium">Additional editors</p><SearchMultiSelect ariaLabel="Additional editors" placeholder="Search colleagues…" emptyLabel="Search and add people" fieldSize="medium" options={[...new Set([...CONTRACT_OWNERS, ...selectedEditors])]} value={selectedEditors} onChange={editors=>{update({contractEditors:editors});if(editors.length)toast.success('Editor access updated');}} /></div>
             </div>
           </section>
           <section data-form-section="business-context" className="scroll-mt-5 border-t pt-6">
-            <h3 className="text-lg font-semibold">Business context</h3>
+            <h3 className="text-section-title font-semibold">Business context</h3>
             <div className="mt-4 grid gap-5 sm:grid-cols-2">
-              <div className="text-sm font-medium sm:col-span-2">Business owner <div className="mt-2"><DagApproverPicker role="Business owner" purpose="comment" buttonLabel="Search by name or email" buttonClassName="h-11 w-full justify-start rounded-md border bg-background px-3 text-sm font-normal shadow-none" showPlus={false} users={platformDagApprovers} onSelect={person=>setBusinessOwner(person,false)} onInvite={email=>createBusinessOwnerAccess(email,false)}/></div>{businessOwnerEntries.length>0&&<ul className="mt-2 space-y-1">{businessOwnerEntries.map(owner=><li key={owner.email} className="flex items-center justify-between gap-2 rounded-sm border px-2 py-1.5 text-xs"><span className="min-w-0"><span className="block truncate font-medium">{owner.name}</span><span className="block truncate text-muted-foreground">{owner.email}</span></span><button type="button" className="rounded-sm px-2 py-1 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={()=>{const next=businessOwnerEntries.filter(item=>item.email.toLowerCase()!==owner.email.toLowerCase());update({businessOwners:next,businessOwnerName:next[0]?.name??'',businessOwnerEmail:next[0]?.email??'',businessOwnerReviewSelected:next.some(item=>item.reviewSelected)});}}>Remove</button></li>)}</ul>}</div>
-              <label data-dag-field="business-need" className="text-sm font-medium sm:col-span-2">Business need <span className="mt-2 block text-[13px] font-normal text-muted-foreground">Why does the business need this agreement?</span><textarea className={`${field} mt-2 min-h-24 resize-y`} value={draft.businessNeed ?? ''} onChange={e => update({ businessNeed: e.target.value })} placeholder="Describe the business need" /></label>
-              <details className="sm:col-span-2 rounded-md border"><summary className="cursor-pointer list-none px-3 py-2.5 text-sm font-medium hover:bg-muted/40">Other business context <ChevronDown className="ml-2 inline size-4 text-muted-foreground"/></summary><div className="grid gap-4 border-t p-3 sm:grid-cols-2"><label className="text-sm font-medium">Cost center<Input className="mt-2 h-11" value={draft.costCenter ?? ''} onChange={event => update({ costCenter: event.target.value })} placeholder="Enter cost center" /></label><label className="text-sm font-medium">Source event reference<Input className="mt-2 h-11" value={draft.sourcingEvent ?? ''} onChange={e => update({ sourcingEvent: e.target.value })} placeholder="Enter sourcing event ID" /></label></div></details>
+              <div data-dag-field="business-owner" className={`text-sm font-medium sm:col-span-2 ${dagFieldError('business-owner')}`}><p>Business owner<RequiredDot /></p><div className="mt-2"><DagApproverPicker role="Business owner" purpose="comment" buttonLabel="Search by name or email" buttonClassName="h-11 w-full justify-start rounded-md border bg-background px-3 text-sm font-normal shadow-none" showPlus={false} users={platformDagApprovers} onSelect={person=>setBusinessOwner(person,false)} onInvite={email=>createBusinessOwnerAccess(email,false)}/></div>{businessOwnerEntries.length>0&&<ul className="mt-2 space-y-1">{businessOwnerEntries.map(owner=><li key={owner.email} className="flex items-center justify-between gap-2 rounded-sm border px-2 py-1.5 text-xs"><span className="min-w-0"><span className="block truncate font-medium">{owner.name}</span><span className="block truncate text-muted-foreground">{owner.email}</span></span><button type="button" className="rounded-sm px-2 py-1 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={()=>{const next=businessOwnerEntries.filter(item=>item.email.toLowerCase()!==owner.email.toLowerCase());update({businessOwners:next,businessOwnerName:next[0]?.name??'',businessOwnerEmail:next[0]?.email??'',businessOwnerReviewSelected:next.some(item=>item.reviewSelected)});}}>Remove</button></li>)}</ul>}</div>
+              <label data-dag-field="business-need" className="text-sm font-medium sm:col-span-2">Why does the business need this agreement?<RequiredDot /><textarea className={`${field} mt-2 min-h-24 resize-y`} value={draft.businessNeed ?? ''} onChange={e => {setBusinessNeedManuallyEdited(true);update({ businessNeed: e.target.value,businessNeedManuallyEdited:true });}} placeholder="Explain the business outcome or need this agreement supports." /></label>
             </div>
           </section>
           <section data-form-section="contract-name" className="scroll-mt-5 border-t pt-6">
-            <h3 className="text-lg font-semibold">Contract name<RequiredDot /></h3>
+            <h3 className="text-section-title font-semibold">Contract name<RequiredDot /></h3>
             <p className="mt-1 text-[13px] text-muted-foreground">Generated from supplier, type, dates and zone.</p>
-            <div data-dag-field="name" className={`mt-3 flex gap-2 ${dagFieldError('name')}`}><Input aria-label="Contract name" className="min-w-0" value={draft.title} onChange={e => { setTitleEdited(true); update({ title: e.target.value }); }} /><Button type="button" variant="outline" size="icon" aria-label="Regenerate contract name" title="Regenerate contract name" onClick={() => { setTitleEdited(false); update({ title: makeContractName(draft.supplier, type, draft.start, draft.end, draft.zone) }); }}><RotateCcw className="size-4" /></Button></div>{titleEdited&&<p className="mt-2 text-xs text-muted-foreground">Save system name · <TooltipProvider><Tooltip><TooltipTrigger asChild><button type="button" aria-label="About the system contract name" className="inline-flex align-middle"><Info className="size-3.5"/></button></TooltipTrigger><TooltipContent className="max-w-64">The system keeps the standardized contract name for search and reporting. Your edited title remains the contract name.</TooltipContent></Tooltip></TooltipProvider></p>}
+            <div data-dag-field="name" className={`mt-3 flex gap-2 ${dagFieldError('name')}`}><Input aria-label="Contract name" className="min-w-0" value={draft.title} onChange={e => { setTitleEdited(true); update({ title: e.target.value }); }} /><Button type="button" variant="tertiary" size="icon" aria-label="Regenerate contract name" title="Regenerate contract name" onClick={() => { setTitleEdited(false); update({ title: makeContractName(draft.supplier, type, draft.start, draft.end, draft.zone, draft.parentSupplier ?? '', draft.sapOutlineAgreement === false) }); }}><RotateCcw className="size-4" /></Button></div>{titleEdited&&<p className="mt-2 text-xs text-muted-foreground">Save system name · <TooltipProvider><Tooltip><TooltipTrigger asChild><button type="button" aria-label="About the system contract name" className="inline-flex align-middle"><Info className="size-3.5"/></button></TooltipTrigger><TooltipContent className="max-w-64">The system keeps the standardized contract name for search and reporting. Your edited title remains the contract name.</TooltipContent></Tooltip></TooltipProvider></p>}
           </section>
-          <section data-form-section="legal-template-questions" className="scroll-mt-5 border-t pt-6"><div className="flex items-center gap-2"><h3 className="text-lg font-semibold">Legal requirements</h3><TooltipProvider delayDuration={200}><Tooltip><TooltipTrigger asChild><button type="button" aria-label="About Legal requirements" className="rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Info className="size-4" /></button></TooltipTrigger><TooltipContent side="right" className="w-72 text-xs leading-relaxed">Answer Legal’s template questions and choose the governing law for this agreement.</TooltipContent></Tooltip></TooltipProvider></div>{templateQuestions.length > 0 && <><p className="mt-1 text-[13px] text-muted-foreground">Questions configured by Legal for this agreement.</p><div className="mt-4 space-y-4">{!templateApplies ? <p className="rounded-sm border border-dashed p-3 text-xs text-muted-foreground">No additional questions apply to the selected category and zone.</p> : templateQuestions.filter(question=>questionVisible(question)).map(question => <div key={question.id} data-dag-field={`question-${question.id}`} className={`grid gap-2 border-b pb-4 last:border-0 ${dagFieldError(`question-${question.id}`)}`}><label className="text-sm font-medium">{question.label}{question.required && <RequiredDot />}</label>{question.type === 'Yes / no' ? <div className="flex gap-2">{['Yes', 'No'].map(answer => <button key={answer} type="button" aria-pressed={templateAnswers[question.id] === answer} onClick={() => { const nextAnswers = { ...templateAnswers, [question.id]: answer }; setTemplateAnswers(nextAnswers); applyQuestionEffects(nextAnswers, question.id); }} className={`rounded-sm border px-3 py-1.5 text-sm ${templateAnswers[question.id] === answer ? 'border-primary bg-primary-soft' : 'hover:bg-muted'}`}>{answer}</button>)}</div> : ['Single choice', 'Multiple choice'].includes(question.type) ? <div className="flex flex-wrap gap-2">{question.options.filter(Boolean).map(option => { const selected = question.type === 'Multiple choice' ? (templateAnswers[question.id] ?? '').split(', ').includes(option) : templateAnswers[question.id] === option; return <button key={option} type="button" aria-pressed={selected} onClick={() => { const current = (templateAnswers[question.id] ?? '').split(', ').filter(Boolean); const value = question.type === 'Multiple choice' ? (current.includes(option) ? current.filter(item => item !== option) : [...current, option]).join(', ') : option; const nextAnswers = { ...templateAnswers, [question.id]: value }; setTemplateAnswers(nextAnswers); applyQuestionEffects(nextAnswers, question.id); }} className={`rounded-sm border px-3 py-1.5 text-sm ${selected ? 'border-primary bg-primary-soft' : 'hover:bg-muted'}`}>{option}</button>; })}</div> : null}</div>)}</div></>}<div data-form-section="governing-law" className="mt-6 border-t pt-5 text-sm font-medium">Governing law<RequiredDot /><div className="mt-2 flex flex-wrap gap-2">{['England and Wales','New York','Illinois','Belgium','Other'].map(law=><button key={law} type="button" onClick={()=>{const other=law==='Other';update({law:other?'Other':law,otherGoverningLaw:other,clauses:draft.clauses.map(c=>c.name==='Governing Law'?{...c,text:other?'':`This Agreement is governed by the laws of ${law}.`,position:law==='England and Wales'?'Standard':'Fallback'}:c)});}} className={`rounded-full border px-3 py-1 text-sm ${(!draft.otherGoverningLaw&&draft.law===law)||(law==='Other'&&draft.otherGoverningLaw)?'border-foreground bg-foreground text-background':'hover:bg-muted'}`}>{law}</button>)}{draft.otherGoverningLaw&&<Input aria-label="Other governing law" className="mt-3 h-10 max-w-sm" value={draft.law==='Other'?'':draft.law} onChange={event=>{const law=event.target.value;update({law,clauses:draft.clauses.map(c=>c.name==='Governing Law'?{...c,text:law?`This Agreement is governed by the laws of ${law}.`:''}:c)});}} placeholder="Enter governing law"/>}</div></div></section>          {setupErrors.length > 0 && <div role="status" className="rounded-md border bg-muted/40 p-3 text-sm"><p className="font-medium">Some required details are still missing</p><p className="mt-1 text-xs text-muted-foreground">You can continue for now. Add these details before continuing.</p><ul className="mt-1 list-inside list-disc text-xs text-muted-foreground">{setupErrors.map(e => <li key={e}>{e}</li>)}</ul></div>}
+          <section data-form-section="legal-template-questions" className="scroll-mt-5 border-t pt-6"><div className="flex items-center gap-2"><h3 className="text-section-title font-semibold">Legal requirements</h3><TooltipProvider delayDuration={200}><Tooltip><TooltipTrigger asChild><button type="button" aria-label="About Legal requirements" className="rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Info className="size-4" /></button></TooltipTrigger><TooltipContent side="right" className="w-72 text-xs leading-relaxed">Answer Legal’s template questions and choose the governing law for this agreement.</TooltipContent></Tooltip></TooltipProvider></div>{templateQuestions.length > 0 && <><p className="mt-1 text-[13px] text-muted-foreground">Questions configured by Legal for this agreement.</p><div className="mt-4 space-y-4">{!templateApplies ? <p className="rounded-sm border border-dashed p-3 text-xs text-muted-foreground">No additional questions apply to the selected category and zone.</p> : templateQuestions.filter(question=>questionVisible(question)).map(question => <div key={question.id} data-dag-field={`question-${question.id}`} className={`grid gap-2 border-b pb-4 last:border-0 ${dagFieldError(`question-${question.id}`)}`}><label className="text-sm font-medium">{question.label}{question.required && <RequiredDot />}</label>{question.type === 'Yes / no' ? <div className="flex gap-2">{['Yes', 'No'].map(answer => <Button key={answer} type="button" variant="tertiary" size="xSmall" selected={templateAnswers[question.id] === answer} onClick={() => { const nextAnswers = { ...templateAnswers, [question.id]: answer }; setTemplateAnswers(nextAnswers); applyQuestionEffects(nextAnswers, question.id); }} >{answer}</Button>)}</div> : ['Multiple choice', 'Checkboxes'].includes(question.type) ? <div className="flex flex-wrap gap-2">{question.options.filter(Boolean).map(option => { const selected = question.type === 'Checkboxes' ? legalQuestionAnswerValues(templateAnswers[question.id], question.type).includes(option) : templateAnswers[question.id] === option; return <Button key={option} type="button" variant="tertiary" size="xSmall" selected={selected} onClick={() => setLegalQuestionAnswer(question, option)} >{option}</Button>; })}</div> : question.type === 'Dropdown' ? <NativeSelect aria-label={question.label} className="h-9 max-w-md rounded-sm border bg-background px-2" value={templateAnswers[question.id] ?? ""} onChange={event => setLegalQuestionAnswer(question, event.target.value)}><option value="">Choose an option</option>{question.options.filter(Boolean).map(option => <option key={option} value={option}>{option}</option>)}</NativeSelect> : null}</div>)}</div></>}<div data-form-section="governing-law" className="mt-6 border-t pt-5 text-sm font-medium">Governing law<RequiredDot /><div className="mt-2 flex flex-wrap gap-2">{['England and Wales','New York','Illinois','Belgium','Other'].map(law=><Button key={law} type="button" variant="tertiary" size="xSmall" selected={(!draft.otherGoverningLaw&&draft.law===law)||(law==='Other'&&!!draft.otherGoverningLaw)} onClick={()=>{const other=law==='Other';update({law:other?'Other':law,otherGoverningLaw:other,clauses:draft.clauses.map(c=>c.name==='Governing Law'?{...c,text:other?'':`This Agreement is governed by the laws of ${law}.`,position:law==='England and Wales'?'Standard':'Fallback'}:c)});}} >{law}</Button>)}{draft.otherGoverningLaw&&<Input aria-label="Other governing law" className="mt-2 basis-full max-w-sm" value={draft.law==='Other'?'':draft.law} onChange={event=>{const law=event.target.value;update({law,clauses:draft.clauses.map(c=>c.name==='Governing Law'?{...c,text:law?`This Agreement is governed by the laws of ${law}.`:''}:c)});}} placeholder="Enter governing law"/>}</div></div></section>          {setupErrors.length > 0 && <div role="status" className="rounded-md border bg-muted/40 p-3 text-sm"><p className="font-medium">Some required details are still missing</p><p className="mt-1 text-xs text-muted-foreground">You can continue for now. Add these details before continuing.</p><ul className="mt-1 list-inside list-disc text-xs text-muted-foreground">{setupErrors.map(e => <li key={e}>{e}</li>)}</ul></div>}
+        </div>}
+
+        {step === 'compliance' && <div data-form-section="compliance-questions" className="space-y-5">
+          <TooltipProvider delayDuration={200}><div className="divide-y rounded-md border">{applicableComplianceQuestions.map(question=>{const inference=inferComplianceAnswer(question.id);const answer=inference?.value??effectiveComplianceAnswer(question.id);return <div key={question.id} data-compliance-question={question.id} className={`grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center ${dagFieldError(`compliance-${question.id}`)}`}><div><p className="text-sm leading-5">{question.label}<RequiredDot/>{inference&&<span className="ml-2 text-xs text-muted-foreground">Set from contract details</span>}</p>{'description' in question&&question.description&&<p className="mt-1 max-w-3xl text-xs leading-5 text-muted-foreground">{question.description}</p>}<div className="flex gap-2">{(['Yes','No'] as const).map(option=><Tooltip key={option}><TooltipTrigger asChild><span tabIndex={inference?0:-1}><Button type="button" variant="tertiary" size="xSmall" selected={answer===option} disabled={Boolean(inference)} onClick={()=>update({complianceAnswers:{...(draft.complianceAnswers??{}),[question.id]:option}})} >{option}</Button></span></TooltipTrigger>{inference&&<TooltipContent side="top" className="max-w-72 text-xs">{inference.reason} Edit the source detail or clause to change this answer.</TooltipContent>}</Tooltip>)}</div></div></div>;})}</div></TooltipProvider>
+        </div>}
+
+        {step === 'risk' && <div data-form-section="risk-questions" className="space-y-5">
+          <TooltipProvider delayDuration={200}><div className="divide-y rounded-md border">{RISK_MANAGEMENT_QUESTIONS.map((question,index)=>{const id=`risk-${index+1}`;const inference=inferRiskAnswer(index);const answer=inference?.value??effectiveRiskAnswer(index);const options=[{label:'No',value:'0'},{label:'Partly',value:'0.5'},{label:'Yes',value:'1'}] as const;return <div key={id} data-risk-question={id} className={`grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center ${dagFieldError(id)}`}><p className="text-sm leading-5">{question}<RequiredDot/>{inference&&<span className="ml-2 text-xs text-muted-foreground">Set from contract details</span>}</p><div className="flex gap-2">{options.map(option=><Tooltip key={option.value}><TooltipTrigger asChild><span tabIndex={inference?0:-1}><Button type="button" variant="tertiary" size="xSmall" selected={answer===option.value} disabled={Boolean(inference)} onClick={()=>update({riskAnswers:{...(draft.riskAnswers??{}),[id]:option.value}})} >{option.label}</Button></span></TooltipTrigger>{inference&&<TooltipContent side="top" className="max-w-72 text-xs">{inference.reason} Edit the source detail or clause to change this answer.</TooltipContent>}</Tooltip>)}</div></div>;})}</div></TooltipProvider>
+          {RISK_MANAGEMENT_QUESTIONS.some((_,index)=>Boolean(effectiveRiskAnswer(index)))&&<p className="text-xs text-muted-foreground">Current score · {RISK_MANAGEMENT_QUESTIONS.reduce((sum,_,index)=>sum+(Number(effectiveRiskAnswer(index))||0),0).toFixed(1)} / {RISK_MANAGEMENT_QUESTIONS.length}</p>}
         </div>}
 
         {step === 'clauses' && <div className="space-y-5">
-          <div className="flex flex-wrap items-center gap-3 border-b pb-4"><h2 id="clauses-heading" className="text-lg font-semibold">Contract clauses</h2></div>
+          <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b bg-card py-3"><h2 id="clauses-heading" className="text-section-title font-semibold">Contract clauses</h2>{renderClauseAddButton('Add a New Clause')}</div>
           {!commercial && <p className="text-sm text-muted-foreground">A {type} has no Contract Spend — just dates and law.</p>}
           <ol ref={clauseListRef} aria-label="Contract clauses" className="space-y-0">{orderedClauseEntries.map((entry, index) => {
             if (entry.kind === 'schedule') {
@@ -1654,65 +2467,70 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
                     <span className="font-semibold">{group.title}</span><span className="text-sm text-muted-foreground">{group.subtitle}</span><span className="ml-auto text-xs tabular-nums text-muted-foreground">{entry.count} {entry.count === 1 ? 'clause' : 'clauses'}</span>
                   </button>
                   {entry.schedule === 3 && commercial && <div className="flex flex-wrap items-center gap-2">
-                    {!draft.pricingVolume && <Button type="button" variant="outline" size="sm" onClick={() => { update({ pricingVolume: { columns: [{ id: 'item', label: 'Item' }, { id: 'price', label: 'Unit price' }, { id: 'volume', label: 'Volume' }], rows: [['', '', '']] } }); setFocusClause('pricing-table'); setEditingClause('pricing-table'); }}><Plus className="size-4"/>Pricing table</Button>}
-                    {!draft.rebateTerms && !draft.clauses.some(clause => clause.name.toLowerCase().includes('rebate')) && <Button type="button" variant="outline" size="sm" onClick={() => { updateRebateTerms({ rate: '', threshold: '', frequency: 'quarterly' }); setFocusClause('rebate-terms'); setEditingClause('rebate-terms'); }}><Plus className="size-4"/>Rebate</Button>}
+                    {!draft.pricingVolume && <Button type="button" variant="tertiary" size="sm" onClick={() => { update({ pricingVolume: { columns: [{ id: 'item', label: 'Item' }, { id: 'price', label: 'Unit price' }, { id: 'volume', label: 'Volume' }], rows: [['', '', '']] } }); focusAddedClause('pricing-table'); }}><Plus className="size-4"/>Pricing table</Button>}
+                    {!draft.rebateTerms && !draft.clauses.some(clause => clause.name.toLowerCase().includes('rebate')) && <Button type="button" variant="tertiary" size="sm" onClick={() => { updateRebateTerms({ rate: '', threshold: '', frequency: 'quarterly' }); focusAddedClause('rebate-terms'); }}><Plus className="size-4"/>Rebate</Button>}
                   </div>}
-                  <ClauseLibraryPopover index={draft.clauses.length} library={typeLibrary} mine={myClauses} clauses={draft.clauses} onOpen={setClauseInsertAt} onUse={(insertIndex,clause,wording,position)=>applyFromLibrary(clause,wording,position,insertIndex,entry.schedule)} onCreateNew={index=>startCreatingClause(index,entry.schedule)} scheduleName={group.title}>
-                    <Button type="button" size="sm" variant="outline" className="shrink-0"><Plus className="size-4"/>Add clause</Button>
+                  <ClauseLibraryPopover index={draft.clauses.length} library={typeLibrary} mine={myClauses} clauses={draft.clauses} onOpen={setClauseInsertAt} onUse={(insertIndex,clause,wording,position)=>applyFromLibrary(clause,wording,position,insertIndex,entry.schedule)} onCreateNew={index=>startCreatingClause(index,entry.schedule)} onQuickAction={runClauseQuickAction} onRemove={removeClauseOption} quickActions={buyerQuickActions} activeQuickActions={activeQuickActionIds}>
+                    <Button type="button" size="sm" variant="tertiary" className="shrink-0"><Plus className="size-4"/>Add clause</Button>
                   </ClauseLibraryPopover>
                 </div>
               </li>;
             }
             const c = entry.kind === 'legal' ? entry.clause : undefined;
+            const alertClause = c ?? draft.clauses.find(clause => clause.id === entry.id) ?? (entry.kind === 'rebate-terms' ? draft.clauses.find(clause => clause.id === 'commercial-rebate') : undefined);
             const required = ['scope', 'committed-value', 'payment-terms'].includes(entry.id) || Boolean(c && (mandatoryTemplateClauseIds.has(c.id) || (REQUIRED_CLAUSE_NAMES[type] ?? []).includes(c.name)));
             const approved = c ? approvedLibrary.find(item => item.id === c.id && item.contractTypes.includes(type)) : undefined;
-            const selected = focusClause === entry.id, isEditing = editingClause === entry.id;
-            const activate = () => { if (selected) { setFocusClause(''); setEditingClause(''); } else { setFocusClause(entry.id); setEditingClause(entry.id); } setClauseError(''); };
+            const discussionChange=sharedChangeForClause(entry.id,entry.name);
+            const selected = focusClause === entry.id || coreTermsInitiallyOpen && ['committed-value', 'payment-terms'].includes(entry.id), isEditing = editingClause === entry.id;
+            const activate = () => { setCoreTermsInitiallyOpen(false); if (focusClause === entry.id) { setFocusClause(''); setEditingClause(''); } else { setFocusClause(entry.id); setEditingClause(entry.id); } setClauseError(''); };
             const hiddenBySchedule = collapsedScheduleEntries.has(entry.id);
             const entryNumber = orderedClauseEntries.slice(0, index).filter(item => item.kind !== 'schedule').length + 1;
             const nextClause = draft.clauses.find(clause => orderedClauseEntries.slice(index).some(item => item.id === clause.id));
             const clauseInsertionIndex = nextClause ? draft.clauses.findIndex(clause => clause.id === nextClause.id) : draft.clauses.length;
             const group = groups.find(item => item.schedule === entry.schedule)!;
-            return <Fragment key={entry.id}>{!hiddenBySchedule && <li className="-my-1 list-none" aria-label={`Add a clause to ${group.title}`}><div className="flex items-center"><ClauseLibraryPopover index={clauseInsertionIndex} library={typeLibrary} mine={myClauses} clauses={draft.clauses} onOpen={setClauseInsertAt} onUse={(insertIndex,clause,wording,position)=>applyFromLibrary(clause,wording,position,insertIndex,entry.schedule)} onCreateNew={index=>startCreatingClause(index,entry.schedule)} scheduleName={group.title}><ClauseInsertion aria-label={`Add a clause before ${entry.name} in ${group.title}`} onClick={()=>setClauseInsertAt(clauseInsertionIndex)}/></ClauseLibraryPopover></div></li>}
+            return <Fragment key={entry.id}>{!hiddenBySchedule && <li className="-my-1 list-none" aria-label={`Add a clause to ${group.title}`}><div className="flex items-center"><ClauseLibraryPopover index={clauseInsertionIndex} library={typeLibrary} mine={myClauses} clauses={draft.clauses} onOpen={setClauseInsertAt} onUse={(insertIndex,clause,wording,position)=>applyFromLibrary(clause,wording,position,insertIndex,entry.schedule)} onCreateNew={index=>startCreatingClause(index,entry.schedule)} onQuickAction={runClauseQuickAction} onRemove={removeClauseOption} quickActions={buyerQuickActions} activeQuickActions={activeQuickActionIds}><ClauseInsertion aria-label={`Add a clause before ${entry.name} in ${group.title}`} onClick={()=>setClauseInsertAt(clauseInsertionIndex)}/></ClauseLibraryPopover></div></li>}
             <li hidden={hiddenBySchedule} data-editor-clause-id={entry.id} role="group" tabIndex={selected ? undefined : 0} aria-label={selected ? undefined : `Open ${entry.name} clause`} onClick={event=>{if(selected)return;const target=event.target as HTMLElement;if(target.closest('button,a,input,select,textarea,[role="combobox"],[data-radix-popper-content-wrapper]'))return;activate();}} onKeyDown={event=>{if(!selected&&event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();activate();}}} className={`scroll-mt-5 mb-2 rounded-md border bg-card p-3 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selected ? 'border-primary/50 shadow-sm' : 'cursor-pointer hover:border-primary/35 hover:bg-muted/30'}`}>
-              <div className="flex items-start gap-3"><span className="pt-1.5 text-xs tabular-nums text-muted-foreground">{entryNumber}</span><button type="button" aria-expanded={selected} className={`min-w-0 flex-1 text-left ${selected ? 'text-primary' : ''}`} onClick={activate}><span className="flex flex-wrap items-center gap-2"><span className="font-medium">{entry.name}</span>{required && <Pill tone="primary">Required</Pill>}{c?.position === 'Standard' && <Pill tone="neutral"><ShieldCheck className="mr-1 size-3.5 text-blue-600"/>From Legal Template</Pill>}{c?.position === 'Fallback' && <Pill tone="primary">Legal option</Pill>}{c?.position === 'Custom' && <Pill tone="unfavorable">Edited</Pill>}</span></button><div className="flex shrink-0 items-center gap-1"><Button type="button" variant={isEditing ? 'secondary' : 'ghost'} size="icon" className="size-8" aria-label={selected ? `Collapse ${entry.name}` : `Edit ${entry.name}`} onClick={activate}><Pencil className="size-4"/></Button>{selected && <Button type="button" size="sm" className="h-8" onClick={finishCurrentClause}><Check className="size-4"/>Done</Button>}{c && <Button type="button" variant="ghost" size="icon" className="size-8" aria-label={`Remove ${entry.name}`} title={required ? 'Required by this template' : 'Remove clause'} disabled={required} onClick={() => setPendingClauseRemoval(c)}><X className="size-4"/></Button>}{entry.kind === 'pricing-table' && <Button type="button" variant="ghost" size="icon" className="size-8" aria-label="Remove pricing table" title="Remove pricing table" onClick={() => setPendingOptionalRemoval('pricing-table')}><X className="size-4"/></Button>}{entry.kind === 'rebate-terms' && <Button type="button" variant="ghost" size="icon" className="size-8" aria-label="Remove rebate" title="Remove rebate" onClick={() => setPendingOptionalRemoval('rebate')}><X className="size-4"/></Button>}</div></div>
-              {selected && entry.kind === 'scope' && <div data-form-section="scope" className="mt-3 space-y-3 border-t pt-3"><div className="flex justify-end"><Popover open={scopeAiOpen} onOpenChange={setScopeAiOpen}><PopoverTrigger asChild><Button type="button" size="sm" variant="outline"><Sparkles className="size-4"/>Edit with AI</Button></PopoverTrigger><PopoverContent align="end" className="w-[min(24rem,calc(100vw-2rem))] space-y-3"><h3 className="text-sm font-semibold">Describe the change</h3><Textarea value={scopeAiPrompt} onChange={event => setScopeAiPrompt(event.target.value)} placeholder="For example: add monthly reporting and define a 5-day acceptance window." rows={4} aria-label="Instructions for editing the scope"/><p className="text-xs text-muted-foreground">AI suggestions are not connected in this prototype yet.</p><div className="flex justify-end"><Button type="button" size="sm" disabled={!scopeAiPrompt.trim()} onClick={() => { setScopeAiOpen(false); toast.info('Your instruction is ready for the contract AI connection. The draft was not changed.'); }}>Save instructions</Button></div></PopoverContent></Popover></div>{isEditing ? <InlineClauseEditor key={`scope-${scopeEditorRevision}`} title="Scope & deliverables" value={draft.scope} onChange={text => { setClauseError(''); update({ scope: text }); }}/>:<p className="whitespace-pre-wrap rounded-md bg-muted/30 px-4 py-3 text-sm">{clausePlainText(draft.scope)}</p>}</div>}
-              {selected && entry.kind === 'committed-value' && <div data-form-section="commercial-terms" data-dag-field="value" className={`mt-3 border-t pt-3 ${dagFieldError('value')}`}><label className="block text-sm font-medium">Contract Spend<RequiredDot/><div className="mt-1"><InputGroup className="h-10"><InputGroupAddon className="border-r"><label className="sr-only" htmlFor="contract-currency">Currency</label><select id="contract-currency" aria-label="Currency" className="bg-transparent text-sm outline-none" value={currency} onChange={event => update({ currency: event.target.value })}>{CURRENCIES.map(value => <option key={value}>{value}</option>)}</select></InputGroupAddon><InputGroupInput aria-label="Contract Spend" inputMode="decimal" value={fmtAmount(draft.value)} onFocus={()=>{if(!draft.spendReviewed)update({spendReviewed:true});}} onChange={event => update({ value: parseAmount(event.target.value), noCommittedValue: Number(parseAmount(event.target.value)) <= 0 })} placeholder="0.00" className="text-right tabular-nums"/></InputGroup></div></label>{Number(draft.value) > 0 ? <span className="mt-1 block text-xs text-muted-foreground">{fmtMoney(Number(draft.value))} {currency}</span> : <span role="status" className="mt-1 block text-xs text-muted-foreground">No Contract Spend</span>}</div>}
-              {selected && entry.kind === 'payment-terms' && <div className="mt-3 border-t pt-3"><div data-payment-structure><PaymentTiersEditor optional={Number(draft.value) <= 0} value={draft.paymentTiers} onChange={value => update({ paymentTiers: value })} modeOpen={paymentPopover === 'structure'} onModeOpenChange={open => setPaymentPopover(open ? 'structure' : null)}/></div><div className="mt-4 grid gap-4 sm:grid-cols-2"><label data-dag-field="payment" className={`text-sm font-medium ${dagFieldError('payment')}`}>Term<RequiredDot/><div className="mt-1"><InputGroup className="h-10"><InputGroupInput aria-label="Term in days" inputMode="numeric" data-payment-term-trigger value={draft.paymentDays} onChange={event => update({ paymentDays: event.target.value.replace(/[^0-9]/g, '') })} placeholder="Number of days"/><InputGroupAddon align="inline-end"><InputGroupText>days</InputGroupText></InputGroupAddon></InputGroup></div>{draft.paymentDays !== String(pay.days) ? <button type="button" onClick={() => update({ paymentDays: String(pay.days) })} className="mt-1 inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-xs font-normal hover:underline"><Lightbulb className="size-3"/>Suggested for {pay.category}: {pay.days} days</button> : <span className="mt-1 block text-xs font-normal text-favorable">Matches {pay.category} suggestion</span>}<div data-payment-term-method data-dag-field="payment-basis" className={`mt-3 ${dagFieldError('payment-basis')}`}><span className="text-xs font-medium text-muted-foreground">Due date basis<RequiredDot/></span><div className="mt-1 flex flex-wrap gap-2"><HoverCard openDelay={200}><HoverCardTrigger asChild><button type="button" data-payment-term-method="Net" aria-pressed={paymentTermMethod === 'Net'} onClick={() => update({ paymentTermMethod: 'Net' })} className={`rounded-full border px-3 py-1 text-xs transition-colors ${paymentTermMethod === 'Net' ? 'border-primary bg-primary-soft text-foreground' : 'hover:bg-muted'}`}>Net</button></HoverCardTrigger><HoverCardContent className="max-w-64 text-xs leading-5">Counts the selected number of calendar days from the invoice date.</HoverCardContent></HoverCard><HoverCard openDelay={200}><HoverCardTrigger asChild><button type="button" data-payment-term-method="End of month" aria-pressed={paymentTermMethod === 'End of month'} onClick={() => update({ paymentTermMethod: 'End of month' })} className={`rounded-full border px-3 py-1 text-xs transition-colors ${paymentTermMethod === 'End of month' ? 'border-primary bg-primary-soft text-foreground' : 'hover:bg-muted'}`}>End of month</button></HoverCardTrigger><HoverCardContent className="max-w-72 text-xs leading-5">Uses the last day of the invoice month as the baseline, then adds the selected number of calendar days.</HoverCardContent></HoverCard></div></div></label><label data-form-section="payment-run" data-dag-field="payment-run" className={`block text-sm font-medium ${dagFieldError('payment-run')}`}>Payment run frequency<RequiredDot/><Select open={paymentPopover === 'run'} onOpenChange={open => setPaymentPopover(open ? 'run' : null)} value={draft.paymentRunFrequency ?? ''} onValueChange={value => update({ paymentRunFrequency: value })}><SelectTrigger data-payment-run-trigger className="mt-1"><SelectValue placeholder="Not set"/></SelectTrigger><SelectContent><SelectItem value="1x month">1x month</SelectItem><SelectItem value="2x month">2x month</SelectItem><SelectItem value="3x month">3x month</SelectItem><SelectItem value="4x month">4x month</SelectItem></SelectContent></Select></label></div><InlineClauseEditor title="Payment terms wording" value={draft.paymentTermsClause ?? DEFAULT_PAYMENT_TERMS_CLAUSE} onChange={paymentTermsClause => update({ paymentTermsClause })} paymentVariables={{...paymentVariableLabels,onClick:focusPaymentVariable}}/></div>}
+              <div className="flex items-start gap-3"><span className="pt-1.5 text-xs tabular-nums text-muted-foreground">{entryNumber}</span><button type="button" aria-expanded={selected} className={`min-w-0 flex-1 text-left ${selected ? 'text-primary' : ''}`} onClick={activate}><span className="flex flex-wrap items-center gap-2"><span className="font-medium">{entry.name}</span>{required && <Pill tone="primary">Required</Pill>}{c?.position === 'Standard' && <Pill tone="neutral"><ShieldCheck className="mr-1 size-3.5 text-blue-600"/>From Legal Template</Pill>}{c?.position === 'Fallback' && <Pill tone="primary">Legal option</Pill>}{c?.position === 'Custom' && <Pill tone="unfavorable">Edited</Pill>}</span></button><div className="flex shrink-0 items-center gap-1"><Button type="button" variant={isEditing ? 'secondary' : 'ghost'} size="icon" className="size-8" aria-label={selected ? `Collapse ${entry.name}` : `Edit ${entry.name}`} onClick={activate}><Pencil className="size-4"/></Button>{selected && <Button type="button" size="sm" className="h-8" onClick={() => finishCurrentClause(entry.id)}><Check className="size-4"/>Done</Button>}{c && <Button type="button" variant="ghost" size="icon" className="size-8" aria-label={`Remove ${entry.name}`} title={required ? 'Required by this template' : 'Remove clause'} disabled={required} onClick={() => setPendingClauseRemoval(c)}><X className="size-4"/></Button>}{entry.kind === 'pricing-table' && <Button type="button" variant="ghost" size="icon" className="size-8" aria-label="Remove pricing table" title="Remove pricing table" onClick={() => setPendingOptionalRemoval('pricing-table')}><X className="size-4"/></Button>}{entry.kind === 'rebate-terms' && <Button type="button" variant="ghost" size="icon" className="size-8" aria-label="Remove rebate" title="Remove rebate" onClick={() => setPendingOptionalRemoval('rebate')}><X className="size-4"/></Button>}</div></div>
+              {selected && entry.kind === 'scope' && <div data-form-section="scope" className="mt-3 space-y-3 border-t pt-3"><div className="flex justify-end"><Popover open={scopeAiOpen} onOpenChange={setScopeAiOpen}><PopoverTrigger asChild><Button type="button" size="sm" variant="tertiary"><Sparkles className="size-4"/>Edit with AI</Button></PopoverTrigger><PopoverContent align="end" className="w-[min(24rem,calc(100vw-2rem))] space-y-3"><h3 className="text-sm font-semibold">Describe the change</h3><Textarea value={scopeAiPrompt} onChange={event => setScopeAiPrompt(event.target.value)} placeholder="For example: add monthly reporting and define a 5-day acceptance window." rows={4} aria-label="Instructions for editing the scope"/><p className="text-xs text-muted-foreground">AI suggestions are not connected in this prototype yet.</p><div className="flex justify-end"><Button type="button" size="sm" disabled={!scopeAiPrompt.trim()} onClick={() => { setScopeAiOpen(false); toast.info('Your instruction is ready for the contract AI connection. The draft was not changed.'); }}>Save instructions</Button></div></PopoverContent></Popover></div>{isEditing ? <InlineClauseEditor key={`scope-${scopeEditorRevision}`} title="Scope & deliverables" value={draft.scope} onChange={text => { setClauseError(''); update({ scope: text }); }}/>:<p className="whitespace-pre-wrap rounded-md bg-muted/30 px-4 py-3 text-sm">{clausePlainText(draft.scope)}</p>}</div>}
+              {selected && entry.kind === 'committed-value' && <div data-form-section="commercial-terms" data-dag-field="value" className={`mt-3 border-t pt-3 ${dagFieldError('value')}`}><label className="block text-sm font-medium">Contract Spend<RequiredDot/><div className="mt-1 grid grid-cols-[minmax(7.5rem,0.28fr)_minmax(0,1fr)] gap-2"><NativeSelect aria-label="Currency" className="w-full" value={currency} onChange={event => update({ currency: event.target.value })}>{CURRENCIES.map(value => <option key={value}>{value}</option>)}</NativeSelect><Input aria-label="Contract Spend" inputMode="decimal" value={fmtAmount(draft.value)} onFocus={()=>{if(!draft.spendReviewed)update({spendReviewed:true});}} onChange={event => update({ value: parseAmount(event.target.value), noCommittedValue: Number(parseAmount(event.target.value)) <= 0 })} placeholder="0.00" className="min-w-0 text-right tabular-nums"/></div></label>{valueBasisControl}{Number(draft.value) > 0 ? <span className="mt-1 block text-xs text-muted-foreground">Entered amount · {enteredSpendLabel}</span> : <span role="status" className="mt-1 block text-xs text-muted-foreground">No Contract Spend</span>}{valueNormalizationNote}</div>}
+              {selected && entry.kind === 'committed-value' && <ClauseReminderControl alert={draft.spendAlert} targetName="Contract Spend" onChange={spendAlert => update({ spendAlert })} />}
+              {selected && entry.kind === 'payment-terms' && <div className="mt-3 border-t pt-3"><div data-payment-structure><PaymentTiersEditor optional={Number(draft.value) <= 0} value={draft.paymentTiers} onChange={value => update({ paymentTiers: value })} modeOpen={paymentPopover === 'structure'} onModeOpenChange={open => setPaymentPopover(open ? 'structure' : null)}/></div><div className="mt-4 grid gap-4 sm:grid-cols-2"><label data-dag-field="payment" className={`text-sm font-medium ${dagFieldError('payment')}`}>Term<RequiredDot/><div className="mt-1"><InputGroup className="h-10"><InputGroupInput aria-label="Term in days" inputMode="numeric" data-payment-term-trigger value={draft.paymentDays} onChange={event => update({ paymentDays: event.target.value.replace(/[^0-9]/g, '') })} placeholder="Number of days" className="px-3"/><InputGroupAddon align="inline-end"><InputGroupText>days</InputGroupText></InputGroupAddon></InputGroup></div>{draft.paymentDays !== String(pay.days) ? <button type="button" onClick={() => update({ paymentDays: String(pay.days) })} className="mt-1 inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-xs font-normal hover:underline"><Lightbulb className="size-3"/>Suggested for {pay.category}: {pay.days} days</button> : <span className="mt-1 block text-xs font-normal text-favorable">Matches {pay.category} suggestion</span>}<div data-payment-term-method data-dag-field="payment-basis" className={`mt-3 ${dagFieldError('payment-basis')}`}><span className="text-xs font-medium text-muted-foreground">Due date basis<RequiredDot/></span><div className="mt-1 flex flex-wrap gap-2"><HoverCard openDelay={200}><HoverCardTrigger asChild><button type="button" data-payment-term-method="Net" aria-pressed={paymentTermMethod === 'Net'} onClick={() => update({ paymentTermMethod: 'Net' })} className={`rounded-full border px-3 py-1 text-xs transition-colors ${paymentTermMethod === 'Net' ? 'border-primary bg-primary-soft text-foreground' : 'border-input bg-background hover:border-primary hover:bg-primary-soft'}`}>Net</button></HoverCardTrigger><HoverCardContent className="max-w-64 text-xs leading-5">Counts the selected number of calendar days from the invoice date.</HoverCardContent></HoverCard><HoverCard openDelay={200}><HoverCardTrigger asChild><button type="button" data-payment-term-method="End of month" aria-pressed={paymentTermMethod === 'End of month'} onClick={() => update({ paymentTermMethod: 'End of month' })} className={`rounded-full border px-3 py-1 text-xs transition-colors ${paymentTermMethod === 'End of month' ? 'border-primary bg-primary-soft text-foreground' : 'border-input bg-background hover:border-primary hover:bg-primary-soft'}`}>End of month</button></HoverCardTrigger><HoverCardContent className="max-w-72 text-xs leading-5">Uses the last day of the invoice month as the baseline, then adds the selected number of calendar days.</HoverCardContent></HoverCard></div></div></label><label data-form-section="payment-run" data-dag-field="payment-run" className={`block text-sm font-medium ${dagFieldError('payment-run')}`}>Payment run frequency<RequiredDot/><Select open={paymentPopover === 'run'} onOpenChange={open => setPaymentPopover(open ? 'run' : null)} value={draft.paymentRunFrequency ?? ''} onValueChange={value => update({ paymentRunFrequency: value })}><SelectTrigger data-payment-run-trigger className="mt-1"><SelectValue placeholder="Not set"/></SelectTrigger><SelectContent><SelectItem value="1x month">1x month</SelectItem><SelectItem value="2x month">2x month</SelectItem><SelectItem value="3x month">3x month</SelectItem><SelectItem value="4x month">4x month</SelectItem></SelectContent></Select></label></div><InlineClauseEditor title="Payment terms wording" value={draft.paymentTermsClause ?? DEFAULT_PAYMENT_TERMS_CLAUSE} onChange={paymentTermsClause => update({ paymentTermsClause })} paymentVariables={{...paymentVariableLabels,onClick:focusPaymentVariable}}/></div>}
+              {selected && entry.kind === 'payment-terms' && <ClauseReminderControl alert={draft.paymentTermAlert} targetName="Payment terms" onChange={paymentTermAlert => update({ paymentTermAlert })} />}
               {selected && entry.kind === 'pricing-table' && <div data-form-section="pricing-details" className="mt-3 border-t pt-3"><PricingVolumeEditor value={draft.pricingVolume!} onChange={value => update({ pricingVolume: value })}/></div>}
-              {selected && entry.kind === 'rebate-terms' && <div data-form-section="rebate-clause" className="mt-3 space-y-3 border-t pt-3"><div className="grid gap-3 sm:grid-cols-3"><label className="text-sm font-medium">Rebate rate (%)<Input type="number" min="0" step="0.01" className="mt-1 h-10" value={draft.rebateTerms!.rate} onChange={event => updateRebateTerms({ ...draft.rebateTerms!, rate: event.target.value })} placeholder="e.g. 2.5"/></label><label className="text-sm font-medium">Spend threshold<Input type="number" min="0" step="0.01" className="mt-1 h-10" value={draft.rebateTerms!.threshold} onChange={event => updateRebateTerms({ ...draft.rebateTerms!, threshold: event.target.value })} placeholder="Amount in contract currency"/></label><label className="text-sm font-medium">Reconciliation frequency<Select value={draft.rebateTerms!.frequency} onValueChange={frequency => updateRebateTerms({ ...draft.rebateTerms!, frequency })}><SelectTrigger className="mt-1 h-10"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="quarterly">Quarterly</SelectItem><SelectItem value="annually">Annually</SelectItem><SelectItem value="contract term">At contract end</SelectItem></SelectContent></Select></label></div><Button type="button" variant="outline" size="sm" onClick={startCustomRebateClause}><Plus className="size-4"/>Add a custom rebate clause</Button></div>}
-              {selected && c && <div className="mt-3 border-t pt-3">{isEditing && <InlineClauseEditor key={`${c.id}-${clauseEditorRevision}`} title={c.name} value={c.text} onChange={text => { setClauseError(''); editClause(c.id, { text, position: 'Custom' }); }}/>}{approved && <div className="mt-3 flex flex-wrap items-center gap-2"><span className="mr-1 text-xs text-muted-foreground">Legal options</span><Button type="button" size="sm" variant={c.position === 'Standard' ? 'secondary' : 'outline'} disabled={c.position === 'Standard'} onClick={() => { editClause(c.id, { text: approved.standard, position: 'Standard' }); setEditingClause(c.id); setClauseEditorRevision(current => current + 1); }}>Standard{c.position === 'Standard' ? ' · In use' : ''}</Button>{approved.fallbacks.map((fallback, fallbackIndex) => { const active = c.position === 'Fallback' && c.text === fallback; return <Button key={fallbackIndex} type="button" size="sm" variant={active ? 'secondary' : 'outline'} disabled={active} onClick={() => { editClause(c.id, { text: fallback, position: 'Fallback' }); setEditingClause(c.id); setClauseEditorRevision(current => current + 1); }}>Option {fallbackIndex + 1}{active ? ' · In use' : ''}</Button>; })}</div>}{clauseError && <p role="alert" className="mt-2 text-xs text-unfavorable">{clauseError}</p>}</div>}
+              {selected && entry.kind === 'rebate-terms' && <div data-form-section="rebate-clause" className="mt-3 space-y-3 border-t pt-3"><InlineClauseEditor title="Rebate clause wording" value={draft.clauses.find(clause=>clause.id==='commercial-rebate')?.text??rebateClauseText(draft.rebateTerms!,currency)} onChange={updateRebateClauseText}/></div>}
+              {selected && c && <div className="mt-3 border-t pt-3">{isEditing && <InlineClauseEditor key={`${c.id}-${clauseEditorRevision}`} title={c.name} value={c.text} onChange={text => { setClauseError(''); editClause(c.id, { text, position: 'Custom' }); }}/>}{approved && <div className="mt-3 flex flex-wrap items-center gap-2"><span className="mr-1 text-xs text-muted-foreground">Legal options</span><Button type="button" size="xSmall" variant="tertiary" selected={c.position === 'Standard'} onClick={() => { editClause(c.id, { text: approved.standard, position: 'Standard' }); setEditingClause(c.id); setClauseEditorRevision(current => current + 1); }}>Standard{c.position === 'Standard' ? ' · In use' : ''}</Button>{approved.fallbacks.map((fallback, fallbackIndex) => { const active = c.position === 'Fallback' && c.text === fallback; return <Button key={fallbackIndex} type="button" size="xSmall" variant="tertiary" selected={active} onClick={() => { editClause(c.id, { text: fallback, position: 'Fallback' }); setEditingClause(c.id); setClauseEditorRevision(current => current + 1); }}>Option {fallbackIndex + 1}{active ? ' · In use' : ''}</Button>; })}</div>}{clauseError && <p role="alert" className="mt-2 text-xs text-unfavorable">{clauseError}</p>}</div>}
+              {selected && alertClause && <ClauseReminderControl alert={alertClause.alert} targetName={alertClause.name} onChange={alert => setClauseAlert(alertClause.id, alert)} />}
+              {discussionChange&&<p className="mb-1 mt-2 rounded-sm border border-primary/30 bg-primary-soft/30 px-3 py-2 text-xs leading-5 text-muted-foreground"><span className="font-medium text-foreground">This wording is in discussion with {discussionChange.status==='Legal review'?'Legal':discussionChange.status==='Countered'||discussionChange.status==='Awaiting supplier'?'the supplier':'the review team'}.</span> You can still edit it. Saving creates a new contract version, closes this review round and requires sharing the updated version to continue.</p>}
             </li></Fragment>;
           })}</ol>
-
+          <div className="mt-2">{renderClauseAddButton('Add a New Clause',3,'secondary')}</div>
         </div>}
 
         {isNoContract && step === 'terms' && <div className="space-y-5">
-          <section data-form-section="commercial-terms" className="scroll-mt-5 border-b pb-4"><h3 className="text-lg font-semibold">Commercial clauses</h3></section>
-          {commercial && <div data-dag-field="value" className={`w-full text-sm font-medium ${dagFieldError('value')}`}>Contract Spend<RequiredDot/><div className="mt-1"><InputGroup className="h-10"><InputGroupAddon className="border-r"><label className="sr-only" htmlFor="contract-currency">Currency</label><select id="contract-currency" aria-label="Currency" className="bg-transparent text-sm outline-none" value={currency} onChange={e => update({ currency: e.target.value })}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select></InputGroupAddon><InputGroupInput aria-label="Contract Spend" inputMode="decimal" value={fmtAmount(draft.value)} onFocus={()=>{if(!draft.spendReviewed)update({spendReviewed:true});}} onChange={e => update({ value: parseAmount(e.target.value), noCommittedValue: Number(parseAmount(e.target.value)) <= 0 })} placeholder="0.00" className="text-right tabular-nums" /></InputGroup></div>{Number(draft.value) > 0 ? <span className="mt-1 block text-xs text-muted-foreground">{fmtMoney(Number(draft.value))} {currency}</span> : <span role="status" className="mt-1 block text-xs text-muted-foreground">No Contract Spend</span>}</div>}
-          {commercial && <section className="border-t pt-4"><h3 className="text-base font-semibold">Payment terms</h3><div className="mt-3"><PaymentTiersEditor optional={Number(draft.value) <= 0} value={draft.paymentTiers} onChange={v => update({ paymentTiers: v })} /></div><div className="mt-4 grid gap-4 sm:grid-cols-2"><div><label data-dag-field="payment" className={`block text-sm font-medium ${dagFieldError('payment')}`}>Term<RequiredDot/><div className="mt-1"><InputGroup className="h-10"><InputGroupInput aria-label="Term in days" inputMode="numeric" value={draft.paymentDays} onChange={e => update({ paymentDays: e.target.value.replace(/[^0-9]/g, '') })} placeholder="Number of days"/><InputGroupAddon align="inline-end"><InputGroupText>days</InputGroupText></InputGroupAddon></InputGroup></div>{draft.paymentDays !== String(pay.days) ? <button type="button" onClick={() => update({ paymentDays: String(pay.days) })} className="mt-1 inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-xs font-normal hover:underline"><Lightbulb className="size-3" />Suggested for {pay.category}: {pay.days} days</button> : <span className="mt-1 block text-xs font-normal text-favorable">Matches {pay.category} suggestion</span>}</label><div data-dag-field="payment-basis" className={`mt-3 ${dagFieldError('payment-basis')}`}><p className="text-xs font-medium text-muted-foreground">Due date basis<RequiredDot/></p><div className="mt-1 flex flex-wrap gap-2"><HoverCard openDelay={200}><HoverCardTrigger asChild><button type="button" data-payment-term-method="Net" aria-pressed={paymentTermMethod==='Net'} onClick={()=>update({paymentTermMethod:'Net'})} className={`rounded-full border px-3 py-1 text-xs ${paymentTermMethod==='Net'?'border-primary bg-primary-soft':'hover:bg-muted'}`}>Net</button></HoverCardTrigger><HoverCardContent className="max-w-64 text-xs leading-5">Counts the selected number of calendar days from the invoice date.</HoverCardContent></HoverCard><HoverCard openDelay={200}><HoverCardTrigger asChild><button type="button" data-payment-term-method="End of month" aria-pressed={paymentTermMethod==='End of month'} onClick={()=>update({paymentTermMethod:'End of month'})} className={`rounded-full border px-3 py-1 text-xs ${paymentTermMethod==='End of month'?'border-primary bg-primary-soft':'hover:bg-muted'}`}>End of month</button></HoverCardTrigger><HoverCardContent className="max-w-72 text-xs leading-5">Uses the last day of the invoice month as the baseline, then adds the selected number of calendar days.</HoverCardContent></HoverCard></div></div></div><label data-form-section="payment-run" data-dag-field="payment-run" className={`block scroll-mt-5 text-sm font-medium ${dagFieldError('payment-run')}`}>Payment run frequency<RequiredDot/><Select value={draft.paymentRunFrequency??''} onValueChange={value=>update({paymentRunFrequency:value})}><SelectTrigger data-payment-run-trigger className="mt-1"><SelectValue placeholder="Not set"/></SelectTrigger><SelectContent><SelectItem value="1x month">1x month</SelectItem><SelectItem value="2x month">2x month</SelectItem><SelectItem value="3x month">3x month</SelectItem><SelectItem value="4x month">4x month</SelectItem></SelectContent></Select></label></div></section>}
+          <section data-form-section="commercial-terms" className="scroll-mt-5 border-b pb-4"><h3 className="text-section-title font-semibold">Commercial clauses</h3></section>
+          {commercial && <div data-dag-field="value" className={`w-full text-sm font-medium ${dagFieldError('value')}`}>Contract Spend<RequiredDot/><div className="mt-1 grid grid-cols-[minmax(7.5rem,0.28fr)_minmax(0,1fr)] gap-2"><NativeSelect aria-label="Currency" className="w-full" value={currency} onChange={e => update({ currency: e.target.value })}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</NativeSelect><Input aria-label="Contract Spend" inputMode="decimal" value={fmtAmount(draft.value)} onFocus={()=>{if(!draft.spendReviewed)update({spendReviewed:true});}} onChange={e => update({ value: parseAmount(e.target.value), noCommittedValue: Number(parseAmount(e.target.value)) <= 0 })} placeholder="0.00" className="min-w-0 text-right tabular-nums" /></div>{valueBasisControl}{Number(draft.value) > 0 ? <span className="mt-1 block text-xs text-muted-foreground">Entered amount · {enteredSpendLabel}</span> : <span role="status" className="mt-1 block text-xs text-muted-foreground">No Contract Spend</span>}{valueNormalizationNote}</div>}
+          {commercial && <section className="border-t pt-4"><h3 className="text-base font-semibold">Payment terms</h3><div className="mt-3"><PaymentTiersEditor optional={Number(draft.value) <= 0} value={draft.paymentTiers} onChange={v => update({ paymentTiers: v })} /></div><div className="mt-4 grid gap-4 sm:grid-cols-2"><div><label data-dag-field="payment" className={`block text-sm font-medium ${dagFieldError('payment')}`}>Term<RequiredDot/><div className="mt-1"><InputGroup className="h-10"><InputGroupInput aria-label="Term in days" inputMode="numeric" value={draft.paymentDays} onChange={e => update({ paymentDays: e.target.value.replace(/[^0-9]/g, '') })} placeholder="Number of days" className="px-3"/><InputGroupAddon align="inline-end"><InputGroupText>days</InputGroupText></InputGroupAddon></InputGroup></div>{draft.paymentDays !== String(pay.days) ? <button type="button" onClick={() => update({ paymentDays: String(pay.days) })} className="mt-1 inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-xs font-normal hover:underline"><Lightbulb className="size-3" />Suggested for {pay.category}: {pay.days} days</button> : <span className="mt-1 block text-xs font-normal text-favorable">Matches {pay.category} suggestion</span>}</label><div data-dag-field="payment-basis" className={`mt-3 ${dagFieldError('payment-basis')}`}><p className="text-xs font-medium text-muted-foreground">Due date basis<RequiredDot/></p><div className="mt-1 flex flex-wrap gap-2"><HoverCard openDelay={200}><HoverCardTrigger asChild><button type="button" data-payment-term-method="Net" aria-pressed={paymentTermMethod==='Net'} onClick={()=>update({paymentTermMethod:'Net'})} className={`rounded-full border px-3 py-1 text-xs ${paymentTermMethod==='Net'?'border-primary bg-primary-soft':'border-input bg-background hover:border-primary hover:bg-primary-soft'}`}>Net</button></HoverCardTrigger><HoverCardContent className="max-w-64 text-xs leading-5">Counts the selected number of calendar days from the invoice date.</HoverCardContent></HoverCard><HoverCard openDelay={200}><HoverCardTrigger asChild><button type="button" data-payment-term-method="End of month" aria-pressed={paymentTermMethod==='End of month'} onClick={()=>update({paymentTermMethod:'End of month'})} className={`rounded-full border px-3 py-1 text-xs ${paymentTermMethod==='End of month'?'border-primary bg-primary-soft':'border-input bg-background hover:border-primary hover:bg-primary-soft'}`}>End of month</button></HoverCardTrigger><HoverCardContent className="max-w-72 text-xs leading-5">Uses the last day of the invoice month as the baseline, then adds the selected number of calendar days.</HoverCardContent></HoverCard></div></div></div><label data-form-section="payment-run" data-dag-field="payment-run" className={`block scroll-mt-5 text-sm font-medium ${dagFieldError('payment-run')}`}>Payment run frequency<RequiredDot/><Select value={draft.paymentRunFrequency??''} onValueChange={value=>update({paymentRunFrequency:value})}><SelectTrigger data-payment-run-trigger className="mt-1"><SelectValue placeholder="Not set"/></SelectTrigger><SelectContent><SelectItem value="1x month">1x month</SelectItem><SelectItem value="2x month">2x month</SelectItem><SelectItem value="3x month">3x month</SelectItem><SelectItem value="4x month">4x month</SelectItem></SelectContent></Select></label></div></section>}
           {!commercial && <p className="rounded-md bg-muted p-3 text-sm">A {type} has no Contract Spend — just dates and law.</p>}
-
         </div>}
 
         {step === 'review' && <div className="flex flex-col gap-5">
-          <section data-form-section="legal-pre-review" className="order-4 space-y-3 rounded-md border p-4">
+          <Card role="region" data-form-section="legal-pre-review" className="order-4 space-y-3 p-4">
             <div className="flex flex-wrap items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary">{!legalReviewRequired||legalOk||draft.legalPreReviewSkipped?<Check className="size-5"/>:<Scale className="size-5"/>}</span><h3 className="text-base font-semibold">Legal review</h3><ReviewStatusTag status={legalReviewStatus} reviewer="Legal" {...(draft.legalPreReviewSkipped?{descriptionOverride:'Pre-DAG Legal review was closed in the prototype. Final Legal approval remains part of DAG.'}:supplierRequestedLegal?{descriptionOverride:'Supplier changes require Legal review.'}:{})}/>{legalReviewRequired&&<DagApproverPicker role="Legal" purpose="comment" buttonLabel="Add Legal reviewer" users={platformDagApprovers} buttonClassName="ml-auto" onSelect={person=>addDagApprover(person,'Legal')} onInvite={email=>createApproverAccess('Legal',email)}/>}</div>
             {governingLawClauseChanged&&<p className="border-l-2 border-primary/40 pl-3 text-xs text-muted-foreground">Governing Law clause set to <span className="font-medium text-foreground">{draft.law}</span>.</p>}
             {legalReviewRequired && templateChanges.length>0 && <div className="divide-y rounded-md border">{templateChanges.map(change=><div key={`${change.label}-${change.detail}`} className="flex items-center justify-between gap-3 px-3 py-2 text-sm"><span className="font-medium">{change.label}</span><span className="text-right text-xs text-muted-foreground">{change.detail}</span></div>)}</div>}
             {legalPending && <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/30 p-3 text-sm"><span>Legal Reviewer is reviewing version {draft.legal?.version}.</span><span className="text-xs text-muted-foreground">Awaiting review</span></div>}
-            {legalReviewRequired && selectedDagPeople.some(person=>person.role==='Legal') && <div className="basis-full divide-y">{selectedDagPeople.filter(person=>person.role==='Legal').map(person=><div key={dagApproverKey(person)} className="flex min-w-0 items-center gap-3 py-2"><Checkbox checked={selectedDagApprovers.includes(dagApproverKey(person))} onCheckedChange={checked=>toggleDagApprover(person,checked===true)} aria-label={`Select ${person.name} for Legal review`}/><span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-semibold text-primary" aria-hidden="true">{person.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{person.name}</span><span className="block truncate text-xs text-muted-foreground">{person.email}</span></span><span className="text-xs text-muted-foreground">Will be invited</span></div>)}</div>}
-            {canAct(persona, 'draft.validateLegal') && legalPending && <div className="flex justify-end"><Button type="button" size="sm" variant="outline" onClick={() => { const done=validateDraftByLegal({ ...draft, legalPreReviewSkipped: false }); saveDraft(done); setDraft(done); setLegalSkipped(false); toast.success(`Legal validated v${done.legal?.version}`); }}><ShieldCheck className="size-4"/>Mark review complete</Button></div>}
-          </section>
-          <section ref={supplierContactsRef} data-form-section="supplier-review" className="order-1 scroll-mt-5 space-y-3 rounded-md border p-4" aria-label="Supplier review">
-            <div className="flex flex-wrap items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary"><Building2 className="size-5"/></span><h3 className="text-base font-semibold">Supplier review</h3><ReviewStatusTag status={supplierReviewStatus} reviewer="Supplier"/><div className="ml-auto flex flex-nowrap items-center gap-2"><SupplierReviewerPopover onAdd={addSupplierContact} buttonClassName=""/>{!sharedReviewActive&&<TooltipProvider delayDuration={250}><Tooltip><TooltipTrigger asChild><span tabIndex={0}><Button type="button" size="sm" disabled={!supplierContacts.some(contact=>contact.selected)} onClick={()=>ask('supplier')}><Send className="size-4"/>Send to Supplier{supplierContacts.filter(contact=>contact.selected).length>1?'s':''}</Button></span></TooltipTrigger>{!supplierContacts.some(contact=>contact.selected)&&<TooltipContent side="top" className="text-xs">Add a supplier reviewer before sending.</TooltipContent>}</Tooltip></TooltipProvider>}</div>{supplierContacts.length>0&&<div className="basis-full divide-y">{supplierContacts.map((contact,index)=>{const initials=contact.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase();return <div key={`${contact.email}-${index}`} className="flex min-w-0 items-center gap-3 py-2"><Checkbox id={`supplier-reviewer-${index}`} checked={contact.selected} onCheckedChange={checked=>{setSupplierContacts(items=>items.map((item,i)=>i===index?{...item,selected:checked===true}:item));setErrors([]);}} aria-label={`Select ${contact.name} to review`}/><span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-semibold text-primary">{initials}</span><label htmlFor={`supplier-reviewer-${index}`} className="min-w-0 flex-1 cursor-pointer"><span className="block truncate text-sm font-medium">{contact.name} <span className="font-normal text-muted-foreground">· {contact.role}</span></span><span className="block truncate text-xs text-muted-foreground">{contact.email}</span></label><Button type="button" size="icon" variant="ghost" className="size-8 shrink-0" aria-label={`Edit ${contact.name}'s supplier profile`} title="Edit reviewer profile" onClick={()=>{setSupplierContactForm({name:contact.name,role:contact.role,email:contact.email});setEditingSupplierContact(contact.email);}}><Pencil className="size-4"/></Button></div>})}</div>}</div>
+            {legalReviewRequired && selectedDagPeople.some(person=>person.role==='Legal') && <div className="basis-full divide-y">{selectedDagPeople.filter(person=>person.role==='Legal').map(person=><Card key={dagApproverKey(person)} orientation="horizontal" selected={selectedDagApprovers.includes(dagApproverKey(person))} className="items-center gap-3 p-2"><Checkbox checked={selectedDagApprovers.includes(dagApproverKey(person))} onCheckedChange={checked=>toggleDagApprover(person,checked===true)} aria-label={`Select ${person.name} for Legal review`}/><IdentityAvatar name={person.name} size="small" showName={false}/><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{person.name}</span><span className="block truncate text-xs text-muted-foreground">{person.email}</span></span><span className="text-xs text-muted-foreground">Will be invited</span></Card>)}</div>}
+            {canAct(persona, 'draft.validateLegal') && legalPending && <div className="flex justify-end"><Button type="button" size="sm" variant="tertiary" onClick={() => { const done=validateDraftByLegal({ ...draft, legalPreReviewSkipped: false }); saveDraft(done); setDraft(done); setLegalSkipped(false); toast.success(`Legal validated v${done.legal?.version}`); }}><ShieldCheck className="size-4"/>Mark review complete</Button></div>}
+          </Card>
+          <Card role="region" ref={supplierContactsRef} data-form-section="supplier-review" className="order-1 scroll-mt-5 space-y-3 p-4" aria-label="Supplier review">
+            <div className="flex flex-wrap items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary"><Building2 className="size-5"/></span><h3 className="text-base font-semibold">Supplier review</h3><ReviewStatusTag status={supplierReviewStatus} reviewer="Supplier"/><div className="ml-auto flex flex-nowrap items-center gap-2"><SupplierReviewerPopover onAdd={addSupplierContact} buttonClassName=""/>{!sharedReviewActive&&<Popover open={supplierSendIssues.length>0} onOpenChange={open=>{if(!open)setSupplierSendIssues([])}}><PopoverAnchor asChild><Button type="button" size="sm" onClick={()=>ask('supplier')}><Send className="size-4"/>Send to Supplier{supplierContacts.filter(contact=>contact.selected).length>1?'s':''}</Button></PopoverAnchor><PopoverContent align="end" className="w-80 space-y-3"><div><p className="text-sm font-semibold">Complete before sending</p><p className="mt-1 text-xs text-muted-foreground">These fields need your attention.</p></div><ul className="space-y-1">{supplierSendIssues.map(issue=><li key={issue}><button type="button" className="flex w-full items-center justify-between rounded-sm px-2 py-1.5 text-left text-sm text-destructive hover:bg-destructive/5" onClick={()=>{setSupplierSendIssues([]);reviewSupplierIssue(issue);}}><span>{issue}</span><ArrowRight className="size-3.5"/></button></li>)}</ul></PopoverContent></Popover>}</div>{supplierContacts.length>0&&<div className="basis-full grid gap-2">{supplierContacts.map((contact,index)=>{return <Card key={`${contact.email}-${index}`} orientation="horizontal" selected={contact.selected} className="items-center gap-3 p-2"><Checkbox id={`supplier-reviewer-${index}`} checked={contact.selected} onCheckedChange={checked=>{setSupplierContacts(items=>items.map((item,i)=>i===index?{...item,selected:checked===true}:item));setErrors([]);}} aria-label={`Select ${contact.name} to review`}/><IdentityAvatar name={contact.name} size="medium" showName={false} /><label htmlFor={`supplier-reviewer-${index}`} className="min-w-0 flex-1 cursor-pointer"><span className="block truncate text-sm font-medium">{contact.name} <span className="font-normal text-muted-foreground">· {contact.role}</span></span><span className="block truncate text-xs text-muted-foreground">{contact.email}</span></label><Button type="button" size="icon" variant="ghost" className="size-8 shrink-0" aria-label={`Edit ${contact.name}'s supplier profile`} title="Edit reviewer profile" onClick={()=>{setSupplierContactForm({name:contact.name,role:contact.role,email:contact.email});setEditingSupplierContact(contact.email);}}><Pencil className="size-4"/></Button></Card>})}</div>}</div>
             {sharedReviewActive&&hasSupplierFeedback&&<TooltipProvider delayDuration={250}><Tooltip><TooltipTrigger asChild><button type="button" onClick={()=>{if(taskEditsPending)saveTaskEdits();onOpenSharedDocument(draft.id,'review');}} className="w-full cursor-pointer space-y-2 rounded-md border border-primary/40 bg-primary-soft/20 p-3 text-left transition-colors hover:bg-primary-soft/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span className="flex items-center gap-2 text-sm font-semibold"><span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-primary"><TriangleAlert className="size-4"/></span>Supplier feedback</span><ul className="list-disc space-y-1 pl-9 text-xs text-muted-foreground">{supplierFeedbackChanges.slice(0,3).map(change=><li key={change.id}><strong className="text-foreground">{change.clauseName}</strong> · {change.kind} proposed by {change.reviewerName}{change.assignedTo&&change.assignmentStatus!=='Resolved'?` · Needs ${change.assignedTo==='Legal'?'Legal':'Business Owner'}`:''}</li>)}{supplierFeedbackComments.slice(-3).map(comment=><li key={comment.id}><strong className="text-foreground">{comment.authorName}</strong> · {comment.clauseName}: {comment.text}</li>)}</ul></button></TooltipTrigger><TooltipContent side="top" align="end" className="flex max-w-80 items-center gap-2 text-xs">Click to view the supplier’s comments and change proposals<ChevronRight className="size-4 shrink-0"/></TooltipContent></Tooltip></TooltipProvider>}
-          </section>
-          <section className="order-5 space-y-3 rounded-md border p-4" aria-label="Business owner review"><div className="flex flex-wrap items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary"><Briefcase className="size-5"/></span><h3 className="text-base font-semibold">Business owner review</h3><ReviewStatusTag status={draft.supplierReviewers?.some(person=>person.role==='Business owner'&&person.status==='Submitted')?'Validated':draft.supplierReviewers?.some(person=>person.role==='Business owner'&&person.status==='Reviewing')?'In progress':draft.supplierReviewers?.some(person=>person.role==='Business owner'&&person.status==='Invited')?'Waiting review':businessOwnerEntries.some(owner=>owner.reviewSelected)?'In progress':'Not started'} reviewer="Business owner"/><div className="ml-auto flex flex-nowrap items-center gap-2"><DagApproverPicker role="Business owner" purpose="comment" buttonLabel="Add Business Owner" buttonClassName="w-auto justify-center" users={platformDagApprovers} onSelect={person=>setBusinessOwner(person,false)} onInvite={createBusinessOwnerAccess}/>{!draft.activity.some(event=>/^Business owners? invited to review the shared contract/.test(event))&&<TooltipProvider delayDuration={250}><Tooltip><TooltipTrigger asChild><span tabIndex={0}><Button type="button" size="sm" disabled={!businessOwnerEntries.some(owner=>owner.reviewSelected)} onClick={()=>{const owners=businessOwnerEntries.filter(owner=>owner.reviewSelected);const invited=owners.map((owner,index)=>({id:`business-owner-${draft.id}-${index}-${owner.email.toLowerCase().replace(/[^a-z0-9]+/g,'-')}`,name:owner.name,role:'Business owner',email:owner.email,status:'Invited' as const}));const next={...draft,supplierReviewers:[...(draft.supplierReviewers??[]).filter(person=>person.role!=='Business owner'),...invited],activity:[`Business owner${invited.length===1?'':'s'} invited to review the shared contract · simulated`,...draft.activity]};saveDraft(next);setDraft(next);toast.success(`Invitation sent to ${invited.length} business owner${invited.length===1?'':'s'} · simulated`);}}><Send className="size-4"/>Send to Business Owner{businessOwnerEntries.filter(owner=>owner.reviewSelected).length>1?'s':''}</Button></span></TooltipTrigger>{!businessOwnerEntries.some(owner=>owner.reviewSelected)&&<TooltipContent side="top" className="text-xs">Add a Business Owner before sending.</TooltipContent>}</Tooltip></TooltipProvider>}</div></div>{businessOwnerEntries.length>0&&<div className="divide-y">{businessOwnerEntries.map(owner=>{const initials=owner.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase();return <div key={owner.email} className="flex min-w-0 items-center gap-3 py-2"><Checkbox checked={!!owner.reviewSelected} onCheckedChange={checked=>{const next=businessOwnerEntries.map(item=>item.email.toLowerCase()===owner.email.toLowerCase()?{...item,reviewSelected:checked===true}:item);update({businessOwners:next,businessOwnerReviewSelected:next.some(item=>item.reviewSelected)});}} aria-label={`Invite ${owner.name} to comment on the contract`}/><span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-[11px] font-semibold text-primary">{initials}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{owner.name}</span><span className="block truncate text-xs text-muted-foreground">{owner.email}</span></span></div>})}</div>}</section>
+          </Card>
+          <Card role="region" className="order-5 space-y-3 p-4" aria-label="Business owner review"><div className="flex flex-wrap items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary"><Briefcase className="size-5"/></span><h3 className="text-base font-semibold">Business owner review</h3><ReviewStatusTag status={draft.businessOwnerReviewCompleted||draft.supplierReviewers?.some(person=>person.role==='Business owner'&&person.status==='Submitted')?'Validated':draft.supplierReviewers?.some(person=>person.role==='Business owner'&&person.status==='Reviewing')?'In progress':draft.supplierReviewers?.some(person=>person.role==='Business owner'&&person.status==='Invited')?'Waiting review':businessOwnerEntries.some(owner=>owner.reviewSelected)?'In progress':'Not started'} reviewer="Business owner"/><div className="ml-auto flex flex-nowrap items-center gap-2"><DagApproverPicker role="Business owner" purpose="comment" buttonLabel="Add Business Owner" buttonClassName="w-auto justify-center" users={platformDagApprovers} onSelect={person=>setBusinessOwner(person,false)} onInvite={createBusinessOwnerAccess}/>{!draft.activity.some(event=>/^Business owners? invited to review the shared contract/.test(event))&&<TooltipProvider delayDuration={250}><Tooltip><TooltipTrigger asChild><span tabIndex={0}><Button type="button" size="sm" disabled={!businessOwnerEntries.some(owner=>owner.reviewSelected)} onClick={()=>{const owners=businessOwnerEntries.filter(owner=>owner.reviewSelected);const invited=owners.map((owner,index)=>({id:`business-owner-${draft.id}-${index}-${owner.email.toLowerCase().replace(/[^a-z0-9]+/g,'-')}`,name:owner.name,role:'Business owner',email:owner.email,status:'Invited' as const}));const next={...draft,supplierReviewers:[...(draft.supplierReviewers??[]).filter(person=>person.role!=='Business owner'),...invited],activity:[`Business owner${invited.length===1?'':'s'} invited to review the shared contract · simulated`,...draft.activity]};saveDraft(next);setDraft(next);toast.success(`Invitation sent to ${invited.length} business owner${invited.length===1?'':'s'} · simulated`);}}><Send className="size-4"/>Send to Business Owner{businessOwnerEntries.filter(owner=>owner.reviewSelected).length>1?'s':''}</Button></span></TooltipTrigger>{!businessOwnerEntries.some(owner=>owner.reviewSelected)&&<TooltipContent side="top" className="text-xs">Add a Business Owner before sending.</TooltipContent>}</Tooltip></TooltipProvider>}</div></div>{businessOwnerEntries.length>0&&<div className="divide-y">{businessOwnerEntries.map(owner=>{return <Card key={owner.email} orientation="horizontal" selected={!!owner.reviewSelected} className="items-center gap-3 p-2"><Checkbox checked={!!owner.reviewSelected} onCheckedChange={checked=>{const next=businessOwnerEntries.map(item=>item.email.toLowerCase()===owner.email.toLowerCase()?{...item,reviewSelected:checked===true}:item);update({businessOwners:next,businessOwnerReviewSelected:next.some(item=>item.reviewSelected)});}} aria-label={`Invite ${owner.name} to comment on the contract`}/><IdentityAvatar name={owner.name} size="small" showName={false} /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{owner.name}</span><span className="block truncate text-xs text-muted-foreground">{owner.email}</span></span></Card>})}</div>}</Card>
           <div className="order-6">{validationSummary('supplier')}</div>
         </div>}
 
-        {step === 'supporting' && <div className="space-y-5">
+        {step === 'supporting' && <div data-form-section="supporting-documents" className="space-y-5">
           <SupportingDocumentsSection documents={draft.supportingDocuments ?? []} onAdd={addSupportingFiles} onRemove={removeSupportingDocument} highlightMissing={dagValidationAttempted} />
           {validationSummary('DAG')}
         </div>}
@@ -1721,7 +2539,7 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
       </section>
 
     </div>
-    </div></div><footer className="flex shrink-0 items-center justify-between gap-3 border-t bg-card px-4 py-3"><div>{step === 'review' && !stepDone.review && <TooltipProvider delayDuration={250}><Tooltip><TooltipTrigger asChild><Button type="button" variant="outline" onClick={markReviewCompleted}><Check className="size-4"/>Mark Review as Completed</Button></TooltipTrigger><TooltipContent side="top" className="max-w-72 text-xs">Closes outstanding pre-signature review items in the prototype. Final Legal approval remains part of DAG.</TooltipContent></Tooltip></TooltipProvider>}{step === 'review' && <Button type="button" size="sm" variant="ghost" onClick={()=>window.open(`/supplier-review/${encodeURIComponent(draft.id)}`,"_blank","noopener,noreferrer")}><Eye className="size-4"/>Preview supplier view · prototype</Button>}</div><Button type="button" onClick={saveTaskEdits} className="bg-[#f4c542] text-[#20242b] hover:bg-[#e7b934]"><Check className="size-4"/>Done</Button></footer></ResizablePanel><ResizableHandle withHandle className={`z-10 mx-1 rounded-full ${viewportMode==='small'||(viewportMode==='notebook'&&!previewVisible)?'hidden':''}`}/><ResizablePanel panelRef={previewPanelRef} defaultSize={previewPanelSize} minSize={viewportMode==='small'||(viewportMode==='notebook'&&!previewVisible)?'0':'28'} collapsible collapsedSize="0" className={`min-w-0 overflow-hidden ${viewportMode==='small'||(viewportMode==='notebook'&&!previewVisible)?'':'min-w-[360px]'}`}><div className="h-full min-w-0 overflow-hidden">
+    </div></div><footer className="flex shrink-0 items-center justify-between gap-3 border-t bg-card px-4 py-3"><div>{step === 'review' && !stepDone.review && <TooltipProvider delayDuration={250}><Tooltip><TooltipTrigger asChild><Button type="button" variant="tertiary" onClick={markReviewCompleted}><Check className="size-4"/>Mark Review as Completed</Button></TooltipTrigger><TooltipContent side="top" className="max-w-72 text-xs">Closes outstanding pre-signature review items in the prototype. Final Legal approval remains part of DAG.</TooltipContent></Tooltip></TooltipProvider>}{step === 'review' && <Button type="button" size="sm" variant="ghost" onClick={()=>window.open(`/supplier-review/${encodeURIComponent(draft.id)}`,"_blank","noopener,noreferrer")}><Eye className="size-4"/>Preview supplier view · prototype</Button>}</div><Popover open={donePopoverOpen} onOpenChange={setDonePopoverOpen}><PopoverTrigger asChild><Button type="button" onClick={saveTaskEdits} variant="primary" className={doneCelebration?"bg-favorable text-white hover:bg-favorable motion-safe:animate-bounce":""}><Check className="size-4"/>Done</Button></PopoverTrigger><PopoverContent side="top" align="end" className="w-72"><PopoverMessage tone="success" title={nextTaskAfterDone ? "Nice work. Next up:" : "Step saved"} description={nextTaskAfterDone ? nextTaskAfterDone.title === "Clauses" ? "Add spend and payment terms, then review the clauses." : nextTaskAfterDone.title === "Supporting documents" ? "Attach the supporting documents for this contract." : nextTaskAfterDone.title === "Contract Redlining" ? "Review the contract with the supplier." : nextTaskAfterDone.title : "Your changes are saved."}>{nextTaskAfterDone&&<Button type="button" size="sm" className="w-full" onClick={()=>{setDonePopoverOpen(false);goToStep(nextTaskAfterDone.id);}}>Continue to {nextTaskAfterDone.title}</Button>}</PopoverMessage></PopoverContent></Popover></footer></ResizablePanel><ResizableHandle withHandle className={`z-10 mx-1 rounded-full ${viewportMode==='small'||(viewportMode==='notebook'&&!previewVisible)?'hidden':''}`}/><ResizablePanel panelRef={previewPanelRef} defaultSize={previewPanelSize} minSize={viewportMode==='small'||(viewportMode==='notebook'&&!previewVisible)?'0':'28'} collapsible collapsedSize="0" className={`min-w-0 overflow-hidden ${viewportMode==='small'||(viewportMode==='notebook'&&!previewVisible)?'':'min-w-[360px]'}`}><div className="h-full min-w-0 overflow-hidden">
     {/* RIGHT · live contract */}
     <div className="h-full min-w-0">
       <div className="flex h-full flex-col overflow-hidden rounded-lg border bg-muted/40">
@@ -1748,9 +2566,11 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
                 <p className="border-t pt-3 text-[11px] leading-5 text-muted-foreground">Your contract draft takes shape here as you complete Contract Setup. Other terms and legal clauses will appear as you add them.</p>
               </section> : <div className="w-full">
                 <p role="heading" aria-level={2} className={`mt-0 text-center text-2xl font-bold leading-tight ${previewFieldHighlight('Contract name')}`}>{doc.title || 'Untitled agreement'}</p>
-                <p className="mt-6">This agreement is made between <b className={previewFieldHighlight('Buyer legal entities')}>{(doc.legalEntities?.length ? doc.legalEntities : [doc.entity]).join(', ')}</b> (“Buyer”) and <b className={previewFieldHighlight('Supplier')}>{doc.supplier}</b> (“Supplier”){doc.parentId && <> under master agreement <b className={previewFieldHighlight('Parent agreement')}>{doc.parentId}</b></>}.</p>
+                {!doc.clauses.some(clause => clause.name.toLowerCase() === 'identification') && <p className="mt-6">This agreement is made between <b className={previewFieldHighlight('Buyer legal entities')}>{(doc.legalEntities?.length ? doc.legalEntities : [doc.entity]).join(', ')}</b> (“Buyer”) and <b className={previewFieldHighlight('Supplier')}>{doc.supplier}</b> (“Supplier”){doc.parentId && <> under master agreement <b className={previewFieldHighlight('Parent agreement')}>{doc.parentId}</b></>}.</p>}
                 <p className="mt-3">It is effective from <b className={previewFieldHighlight('Effective date')}>{doc.start || '—'}</b> until <b className={previewFieldHighlight('End date')}>{draft.termType==='Perpetual'?'indefinitely (no expiry)':doc.end||'—'}</b>.</p>
-              {!requestPreview && pageClauses.map((entry) => {
+
+              </div>)}
+              {!requestPreview && step !== 'type' && pageClauses.map((entry) => {
                 if (entry.kind === 'schedule') {
                   const group = groups.find(item => item.schedule === entry.schedule)!;
                   return <div key={entry.id} className="my-7 break-after-avoid border-y border-[#c8cdd4] py-3 font-sans">
@@ -1759,7 +2579,7 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
                   </div>;
                 }
                 const number = previewClauseNumbers.get(entry.id);
-                const c = entry.clause;
+                const c = entry.clause ?? doc.clauses.find(clause=>clause.id===entry.id);
                 const selected = focusClause === entry.id && step === 'clauses';
                 const title = <h3 className="flex items-center gap-2 font-sans text-sm font-bold">{number}. {entry.name}{c && c.position !== 'Standard' && <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${c.position === 'Custom' ? 'bg-[#fce9e8] text-[#9f332d]' : 'bg-[#fff4d6] text-[#76530b]'}`}>{c.position === 'Custom' ? 'Edited' : c.position}</span>}</h3>;
                 if (entry.kind === 'scope') return <section key={entry.id} data-clause="scope" onClick={() => { if (canvasMode) { setFocusClause('scope'); setEditingClause('scope'); } }} className={`group relative mt-2 break-inside-avoid rounded px-3 py-2 transition-colors ${selected ? 'bg-primary-soft/50 ring-2 ring-primary/50' : canvasMode ? 'hover:bg-muted/50' : 'cursor-pointer hover:bg-muted/60'}`}>
@@ -1779,8 +2599,7 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
                   {selected && c.comments.map((text, index) => <p key={index} className="mt-2 rounded bg-background/70 p-2 font-sans text-xs"><span className="font-semibold">L. Coelho:</span> {text}</p>)}
                 </section>;
               })}
-              </div>)}
-              {lastPage && !requestPreview && <div className="mt-10 grid grid-cols-2 gap-8 text-xs text-muted-foreground"><div className="border-t pt-2">For {(doc.legalEntities?.length ? doc.legalEntities : [doc.entity]).join(', ')}</div><div className="border-t pt-2">For {doc.supplier}</div></div>}
+              {lastPage && !requestPreview && step !== 'type' && <div className="mt-10 grid grid-cols-2 gap-8 text-xs text-muted-foreground"><div className="border-t pt-2">For {(doc.legalEntities?.length ? doc.legalEntities : [doc.entity]).join(', ')}</div><div className="border-t pt-2">For {doc.supplier}</div></div>}
               <footer className="mt-auto flex justify-end border-t pt-3 font-sans text-[10px] text-muted-foreground">Page {pageIndex + 1} of {contractPages.length}</footer>
             </article>;
           })}
@@ -1790,38 +2609,114 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
     </div>
     </div></ResizablePanel></ResizablePanelGroup></div>}
 
+    <AlertDialog open={downloadDialogOpen} onOpenChange={open=>{if(!open){setDownloadDialogOpen(false);setDownloadAcknowledged(false);setDownloadLegalAcknowledged(false);}}}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Download an editable Word copy?</AlertDialogTitle><AlertDialogDescription>This creates a versioned .docx snapshot. A copy may circulate outside Connect, so the preview will be marked as potentially out of date until the returned file is reconciled.</AlertDialogDescription></AlertDialogHeader><div className="space-y-3 rounded-md border p-3"><label className="flex cursor-pointer items-start gap-2 text-sm"><Checkbox checked={downloadAcknowledged} onCheckedChange={value=>setDownloadAcknowledged(value===true)} className="mt-0.5"/><span>I understand this Word copy may be edited or shared outside Connect.</span></label>{legalDeviationForShare&&<label className="flex cursor-pointer items-start gap-2 border-t pt-3 text-sm"><Checkbox checked={downloadLegalAcknowledged} onCheckedChange={value=>setDownloadLegalAcknowledged(value===true)} className="mt-0.5"/><span>This draft differs from the approved Legal standard or fallbacks. I acknowledge the deviation and will route it for DAG Legal review.</span></label>}</div><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><Button type="button" disabled={!downloadAcknowledged||legalDeviationForShare&&!downloadLegalAcknowledged} onClick={()=>createWordExport(downloadLegalAcknowledged)}><WordDocumentIcon/>Download .docx</Button></AlertDialogFooter></AlertDialogContent></AlertDialog>
+    <AlertDialog open={clauseCreateOpen} onOpenChange={open=>{if(!open)setClauseCreateOpen(false);}}><AlertDialogContent className="max-h-[90vh] overflow-y-auto"><AlertDialogHeader><AlertDialogTitle>Create a clause</AlertDialogTitle><AlertDialogDescription>Add buyer wording to this contract and save it to the clause library for reuse.</AlertDialogDescription></AlertDialogHeader><div className="space-y-4"><label className="grid gap-1.5 text-sm font-medium">Clause name<Input autoFocus value={newClauseName} onChange={event=>setNewClauseName(event.target.value)} placeholder="e.g. Service credits"/></label><label className="grid gap-1.5 text-sm font-medium">Clause text<Textarea className="min-h-40" value={newClauseText} onChange={event=>setNewClauseText(event.target.value)} placeholder="Write the clause wording…"/></label><label className="grid gap-1.5 text-sm font-medium">Available for categories<TreeMultiSelect label="Clause categories" showLabelInTrigger={false} fieldSize="medium" emptyLabel="All categories" groups={CONTRACT_CATEGORY_GROUPS} value={newClauseCategorySelection} onApply={setNewClauseCategorySelection}/></label><label className="grid gap-1.5 text-sm font-medium">Clause type<Select value={newClauseFamily} onValueChange={setNewClauseFamily}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Commercial">Commercial</SelectItem><SelectItem value="Risk">Risk</SelectItem><SelectItem value="Operational">Operational</SelectItem><SelectItem value="Other">Other</SelectItem></SelectContent></Select></label><p className="text-xs text-muted-foreground">{newClauseCategorySelection.length ? `Available for ${draft.subcategory || draft.category}` : 'Available for all categories'} · Schedule {newClauseSchedule}</p></div><AlertDialogFooter><Button type="button" variant="tertiary" onClick={()=>setClauseCreateOpen(false)}>Cancel</Button><Button type="button" disabled={!newClauseName.trim()||!clausePlainText(newClauseText).trim()} onClick={addNewClause}>Create and add clause</Button></AlertDialogFooter></AlertDialogContent></AlertDialog>
+    <AlertDialog open={supplierCreationKind!==null} onOpenChange={open=>{if(!open)setSupplierCreationKind(null);}}>
+      <AlertDialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{supplierCreationKind==='supplier'?'Create supplier profile':'Create parent supplier group'}</AlertDialogTitle>
+          <AlertDialogDescription>{supplierCreationKind==='supplier'?'Add the supplier details and explain why it needs a new profile.':'Add the parent group details. Similar directory entries will be checked before saving.'}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <div className="space-y-4">
+          <label className="grid gap-1.5 text-sm font-medium">{supplierCreationKind==='supplier'?'Supplier name':'Parent supplier or group name'}<RequiredDot/><Input autoFocus value={supplierCreation.name} onChange={event=>setSupplierCreation(value=>({...value,name:event.target.value}))} placeholder={supplierCreationKind==='supplier'?'Enter the legal supplier name':'Enter the parent group name'}/></label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="grid gap-1.5 text-sm font-medium">Category & subcategory<RequiredDot/><TreeMultiSelect label="Category & subcategory" showLabelInTrigger={false} fieldSize="medium" emptyLabel="Select a subcategory" groups={CONTRACT_CATEGORY_GROUPS} value={supplierCreation.categorySelection} singleItemSelection allowGroupSelection={false} onApply={selection=>setSupplierCreation(current=>({...current,categorySelection:selection}))}/></label>
+            {supplierCreationKind==='supplier'?
+              <label className="grid gap-1.5 text-sm font-medium">Zone & country<RequiredDot/><TreeMultiSelect label="Zone & country" showLabelInTrigger={false} fieldSize="medium" emptyLabel="Select a zone" groups={CONTRACT_ZONE_GROUPS} value={supplierCreation.zoneSelection} onApply={selection=>setSupplierCreation(current=>({...current,zoneSelection:selection}))}/></label>
+              : <div className="grid gap-1.5 text-sm font-medium">Coverage Region<RequiredDot/><TreeMultiSelect label="Coverage Region" showLabelInTrigger={false} fieldSize="medium" emptyLabel="Select coverage regions" groups={[...CONTRACT_ZONE_GROUPS,{id:'OTHER',label:'Other',items:[]}]} value={supplierCreation.coverageSelection} emptyGroupText="Enter the region in the field below." onApply={selection=>setSupplierCreation(current=>({...current,coverageSelection:selection}))}/>{supplierCoverageOtherSelected&&<Input aria-label="Other coverage region" value={supplierCreation.coverageOther} onChange={event=>setSupplierCreation(current=>({...current,coverageOther:event.target.value}))} placeholder="Describe the coverage region"/>}</div>}
+          </div>
+          {supplierCreationKind==='supplier'?<>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="grid gap-1.5 text-sm font-medium">SAP supplier code · Optional<Input value={supplierCreation.sapCode} onChange={event=>setSupplierCreation(value=>({...value,sapCode:event.target.value}))} placeholder="Add when available"/></label>
+              <div className="grid gap-1.5 text-sm font-medium">Parent supplier · Optional<SearchSelect ariaLabel="Parent supplier" placeholder="Search parent suppliers…" className="h-10" value={supplierCreation.parentName} emptyLabel="No parent group selected" options={directoryParentOptions} onChange={value=>setSupplierCreation(current=>({...current,parentName:value}))}/></div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="grid gap-1.5 text-sm font-medium">Primary contact<Input value={supplierCreation.contact} onChange={event=>setSupplierCreation(value=>({...value,contact:event.target.value}))} placeholder="Contact name"/></label>
+              <label className="grid gap-1.5 text-sm font-medium">Contact email<Input type="email" value={supplierCreation.email} onChange={event=>setSupplierCreation(value=>({...value,email:event.target.value}))} placeholder="name@company.com"/></label>
+            </div>
+          </>:<>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-1.5 text-sm font-medium">Suppliers in this group<SearchMultiSelect ariaLabel="Suppliers in this parent group" placeholder="Search suppliers…" emptyLabel="Search and add suppliers" options={directorySupplierOptions.map(profile=>profile.name)} value={supplierCreation.supplierNames} onChange={supplierNames=>setSupplierCreation(current=>({...current,supplierNames,inheritedContactEmail:current.inheritedContactEmail}))}/></div>
+              <div className="grid gap-1.5 text-sm font-medium">Parent contact<Input value={supplierCreation.contact} onChange={event=>setSupplierCreation(value=>({...value,contact:event.target.value}))} placeholder="Contact name"/></div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="grid gap-1.5 text-sm font-medium">Parent contact email<Input type="email" value={supplierCreation.email} onChange={event=>setSupplierCreation(value=>({...value,email:event.target.value,inheritedContactEmail:event.target.value?'':value.inheritedContactEmail}))} placeholder="name@company.com"/></label>
+              <div className="grid gap-1.5 text-sm font-medium">Use a supplier contact when no parent email is available<SearchSelect ariaLabel="Inherited supplier contact" placeholder="Search selected supplier contacts…" className="h-10" value={supplierCreation.email?'':supplierCreation.inheritedContactEmail} emptyLabel={inheritedSupplierContacts.length?'Select a supplier contact':'Add suppliers with contact emails'} options={inheritedSupplierContacts} disabled={!inheritedSupplierContacts.length} onChange={value=>setSupplierCreation(current=>({...current,inheritedContactEmail:value,email:''}))}/><span className="text-xs font-normal text-muted-foreground">Choose one contact from the suppliers selected above.</span></div>
+            </div>
+          </>}
+          <label className="grid gap-1.5 text-sm font-medium">Reason for creation<RequiredDot/><Select value={supplierCreation.reason||'__none__'} onValueChange={value=>setSupplierCreation(current=>({...current,reason:value==='__none__'?'':value,reasonOther:value==='Other'?current.reasonOther:''}))}><SelectTrigger><SelectValue placeholder="Choose a reason"/></SelectTrigger><SelectContent>{(supplierCreationKind==='supplier'?['New supplier, onboarding in progress','New supplier, not registered in MDM','Existing supplier data needs correction','Other']:['New parent group','Existing supplier group missing from directory','Parent supplier data needs correction','Other']).map(reason=><SelectItem key={reason} value={reason}>{reason}</SelectItem>)}</SelectContent></Select></label>
+          {supplierCreation.reason==='Other'&&<label className="grid gap-1.5 text-sm font-medium">Explain the reason<RequiredDot/><Input value={supplierCreation.reasonOther} onChange={event=>setSupplierCreation(current=>({...current,reasonOther:event.target.value}))} placeholder="Describe why this record is needed"/></label>}
+          {supplierCreationDuplicates.length>0&&<div role="status" className="space-y-2 rounded-md border border-primary/30 bg-primary-soft/30 p-3 text-sm"><p className="font-medium">Similar records already exist</p><ul className="list-inside list-disc text-xs text-muted-foreground">{supplierCreationDuplicates.map(name=><li key={name}>{name}</li>)}</ul>{supplierCreationExactMatch?<p className="text-xs text-unfavorable">A record with this exact name already exists. Select it from the directory instead.</p>:<label className="flex cursor-pointer items-start gap-2 border-t border-primary/20 pt-2 text-xs"><Checkbox checked={supplierCreationConfirmed} onCheckedChange={value=>setSupplierCreationConfirmed(value===true)} className="mt-0.5"/><span>I checked these matches and confirmed this is a different record.</span></label>}</div>}
+          {supplierCreationKind==='supplier'&&<p className="text-xs text-muted-foreground">New supplier records without an SAP code are marked as onboarding and can be linked after MDM registration.</p>}
+        </div>
+        <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><Button type="button" disabled={!supplierCreationReady} onClick={createSupplierDirectoryRecord}>{supplierCreationKind==='supplier'?'Create supplier':'Create parent group'}</Button></AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>    <AlertDialog open={mdmRequestOpen} onOpenChange={setMdmRequestOpen}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Request supplier master data support</AlertDialogTitle><AlertDialogDescription>Describe the supplier or parent relationship that needs correction. This prototype records the request locally; it does not send an external ticket.</AlertDialogDescription></AlertDialogHeader><div className="space-y-3"><p className="rounded-md bg-muted/40 p-3 text-sm">{draft.supplier||'No supplier selected'} {draft.parentSupplier&&<>· {draft.parentSupplier}</>}</p><label className="grid gap-1.5 text-sm font-medium">What needs attention?<Select value={mdmIssue} onValueChange={setMdmIssue}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent>{['Supplier is linked to the wrong parent group','Supplier has no parent group','Parent group has no supplier records','Supplier or parent profile details are incorrect','Other master data issue'].map(issue=><SelectItem key={issue} value={issue}>{issue}</SelectItem>)}</SelectContent></Select></label><label className="grid gap-1.5 text-sm font-medium">Details<Textarea autoFocus className="min-h-24" value={mdmDetails} onChange={event=>setMdmDetails(event.target.value)} placeholder="Describe what should be corrected and any known correct value."/></label></div><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><Button type="button" disabled={!mdmDetails.trim()} onClick={submitMdmRequest}>Record master data request</Button></AlertDialogFooter></AlertDialogContent></AlertDialog>
+    <AlertDialog open={wordUploadOpen} onOpenChange={open=>{if(!open){setWordUploadOpen(false);setWordUploadError('');}}}>
+      <AlertDialogContent className={wordReviewMode==='diff'?'max-h-[92vh] w-[min(78rem,calc(100vw-2rem))] max-w-none overflow-y-auto':'max-h-[92vh] w-[min(58rem,calc(100vw-2rem))] max-w-none overflow-y-auto'}>
+        <AlertDialogHeader><AlertDialogTitle>{wordReviewMode==='upload'?'Upload the supplier’s revised Word':'Review imported changes'}</AlertDialogTitle><AlertDialogDescription>{wordReviewMode==='upload'?'Upload the edited file. Connect will compare it with the version you sent, then you can check that the important details were imported correctly.':'Check the imported wording and verify the required contract fields before completing the review.'}</AlertDialogDescription></AlertDialogHeader>
+        {wordReviewMode==='upload' ? <div className="space-y-4">
+          <label className="grid gap-1.5 text-sm font-medium">Version sent to supplier<Select value={wordBaselineId} onValueChange={setWordBaselineId}><SelectTrigger className="h-11"><SelectValue placeholder="Select the version the supplier reviewed"/></SelectTrigger><SelectContent>{wordRedlining.exports.map(snapshot=><SelectItem key={snapshot.id} value={snapshot.id}>Version {snapshot.version} · {new Date(snapshot.exportedAt).toLocaleDateString()} · {snapshot.clauseCount} clauses</SelectItem>)}</SelectContent></Select></label>
+          {wordBaselineId&&(()=>{const snapshot=wordRedlining.exports.find(item=>item.id===wordBaselineId);return snapshot?<div className="-mt-1 text-xs text-muted-foreground">Initial contract export · {snapshot.changeSummary.join(' · ')||`${snapshot.clauseCount} clauses`}</div>:null})()}
+          <div className="grid gap-2 text-sm font-medium"><span>Supplier’s revised document</span>
+            <UploadDropzone title="Choose a file" description="or drag and drop it here" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple={false} ariaLabel="Choose or drop the supplier’s revised Word document" onFiles={files=>{const file=files?.[0];if(file)void loadWordReturn(file);}} />
+          </div>
+          {wordUploadFile&&<div className={`flex items-center gap-3 rounded-md border p-3 ${wordUploadError?'border-destructive':'border-border'}`}><WordDocumentIcon className="size-6 shrink-0"/><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{wordUploadFile.name}</p><p className={`text-xs ${wordUploadError?'text-destructive':'text-muted-foreground'}`}>{wordUploadBusy?'Reading document…':wordUploadError?'Unsupported or unreadable file':'Ready to compare'}</p></div><Button type="button" size="icon" variant="ghost" className="size-8 shrink-0" aria-label="Remove selected file" onClick={()=>{setWordUploadFile(null);setWordUploadParagraphs([]);setWordUploadError('');setWordUploadBusy(false);}}><X className="size-4"/></Button></div>}
+          {wordUploadBusy&&<div className="grid min-h-24 place-items-center rounded-md border bg-muted/15 p-4 text-center"><div><LoaderCircle className="mx-auto size-5 animate-spin text-muted-foreground"/><p className="mt-2 text-sm font-semibold">Reading revised document…</p><p className="mt-1 text-xs text-muted-foreground">Preparing it for comparison with the selected version.</p></div></div>}
+          {wordUploadError&&<p role="alert" className="text-sm text-destructive">{wordUploadError}</p>}
+        </div> : <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-muted/40 px-3 py-2.5"><div><p className="text-sm font-semibold">{wordUploadFile?.name||'Returned Word document'}</p><p className="text-xs text-muted-foreground">Compared with Connect v{wordRedlining.exports.find(item=>item.id===wordBaselineId)?.version??'—'}</p></div><p className="text-xs font-medium">{wordReviewChanges.filter(change=>change.resolution!=='Pending').length} of {wordReviewChanges.length} decisions made</p></div>
+          {!wordReviewChanges.length?<div className="rounded-md border border-favorable/30 bg-favorable-soft/40 p-4 text-sm"><b>No clause changes detected</b><p className="mt-1 text-muted-foreground">The returned file matches the selected Connect version.</p></div>:<div className="max-h-[56vh] space-y-3 overflow-y-auto pr-1">{wordReviewChanges.map((change,index)=>{const counterOpen=wordCounterproposalOpenIds.has(change.id);const baseline=wordRedlining.exports.find(item=>item.id===wordBaselineId)?.version??'—';const stateLabel=change.resolution==='Accepted'?'Agreed':change.resolution==='Rejected'?'Kept Connect wording':change.resolution==='Counterproposed'?'Counterproposal ready':'Decision needed';return <section key={change.id} className="rounded-md border bg-card p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{change.clauseName||'Custom clause'}</h3><p className="mt-0.5 text-xs text-muted-foreground">{change.kind==='Added'?'New clause in returned file':change.kind==='Removed'?'Clause removed by supplier':'Compared with Connect v'+baseline}</p></div><span className={'rounded-sm px-2 py-1 text-xs font-medium '+(change.resolution==='Pending'?'bg-muted text-muted-foreground':change.resolution==='Rejected'?'bg-muted text-foreground':change.resolution==='Counterproposed'?'bg-primary-soft text-primary':'bg-favorable-soft text-favorable')}>{stateLabel}</span></div>
+            {change.kind==='Added'&&<label className="mt-3 grid max-w-sm gap-1 text-xs font-medium">Clause title<Input value={change.clauseName} onChange={event=>updateWordReviewChange(index,{clauseName:event.target.value})} placeholder="Custom clause"/></label>}
+            <div className="mt-4 grid gap-3 lg:grid-cols-2">{change.kind!=='Added'&&<div className="rounded-sm bg-muted/35 p-3"><p className="mb-2 text-xs font-semibold text-muted-foreground">Connect wording</p><WordDiffText original={change.originalText} proposed={change.proposedText||''} side="original"/></div>}{change.kind!=='Removed'&&<div className="rounded-sm border border-favorable/25 bg-background p-3"><p className="mb-2 text-xs font-semibold text-muted-foreground">Supplier’s wording</p><WordDiffText original={change.originalText} proposed={change.proposedText} side="proposed"/></div>}{change.kind==='Removed'&&<div className="rounded-sm border border-unfavorable/20 bg-unfavorable-soft/30 p-3 text-sm text-unfavorable">Supplier removed this clause.</div>}</div>
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-3"><Button type="button" size="sm" className="bg-favorable-soft text-favorable hover:bg-favorable-soft/80" aria-pressed={change.resolution==='Accepted'} onClick={()=>{updateWordReviewChange(index,{resolution:'Accepted'});setWordCounterproposalOpenIds(current=>{const next=new Set(current);next.delete(change.id);return next;});}}><Check className="size-4"/>Agree</Button><Button type="button" size="sm" variant="tertiary" aria-pressed={counterOpen||change.resolution==='Counterproposed'} onClick={()=>{setWordCounterproposalOpenIds(current=>{const next=new Set(current);next.has(change.id)?next.delete(change.id):next.add(change.id);return next;});if(!change.buyerCounterProposal)updateWordReviewChange(index,{buyerCounterProposal:change.originalText||change.proposedText});}}><MessageSquare className="size-4"/>Counterproposal</Button>
+            <Popover><PopoverTrigger asChild><Button type="button" size="sm" variant="ghost"><Users className="size-4"/>{change.owner?'Assigned to '+change.owner:'Assign to'}</Button></PopoverTrigger><PopoverContent align="start" className="w-48 space-y-1 p-2"><p className="px-2 py-1 text-xs font-semibold text-muted-foreground">Who should resolve this?</p><Button type="button" size="sm" variant="ghost" className="w-full justify-start" onClick={()=>updateWordReviewChange(index,{owner:'Buyer'})}>Buyer</Button><Button type="button" size="sm" variant="ghost" className="w-full justify-start" onClick={()=>updateWordReviewChange(index,{owner:'Legal'})}><Scale className="size-4"/>Legal</Button></PopoverContent></Popover>{change.resolution!=='Pending'&&<Button type="button" size="sm" variant="ghost" className="ml-auto text-muted-foreground" onClick={()=>updateWordReviewChange(index,{resolution:'Pending'})}><RotateCcw className="size-3.5"/>Undo</Button>}</div>
+            {counterOpen&&<div className="mt-3 space-y-2 rounded-sm bg-muted/30 p-3"><div><p className="text-sm font-semibold">Buyer counterproposal</p><p className="text-xs text-muted-foreground">This updates the contract preview and creates a revised Word copy.</p></div><Textarea className="min-h-32 bg-background" value={change.buyerCounterProposal??change.originalText??change.proposedText} onChange={event=>updateWordReviewChange(index,{buyerCounterProposal:event.target.value,resolution:"Pending"})} aria-label={'Buyer counterproposal for '+change.clauseName}/><div className="flex justify-end"><Button type="button" size="sm" onClick={()=>{if(!change.buyerCounterProposal?.trim()){setWordUploadError('Add the buyer’s proposed wording before saving this counterproposal.');return;}updateWordReviewChange(index,{resolution:'Counterproposed'});setWordUploadError('');setWordCounterproposalOpenIds(current=>{const next=new Set(current);next.delete(change.id);return next;});}}><Check className="size-4"/>Save counterproposal</Button></div></div>}
+          </section>})}</div>}
+          {wordUploadError&&<p role="alert" className="rounded-md bg-unfavorable-soft p-3 text-sm text-unfavorable">{wordUploadError}</p>}
+        </div>}
+        {wordCompareBusy&&<div className="grid min-h-24 place-items-center rounded-md border bg-muted/15 p-4 text-center" role="status"><div><LoaderCircle className="mx-auto size-5 animate-spin text-muted-foreground"/><p className="mt-2 text-sm font-semibold">Comparing contract versions…</p><p className="mt-1 text-xs text-muted-foreground">Identifying changes in the supplier’s document.</p></div></div>}
+        <AlertDialogFooter><AlertDialogCancel disabled={wordCompareBusy}>Cancel</AlertDialogCancel><Button type="button" disabled={!wordUploadFile||wordUploadBusy||wordCompareBusy||Boolean(wordUploadError)||!wordBaselineId||!wordUploadParagraphs.length} onClick={()=>void compareWordReturn()}>{wordCompareBusy&&<LoaderCircle className="size-4 animate-spin"/>}Review Changes</Button></AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    <AlertDialog open={editConflictDialogOpen} onOpenChange={open=>{if(!open){setEditConflictDialogOpen(false);pendingEditFocus.current=null;}}}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{editConflictReason==='supplier'?'The supplier is reviewing an earlier version':'A document version may be in circulation'}</AlertDialogTitle><AlertDialogDescription>{editConflictReason==='supplier'?'The supplier will keep reviewing the version already shared. You can continue editing; when you save, Connect creates a new version, closes this review round and you’ll need to send the new version to resume supplier review.':editConflictReason==='both'?'The supplier is reviewing the shared version, and an exported Word copy may also be in circulation. You can continue editing; saving creates a new version and requires sharing it again.': 'You are about to edit the Connect version while an exported Word copy may be with the supplier. Your edit updates Connect only and can conflict with changes made in Word.'}</AlertDialogDescription></AlertDialogHeader>{(editConflictReason==='word'||editConflictReason==='both')&&<label className="flex cursor-pointer items-start gap-2 text-sm"><Checkbox checked={suppressEditWarningChecked} onCheckedChange={value=>setSuppressEditWarningChecked(value===true)} className="mt-0.5"/><span>Do not show the Word copy warning again for this contract</span></label>}<AlertDialogFooter><AlertDialogCancel>Keep current version</AlertDialogCancel><AlertDialogAction onClick={event=>{event.preventDefault();continueEditingAfterConflictWarning();}}>Continue editing</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
     <AlertDialog open={!!externalBusinessOwnerInvite} onOpenChange={open=>{if(!open)setExternalBusinessOwnerInvite('');}}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>External collaborator needs an access request</AlertDialogTitle><AlertDialogDescription>{externalBusinessOwnerInvite} is outside AB InBev. Add this person as a Business Owner contact, then open an access request before they can use the platform.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={event=>{event.preventDefault();const email=externalBusinessOwnerInvite;setExternalBusinessOwnerInvite('');createBusinessOwnerAccess(email,false,true);}}>Add contact</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
     <AlertDialog open={restartSupplierRedliningOpen} onOpenChange={open=>{if(!open){setRestartSupplierRedliningOpen(false);setPendingRedliningNextTask(undefined);setPendingTaskChange(null);}}}><AlertDialogContent>
-      <AlertDialogHeader><AlertDialogTitle>Save a new version and restart supplier redlining?</AlertDialogTitle><AlertDialogDescription>The supplier has the current version. Saving these edits closes this redlining round, marks open supplier proposals as superseded, and keeps the activity in history. You’ll need to send the new version to continue.</AlertDialogDescription></AlertDialogHeader>
+      <AlertDialogHeader><AlertDialogTitle>{supplierAcceptedCurrentVersion?'Create a new version after supplier agreement?':'Save a new version and send it to the supplier?'}</AlertDialogTitle><AlertDialogDescription>{supplierAcceptedCurrentVersion?'The supplier agreed to the previous version. Saving creates a new version, keeps that agreement in history and requires sharing the updated document for review.': 'The supplier is reviewing an earlier version. Saving creates a new version, closes this review round, preserves its comments and decisions in history, and requires you to share the updated version to continue.'}</AlertDialogDescription></AlertDialogHeader>
       <AlertDialogFooter><AlertDialogCancel>Keep current version</AlertDialogCancel><AlertDialogAction onClick={event=>{event.preventDefault();confirmSupplierRedliningRestart();}}>Save new version</AlertDialogAction></AlertDialogFooter>
     </AlertDialogContent></AlertDialog>
     <AlertDialog open={!!pendingTaskChange} onOpenChange={open=>{if(!open)setPendingTaskChange(null);}}><AlertDialogContent>
       <AlertDialogHeader><AlertDialogTitle>Apply your changes before switching tasks?</AlertDialogTitle><AlertDialogDescription>Your edits in {taskList.find(task=>task.id===step)?.title ?? 'this task'} have not been marked Done.</AlertDialogDescription></AlertDialogHeader>
-      <AlertDialogFooter><Button type="button" variant="ghost" onClick={()=>resolveTaskChange('stay')}>Continue editing</Button><Button type="button" variant="outline" onClick={()=>resolveTaskChange('discard')}>Discard changes</Button><Button type="button" onClick={()=>resolveTaskChange('save')}>Save and switch</Button></AlertDialogFooter>
+      <AlertDialogFooter><Button type="button" variant="ghost" onClick={()=>resolveTaskChange('stay')}>Continue editing</Button><Button type="button" variant="tertiary" onClick={()=>resolveTaskChange('discard')}>Discard changes</Button><Button type="button" onClick={()=>resolveTaskChange('save')}>Save and switch</Button></AlertDialogFooter>
     </AlertDialogContent></AlertDialog>
     <AlertDialog open={!!pendingDagResetSave} onOpenChange={open=>{if(!open){setPendingDagResetSave(null);setPendingTaskChange(null);}}}><AlertDialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
       <AlertDialogHeader><AlertDialogTitle>Save changes and withdraw this DAG round?</AlertDialogTitle><AlertDialogDescription className="max-w-lg text-sm leading-5">These changes affect the approval basis. Saving withdraws the current round and starts a new one.</AlertDialogDescription></AlertDialogHeader>
       <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Changes that require a new approval</p><Popover><PopoverTrigger asChild><Button type="button" size="icon" variant="ghost" aria-label="About DAG reset rules" className="size-7 shrink-0 text-muted-foreground"><Info className="size-4"/></Button></PopoverTrigger><PopoverContent align="end" className="w-[min(22rem,calc(100vw-2rem))] space-y-3 p-3 text-xs leading-5"><p>Earlier approvers return to pending. Legal stays waiting until the required reviews are ready. Approver assignments and activity history are kept.</p><div><p className="font-semibold text-foreground">These changes keep existing approvals</p><p className="mt-1">Selecting a supplier after “Supplier selection in progress”; spend changes under 10% that stay within the same Finance band; contract dates, payment terms, pricing tables, governing law, contract owner, editors and additional Business Owner reviewers.</p></div></PopoverContent></Popover></div>
+        <div className="flex items-center justify-between gap-2"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Changes that require a new approval</p><Popover><PopoverTrigger asChild><Button type="button" size="icon" variant="ghost" aria-label="About DAG reset rules" className="size-7 shrink-0 text-muted-foreground"><Info className="size-4"/></Button></PopoverTrigger><PopoverContent align="end" className="w-[min(22rem,calc(100vw-2rem))] space-y-3 p-3 text-xs leading-5"><p>Earlier approvers return to pending. Legal stays waiting until the required reviews are ready. Approver assignments and activity history are kept.</p><div><p className="font-semibold text-foreground">These changes keep existing approvals</p><p className="mt-1">Spend changes under 10% that do not change the selected DAG roles; contract dates, payment terms, pricing tables, governing law, contract owner, editors and additional Business Owner reviewers.</p></div></PopoverContent></Popover></div>
         <ul className="divide-y rounded-md border">{pendingDagResetSave?.impacts.map((impact,index)=><li key={`${impact.label}-${index}`} className="space-y-1.5 p-3"><div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"><span className="font-semibold">{impact.label}</span><span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground"><span className="max-w-40 truncate">{impact.before}</span><ChevronRight className="size-3 shrink-0"/><span className="max-w-40 truncate font-medium text-foreground">{impact.after}</span></span></div><p className="text-xs text-muted-foreground">{impact.detail}</p></li>)}</ul>
       </div>
       <AlertDialogFooter><Button type="button" variant="ghost" onClick={()=>{setPendingDagResetSave(null);setPendingTaskChange(null);}}>Continue editing</Button><AlertDialogAction onClick={event=>{event.preventDefault();confirmDagResetSave();}}>Save changes &amp; withdraw DAG</AlertDialogAction></AlertDialogFooter>
     </AlertDialogContent></AlertDialog>
     <AlertDialog open={blocker.status==='blocked'} onOpenChange={open=>{if(!open)blocker.reset?.();}}><AlertDialogContent>
       <AlertDialogHeader><AlertDialogTitle>Save this draft before leaving?</AlertDialogTitle><AlertDialogDescription>Your changes are saved as a draft so you can continue later. You can also discard this work and leave.</AlertDialogDescription></AlertDialogHeader>
-      <AlertDialogFooter><Button type="button" variant="ghost" onClick={()=>blocker.reset?.()}>Keep editing</Button><Button type="button" variant="outline" onClick={()=>{if(hasSavedDraftAtOpen)saveDraft(draftAtOpen.current);else discardDraft(draft.id);blocker.proceed?.();}}>Leave without saving</Button><Button type="button" onClick={()=>{saveDraft(draft);draftAtOpen.current=draft;blocker.proceed?.();}}>Save draft and leave</Button></AlertDialogFooter>
+      <AlertDialogFooter><Button type="button" variant="ghost" onClick={()=>blocker.reset?.()}>Keep editing</Button><Button type="button" variant="tertiary" onClick={()=>{if(hasSavedDraftAtOpen)saveDraft(draftAtOpen.current);else discardDraft(draft.id);blocker.proceed?.();}}>Leave without saving</Button><Button type="button" onClick={()=>{saveDraft(draft);draftAtOpen.current=draft;blocker.proceed?.();}}>Save draft and leave</Button></AlertDialogFooter>
     </AlertDialogContent></AlertDialog>
-    <AlertDialog open={confirm==='supplier-confirm'} onOpenChange={open=>{if(!open)setConfirm(null)}}><AlertDialogContent className="max-h-[92vh] w-[min(56rem,calc(100vw-2rem))] max-w-none overflow-y-auto"><AlertDialogHeader><AlertDialogTitle>Review this contract version before sharing</AlertDialogTitle><AlertDialogDescription>Check the fields and clauses below. The supplier will receive this exact saved version for redlining.</AlertDialogDescription></AlertDialogHeader><div className="max-h-[55vh] overflow-y-auto rounded-md border bg-muted/20 p-4"><article className="mx-auto min-h-[420px] max-w-2xl bg-background p-6 font-serif text-sm leading-6"><h2 className="text-center text-xl font-bold">{draft.title}</h2><p className="mt-4">This agreement is made between <strong>{(draft.legalEntities?.length?draft.legalEntities:[draft.entity]).filter(Boolean).join(', ')||'Buyer legal entity not set'}</strong> and <strong>{draft.supplier}</strong>.</p><dl className="my-4 grid grid-cols-2 gap-3 border-y py-3 font-sans text-xs"><div><dt className="text-muted-foreground">Agreement type</dt><dd>{template?.name??type}</dd></div><div><dt className="text-muted-foreground">Contract spend</dt><dd>{Number(draft.value)>0?`${currency} ${fmtAmount(draft.value)}`:'No committed value'}</dd></div><div><dt className="text-muted-foreground">Effective date</dt><dd>{draft.start||'Not set'}</dd></div><div><dt className="text-muted-foreground">End date</dt><dd>{draft.end||'Not set'}</dd></div><div><dt className="text-muted-foreground">Governing law</dt><dd>{draft.law||'Not set'}</dd></div></dl>{draft.scope&&<section className="mb-4"><h3 className="font-sans font-semibold">Scope & deliverables</h3><p className="whitespace-pre-wrap">{clausePlainText(draft.scope)}</p></section>}{draft.clauses.map((clause,index)=><section key={clause.id} className="border-t py-3"><h3 className="font-sans font-semibold">{index+1}. {clause.name}</h3><p className="mt-1 whitespace-pre-wrap">{clausePlainText(clause.text)}</p></section>)}</article></div><label className="flex cursor-pointer items-start gap-2 text-sm"><Checkbox checked={supplierVersionConfirmed} onCheckedChange={value=>setSupplierVersionConfirmed(value===true)} className="mt-0.5"/><span>I reviewed this version and confirm it is ready to share with the supplier.</span></label><AlertDialogFooter><AlertDialogCancel>Keep editing</AlertDialogCancel><Button type="button" disabled={!supplierVersionConfirmed} onClick={()=>setConfirm('supplier')}>Continue to email</Button></AlertDialogFooter></AlertDialogContent></AlertDialog>
-    <AlertDialog open={!!confirm&&confirm!=='supplier-confirm'} onOpenChange={o => !o && setConfirm(null)}><AlertDialogContent className={confirm === 'supplier' ? 'max-h-[92vh] w-[min(64rem,calc(100vw-2rem))] max-w-none overflow-y-auto' : 'max-h-[90vh] overflow-y-auto'}>
-      <AlertDialogHeader><AlertDialogTitle>{confirm === 'dag' ? 'Submit this contract to DAG?' : confirm === 'procurement' ? 'Return proposal to Procurement?' : confirm === 'skipLegal' ? 'Skip Legal pre-review?' : confirm === 'skipSupplier' ? 'Proceed without supplier pre-review?' : `Send to ${draft.supplier}?`}</AlertDialogTitle>
-      <AlertDialogDescription>{confirm === 'dag' ? 'Legal remains on hold until the supplier-reviewed final contract is ready.' : confirm === 'procurement' ? 'Your proposed changes and note will be saved for Procurement. This does not validate the contract or send a message outside this demo.' : confirm === 'skipLegal' ? 'Continue without waiting for a pre-DAG Legal response. Legal can still assess the contract during DAG approval and request changes. Coordinate with Legal if an early review is needed.' : confirm === 'skipSupplier' ? `Continue only if ${draft.supplier} is aligned with the terms in this draft. Legal will stay on hold until the final contract has completed supplier review.` : `The current contract draft will be shared with ${draft.supplier}. Sending is simulated in this prototype.`}</AlertDialogDescription></AlertDialogHeader>
+    <AlertDialog open={confirm==='supplier-confirm'} onOpenChange={open=>{if(!open)setConfirm(null)}}><AlertDialogContent className="max-h-[92vh] w-[min(56rem,calc(100vw-2rem))] max-w-none overflow-y-auto"><AlertDialogHeader><AlertDialogTitle>Review this contract version before sharing</AlertDialogTitle><AlertDialogDescription>Check the fields and clauses below. The supplier will receive this saved version {supplierChannel==='Word'?'as an editable Word file':'through a secure online document link'}.</AlertDialogDescription></AlertDialogHeader><div className="max-h-[55vh] overflow-y-auto rounded-md border bg-muted/20 p-4"><article className="mx-auto min-h-[420px] max-w-2xl bg-background p-6 font-serif text-sm leading-6"><h2 className="text-center text-xl font-bold">{draft.title}</h2><p className="mt-4">This agreement is made between <strong>{(draft.legalEntities?.length?draft.legalEntities:[draft.entity]).filter(Boolean).join(', ')||'Buyer legal entity not set'}</strong> and <strong>{draft.supplier}</strong>.</p><dl className="my-4 grid grid-cols-2 gap-3 border-y py-3 font-sans text-xs"><div><dt className="text-muted-foreground">Agreement type</dt><dd>{template?.name??type}</dd></div><div><dt className="text-muted-foreground">Contract spend</dt><dd>{Number(draft.value)>0?`${currency} ${fmtAmount(draft.value)}`:'No committed value'}</dd></div><div><dt className="text-muted-foreground">Effective date</dt><dd>{draft.start||'Not set'}</dd></div><div><dt className="text-muted-foreground">End date</dt><dd>{draft.end||'Not set'}</dd></div><div><dt className="text-muted-foreground">Payment terms</dt><dd>{draft.paymentDays?`${draft.paymentDays} days`:'Not set'}</dd></div><div><dt className="text-muted-foreground">Governing law</dt><dd>{draft.law||'Not set'}</dd></div></dl>{draft.scope&&<section className="mb-4"><h3 className="font-sans font-semibold">Scope & deliverables</h3><p className="whitespace-pre-wrap">{clausePlainText(draft.scope)}</p></section>}{draft.clauses.map((clause,index)=><section key={clause.id} className="border-t py-3"><h3 className="font-sans font-semibold">{index+1}. {clause.name}</h3><p className="mt-1 whitespace-pre-wrap">{clausePlainText(clause.text)}</p></section>)}</article></div><label className="flex cursor-pointer items-start gap-2 text-sm"><Checkbox checked={supplierVersionConfirmed} onCheckedChange={value=>setSupplierVersionConfirmed(value===true)} className="mt-0.5"/><span>I reviewed this version and confirm it is ready to share with the supplier.</span></label><AlertDialogFooter><AlertDialogCancel>Keep editing</AlertDialogCancel><Button type="button" disabled={!supplierVersionConfirmed} onClick={()=>setConfirm('supplier-channel')}>{supplierChannel==='Word'?'Continue with Word':'Continue with online link'}</Button></AlertDialogFooter></AlertDialogContent></AlertDialog>
+    <AlertDialog open={!!confirm&&confirm!=='supplier-confirm'} onOpenChange={o => !o && setConfirm(null)}><AlertDialogContent className={confirm === 'supplier' || confirm === 'supplier-channel' ? 'max-h-[92vh] w-[min(64rem,calc(100vw-2rem))] max-w-none overflow-y-auto' : 'max-h-[90vh] overflow-y-auto'}>
+      <AlertDialogHeader><AlertDialogTitle>{confirm === 'dag' ? 'Submit this contract to DAG?' : confirm === 'procurement' ? 'Return proposal to Procurement?' : confirm === 'skipLegal' ? 'Skip Legal pre-review?' : confirm === 'skipSupplier' ? 'Proceed without supplier pre-review?' : confirm === 'supplier-channel' ? 'Choose how to share this version' : confirm === 'supplier' ? `Email preview · ${draft.supplier}` : `Send to ${draft.supplier}?`}</AlertDialogTitle>
+      <AlertDialogDescription>{confirm === 'dag' ? 'Legal can review and decide in parallel with supplier redlining. Signature remains unavailable until redlining and all required approvals are complete.' : confirm === 'supplier-channel' ? 'Choose how the supplier will review this version. You’ll see the message before completing the simulated send.' : confirm === 'supplier' ? 'Review the recipient list and message before sending. Supplier email and the reply are simulated in this prototype.' : confirm === 'procurement' ? 'Your proposed changes and note will be saved for Procurement. This does not validate the contract or send a message outside this demo.' : confirm === 'skipLegal' ? 'Continue without waiting for a pre-DAG Legal response. Legal can still assess the contract during DAG approval and request changes. Coordinate with Legal if an early review is needed.' : confirm === 'skipSupplier' ? `Continue only if ${draft.supplier} is aligned with the terms in this draft. Legal will stay on hold until the final contract has completed supplier review.` : `The current contract draft will be shared with ${draft.supplier}. Sending is simulated in this prototype.`}</AlertDialogDescription></AlertDialogHeader>
+      {confirm === 'supplier-channel' && <div className="mt-3 space-y-4">
+        <div className="grid gap-3"><button type="button" aria-pressed={supplierChannel==='Connect'} onClick={()=>setSupplierChannel('Connect')} className={`flex items-start gap-3 rounded-md border p-4 text-left transition-colors ${supplierChannel==='Connect'?'border-primary bg-primary-soft/30':'hover:bg-muted/40'}`}><span className="grid size-10 shrink-0 place-items-center rounded-md bg-muted/50"><ExternalLink className="size-5"/></span><span className="min-w-0 flex-1"><span className="block font-semibold">Connect shared document</span><span className="mt-1 block text-sm text-muted-foreground">The supplier receives a direct link to Connect, where they can review the contract, comment and propose edits in the platform.</span></span><span className={`mt-1 size-4 shrink-0 rounded-full border ${supplierChannel==='Connect'?'border-primary bg-primary ring-2 ring-primary/20':''}`} aria-hidden="true"/></button><button type="button" aria-pressed={supplierChannel==='Word'} onClick={()=>setSupplierChannel('Word')} className={`flex items-start gap-3 rounded-md border p-4 text-left transition-colors ${supplierChannel==='Word'?'border-primary bg-primary-soft/30':'hover:bg-muted/40'}`}><span className="grid size-10 shrink-0 place-items-center rounded-md bg-muted/50"><WordDocumentIcon className="size-6"/></span><span className="min-w-0 flex-1"><span className="block font-semibold">Editable Word document</span><span className="mt-1 block text-sm text-muted-foreground">Download a versioned .docx and attach it to an email outside Connect. Upload the returned file to compare changes.</span></span><span className={`mt-1 size-4 shrink-0 rounded-full border ${supplierChannel==='Word'?'border-primary bg-primary ring-2 ring-primary/20':''}`} aria-hidden="true"/></button></div>
+        {supplierChannel==='Word'&&<div className="space-y-3 rounded-md border p-3"><label className="flex cursor-pointer items-start gap-2 text-sm"><Checkbox checked={supplierExternalAcknowledged} onCheckedChange={value=>setSupplierExternalAcknowledged(value===true)} className="mt-0.5"/><span>I understand a copy will circulate outside Connect. I will upload the returned Word file and compare it before signature.</span></label>{legalDeviationForShare&&<label className="flex cursor-pointer items-start gap-2 border-t pt-3 text-sm"><Checkbox checked={supplierLegalAcknowledged} onCheckedChange={value=>setSupplierLegalAcknowledged(value===true)} className="mt-0.5"/><span>This version differs from the approved Legal standard or fallbacks. I acknowledge that Legal has not approved this wording and will route it for DAG review.</span></label>}</div>}
+      </div>}
       {confirm === 'supplier' && <div className="mt-3 overflow-hidden rounded-lg border bg-background shadow-sm">
         <div className="bg-[#f4c542] px-5 py-4 text-[#20242b]"><div className="flex items-center justify-between gap-3"><span className="text-sm font-extrabold tracking-tight">ONE CONNECT</span><span className="text-[10px] font-semibold tracking-wide">AB INBEV · CONTRACTS</span></div><h3 className="mt-4 text-lg font-bold">Contract review requested</h3><p className="mt-1 text-sm">Open the secure review link to view the contract and share comments.</p></div>
         <div className="space-y-3 p-5 text-sm">
           <div className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-2"><p><span className="font-medium text-foreground">To</span> · {supplierContacts.filter(contact=>contact.selected).map(contact=>`${contact.name} <${contact.email}>`).join(', ')}</p><p><span className="font-medium text-foreground">From</span> · {draft.owner}</p></div>
             <div className="border-t pt-3"><p className="text-xs font-medium text-muted-foreground">Subject</p><p className="mt-1 font-semibold">Contract redlining · {draft.title}</p></div>
-            <div className="rounded-md bg-muted/40 p-3"><p>Hello {supplierContacts.filter(contact=>contact.selected).map(contact=>contact.name.split(/\s+/)[0]).join(', ') || draft.supplier},</p><p className="mt-2">Please redline the contract draft and share your comments or proposed changes with us. You’ll receive a secure link to open the shared document.</p><p className="mt-2">Contract: <span className="font-medium">{draft.title}</span><br/>Supplier: <span className="font-medium">{draft.supplier}</span></p>{supplierMessage.trim()&&<p className="mt-3 border-t pt-3"><span className="font-medium">Message from {draft.owner}:</span><br/>{supplierMessage}</p>}</div>
-          <p className="flex items-center gap-2 rounded-md border bg-muted/20 p-3 text-xs text-muted-foreground"><ExternalLink className="size-4 shrink-0"/>The supplier will receive a secure link to the shared document.</p>
+            <div className="rounded-md bg-muted/40 p-3"><p>Hello {supplierContacts.filter(contact=>contact.selected).map(contact=>contact.name.split(/\s+/)[0]).join(', ') || draft.supplier},</p><p className="mt-2">{supplierChannel==='Word'?'Please review the attached editable Word contract and return the revised .docx to us.':'Please redline the contract draft and share your comments or proposed changes with us. You’ll receive a secure link to open the shared document.'}</p><p className="mt-2">Contract: <span className="font-medium">{draft.title}</span><br/>Supplier: <span className="font-medium">{draft.supplier}</span></p>{supplierMessage.trim()&&<p className="mt-3 border-t pt-3"><span className="font-medium">Message from {draft.owner}:</span><br/>{supplierMessage}</p>}</div>
+          <p className="flex items-center gap-2 rounded-md border bg-muted/20 p-3 text-xs text-muted-foreground"><ExternalLink className="size-4 shrink-0"/>{supplierChannel==='Word'?'Attach the downloaded Word document to your email. The email is not sent by this prototype.':'The supplier will receive a secure link to the shared document.'}</p>
           <label className="block text-sm font-medium">Message to supplier <span className="font-normal text-muted-foreground">(optional)</span><textarea autoFocus className={`${field} min-h-20 resize-y`} rows={3} value={supplierMessage} onChange={e=>setSupplierMessage(e.target.value)} placeholder="Add a message to accompany the draft…"/></label>
           <p className="text-[11px] text-muted-foreground">Email preview · sending is simulated in this prototype</p>
         </div>
@@ -1829,15 +2724,15 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
       {confirm === 'dag' && <div className="mt-3 space-y-3">
         {!draft.supplierPreReviewApproved && <div className="space-y-3 rounded-lg border border-primary/40 bg-primary-soft/50 p-4"><div className="flex items-start gap-2 text-sm"><Clock3 className="mt-0.5 size-4 shrink-0 text-primary"/><p><span className="font-semibold">Supplier approval is still pending.</span> The supplier has not approved this draft. You can submit to DAG while their response is outstanding.</p></div><label className="flex cursor-pointer items-start gap-2 border-t border-primary/20 pt-3 text-xs"><Checkbox checked={dagSupplierAcknowledged} onCheckedChange={checked=>setDagSupplierAcknowledged(checked===true)} className="mt-0.5"/><span>I acknowledge that the supplier has not approved the draft and want to continue to DAG.</span></label></div>}
       </div>}
-      <AlertDialogFooter><AlertDialogCancel>Go back</AlertDialogCancel><AlertDialogAction disabled={confirm === 'dag' && !draft.supplierPreReviewApproved && !dagSupplierAcknowledged} onClick={() => { const k = confirm; setConfirm(null); if (k === 'dag') finishDraft(); else if (k === 'procurement') { const returned = returnDraftToProcurement(draft, legalNote); saveDraft(returned); setDraft(returned); setLegalNote(''); toast.success('Proposal returned to Procurement · simulated'); } else if (k === 'skipLegal') { const next = { ...draft, legalPreReviewSkipped: true, activity: [`Legal pre-review explicitly skipped by ${draft.owner}; Legal may still review the contract during DAG · simulated`, ...draft.activity] }; saveDraft(next); setDraft(next); setLegalSkipped(true); setErrors([]); setStep('review'); } else if (k === 'skipSupplier') { const next = { ...draft, supplierReviewSkipped: true, activity: [`Supplier pre-review skipped by ${draft.owner} after confirming supplier alignment · simulated`, ...draft.activity] }; saveDraft(next); setDraft(next); setSupplierReviewSkipped(true); setErrors([]); setStep('review'); } else if(k==='supplier') sendSupplier(); }}>{confirm === 'dag' ? 'Submit to DAG' : confirm === 'procurement' ? 'Return to Procurement' : confirm === 'skipLegal' ? 'Skip Legal pre-review' : confirm === 'skipSupplier' ? 'Proceed without supplier pre-review' : 'Send to Supplier'}</AlertDialogAction></AlertDialogFooter>
+      <AlertDialogFooter><AlertDialogCancel>{confirm==='supplier'?'Edit message':'Go back'}</AlertDialogCancel>{confirm==='supplier-channel'?<Button type="button" disabled={supplierChannel==='Word'&&(!supplierExternalAcknowledged||legalDeviationForShare&&!supplierLegalAcknowledged)} onClick={advanceSupplierChannel}>{supplierChannel==='Word'?<><WordDocumentIcon/>Download Word and preview email</>:'Continue to email'}</Button>:confirm==='supplier'?<Button type="button" onClick={sendSupplier}>{supplierChannel==='Word'?'Mark email as sent · simulated':'Send to supplier · simulated'}</Button>:<AlertDialogAction disabled={confirm === 'dag' && !draft.supplierPreReviewApproved && !dagSupplierAcknowledged} onClick={() => { const k = confirm; setConfirm(null); if (k === 'dag') finishDraft(); else if (k === 'procurement') { const returned = returnDraftToProcurement(draft, legalNote); saveDraft(returned); setDraft(returned); setLegalNote(''); toast.success('Proposal returned to Procurement · simulated'); } else if (k === 'skipLegal') { const next = { ...draft, legalPreReviewSkipped: true, activity: [`Legal pre-review explicitly skipped by ${draft.owner}; Legal may still review the contract during DAG · simulated`, ...draft.activity] }; saveDraft(next); setDraft(next); setLegalSkipped(true); setErrors([]); setStep('review'); } else if (k === 'skipSupplier') { const next = { ...draft, supplierReviewSkipped: true, activity: [`Supplier pre-review skipped by ${draft.owner} after confirming supplier alignment · simulated`, ...draft.activity] }; saveDraft(next); setDraft(next); setSupplierReviewSkipped(true); setErrors([]); setStep('review'); } }}>{confirm === 'dag' ? 'Submit to DAG' : confirm === 'procurement' ? 'Return to Procurement' : confirm === 'skipLegal' ? 'Skip Legal pre-review' : 'Proceed without supplier pre-review'}</AlertDialogAction>}</AlertDialogFooter>
     </AlertDialogContent></AlertDialog>
     <AlertDialog open={pendingClauseRemoval !== null} onOpenChange={open => { if (!open) setPendingClauseRemoval(null); }}><AlertDialogContent>
       <AlertDialogHeader><AlertDialogTitle>Remove this clause?</AlertDialogTitle><AlertDialogDescription>{pendingClauseRemoval ? `Remove “${pendingClauseRemoval.name}” from this draft? You can add it again from the clause library.` : 'Remove this clause from the draft?'}</AlertDialogDescription></AlertDialogHeader>
       <AlertDialogFooter><AlertDialogCancel>Keep clause</AlertDialogCancel><AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={event => { event.preventDefault(); void removePendingClause(); }}>Remove clause</AlertDialogAction></AlertDialogFooter>
     </AlertDialogContent></AlertDialog>
     <AlertDialog open={pendingOptionalRemoval !== null} onOpenChange={open=>{if(!open)setPendingOptionalRemoval(null)}}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Remove {pendingOptionalRemoval==='pricing-table'?'pricing table':'rebate'}?</AlertDialogTitle><AlertDialogDescription>This will remove it from the contract draft. You can add it again later.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Keep it</AlertDialogCancel><AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={event=>{event.preventDefault();if(pendingOptionalRemoval==='pricing-table')update({pricingVolume:undefined});if(pendingOptionalRemoval==='rebate')updateRebateTerms(undefined);setPendingOptionalRemoval(null)}}>Remove</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
-    <Sheet open={editingSupplierContact !== null} onOpenChange={open => { if (!open) setEditingSupplierContact(null); }}><SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg"><div className="space-y-5 pt-4"><div className="flex items-center gap-3"><span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-semibold text-primary">{supplierContactForm.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()}</span><div><SheetTitle>{supplierContactForm.name || 'Reviewer profile'}</SheetTitle><SheetDescription>{supplierContactForm.role} · {draft.supplier}</SheetDescription></div></div><p className="text-sm text-muted-foreground">Update this reviewer’s contact information for future contract reviews with this supplier.</p><label className="grid gap-1 text-sm font-medium">Email address<Input autoFocus type="email" value={supplierContactForm.email} onChange={event=>setSupplierContactForm(form=>({...form,email:event.target.value}))}/></label><div className="flex justify-end gap-2 border-t pt-4"><Button type="button" variant="outline" onClick={()=>setEditingSupplierContact(null)}>Cancel</Button><Button type="button" onClick={saveSupplierContactEdit}><Save className="size-4"/>Save profile</Button></div></div></SheetContent></Sheet>
-    <Sheet open={supplierProfileName !== null} onOpenChange={open => { if (!open) setSupplierProfileName(null); }}><SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">{supplierProfileName && (() => { const profile = SUPPLIER_PROFILES.find(item => item.name === supplierProfileName); const contracts = CONTRACTS.filter(item => item.supplier === supplierProfileName); const initials = supplierProfileName.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase(); return <div className="space-y-5 pt-4"><SheetTitle className="flex items-center gap-3"><span className="grid size-11 place-items-center rounded-full bg-primary-soft text-sm text-primary">{initials}</span>{supplierProfileName}</SheetTitle><SheetDescription>Supplier profile · staying in contract setup</SheetDescription>{profile && <div className="grid grid-cols-2 gap-3 text-sm"><div className="rounded-md border p-3"><span className="text-muted-foreground">Category</span><p className="mt-1 font-medium">{profile.category}</p></div><div className="rounded-md border p-3"><span className="text-muted-foreground">Headquarters</span><p className="mt-1 font-medium">{profile.headquarters}</p></div><div className="rounded-md border p-3"><span className="text-muted-foreground">Contact</span><p className="mt-1 font-medium">{profile.contact}</p></div><div className="rounded-md border p-3"><span className="text-muted-foreground">Relationship owner</span><p className="mt-1 font-medium">{profile.owner}</p></div></div>}<section><h3 className="mb-2 text-sm font-semibold">Existing contracts</h3><div className="divide-y rounded-md border">{contracts.map(item => <div key={item.id} className="p-3"><p className="font-medium">{item.title}</p><p className="mt-1 text-xs text-muted-foreground">{item.id} · {item.type} · {item.stage}</p></div>)}</div></section></div>; })()}</SheetContent></Sheet>
+    <Sheet open={editingSupplierContact !== null} onOpenChange={open => { if (!open) setEditingSupplierContact(null); }}><SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg"><div className="space-y-5 pt-4"><div className="flex items-center gap-3"><IdentityAvatar name={supplierContactForm.name || 'Reviewer'} size="large" showName={false} /><div><SheetTitle>{supplierContactForm.name || 'Reviewer profile'}</SheetTitle><SheetDescription>{supplierContactForm.role} · {draft.supplier}</SheetDescription></div></div><p className="text-sm text-muted-foreground">Update this reviewer’s contact information for future contract reviews with this supplier.</p><label className="grid gap-1 text-sm font-medium">Email address<Input autoFocus type="email" value={supplierContactForm.email} onChange={event=>setSupplierContactForm(form=>({...form,email:event.target.value}))}/></label><div className="flex justify-end gap-2 border-t pt-4"><Button type="button" variant="tertiary" onClick={()=>setEditingSupplierContact(null)}>Cancel</Button><Button type="button" onClick={saveSupplierContactEdit}><Save className="size-4"/>Save profile</Button></div></div></SheetContent></Sheet>
+    <Sheet open={supplierProfileName !== null} onOpenChange={open => { if (!open) setSupplierProfileName(null); }}><SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">{supplierProfileName && (() => { const profile = SUPPLIER_PROFILES.find(item => item.name === supplierProfileName); const contracts = CONTRACTS.filter(item => item.supplier === supplierProfileName); return <div className="space-y-5 pt-4"><SheetTitle className="flex items-center gap-3"><IdentityAvatar name={supplierProfileName} size="large" showName={false} />{supplierProfileName}</SheetTitle><SheetDescription>Supplier profile · staying in contract setup</SheetDescription>{profile && <div className="grid grid-cols-2 gap-3 text-sm"><div className="rounded-md border p-3"><span className="text-muted-foreground">Category</span><p className="mt-1 font-medium">{profile.category}</p></div><div className="rounded-md border p-3"><span className="text-muted-foreground">Headquarters</span><p className="mt-1 font-medium">{profile.headquarters}</p></div><div className="rounded-md border p-3"><span className="text-muted-foreground">Contact</span><p className="mt-1 font-medium">{profile.contact}</p></div><div className="rounded-md border p-3"><span className="text-muted-foreground">Relationship owner</span><p className="mt-1 font-medium">{profile.owner}</p></div></div>}<section><h3 className="mb-2 text-sm font-semibold">Existing contracts</h3><div className="divide-y rounded-md border">{contracts.map(item => <div key={item.id} className="p-3"><p className="font-medium">{item.title}</p><p className="mt-1 text-xs text-muted-foreground">{item.id} · {item.type} · {item.stage}</p></div>)}</div></section></div>; })()}</SheetContent></Sheet>
     <Sheet open={history} onOpenChange={setHistory}><SheetContent className="overflow-y-auto"><SheetTitle>Versions & activity</SheetTitle><SheetDescription>Restore an earlier version into the working draft.</SheetDescription>
       <div className="mt-4 space-y-3">{[...draft.versions].reverse().map(v => <div key={v.version} className="border-b pb-3"><div className="text-sm font-semibold">v{v.version} · {v.note}</div><Button variant="link" size="sm" className="px-0" onClick={() => { update(v.content); setHistory(false); toast.info(`Restored v${v.version}`); }}>Restore</Button></div>)}{!draft.versions.length && <p className="text-sm text-muted-foreground">No versions saved yet.</p>}</div>
       <div className="mt-6 flex items-center justify-between"><h3 className="text-sm font-semibold">Review activity</h3><span className="text-xs text-muted-foreground">{new Set([...(currentNegotiation?.activity ?? []), ...draft.activity]).size} events</span></div><ul className="mt-2 space-y-2 border-l pl-4 text-xs text-muted-foreground">{Array.from(new Set([...(currentNegotiation?.activity ?? []), ...draft.activity])).map((activity, i) => <li key={`${i}-${activity}`} className="relative border-b pb-2 last:border-0"><span className={`absolute -left-[21px] top-0.5 size-2.5 rounded-full border-2 bg-background ${/legal validated|complete|agreed version/i.test(activity) ? 'border-favorable' : /change|proposal|requested/i.test(activity) ? 'border-primary' : 'border-muted-foreground/50'}`} />{activity}</li>)}</ul>

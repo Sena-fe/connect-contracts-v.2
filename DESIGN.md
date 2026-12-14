@@ -11,10 +11,13 @@
 
 - Styling: Tailwind CSS v4 with CSS variables in `src/styles.css`.
 - Component conventions: shadcn/ui New York style, Radix primitives, and Lucide icons (`components.json`).
-- Type: Figtree with system sans-serif fallbacks.
-- Accent: Connect yellow on neutral surfaces; semantic favorable/unfavorable and chart tokens are already defined in `src/styles.css`.
+- Type: Celebration's confirmed IBM Plex Sans family and available heading measures, with system sans-serif fallbacks.
+- Accent and semantic colors: Celebration palette mapped into shadcn semantic variables in `src/styles.css`.
+- Actions: shared shadcn `Button` follows the supplied Celebration variants, sizes, content layouts, and disabled/loading states; migrate legacy variants gradually.
 - Shared application layout and Contracts navigation live in `src/components/connect/AppShell.tsx`.
+- `ConnectSidebar` owns the fixed-width, persona-aware application rail and the Settings shortcut at the bottom.
 - Reuse existing tokens and components before adding new patterns or dependencies.
+- The maintained component inventory, adoption map, page template, tokens, and review playbook are documented in [`docs/design-system-guide.md`](docs/design-system-guide.md). Treat `src/styles.css` as the token source of truth and My Work as the first reference page.
 
 ## Quality expectations
 

@@ -1,3 +1,4 @@
+import { NativeSelect } from "@/components/ui/select";
 import { HandshakeLoader } from '@/components/connect/HandshakeLoader';
 import { useRef, useState } from "react";
 import { Sparkles, Square, Download } from "lucide-react";
@@ -42,7 +43,7 @@ export function LifecycleReviewWorkspace() {
   }
   function download() { const url = URL.createObjectURL(new Blob([`CONNECT CONTRACTS · Lifecycle review\nAs of ${asOf}\n${JSON.stringify(input, null, 2)}\n\n${text}`], { type: "text/plain" })); const a = document.createElement("a"); a.href = url; a.download = "contract-lifecycle-review.txt"; a.click(); URL.revokeObjectURL(url); }
   const options = { status: ["Draft", "In negotiation", "Awaiting approval", "Awaiting signature", "Active", "Expired", "Terminated"], renewal: ["Automatic", "Manual", "None", "Unknown"], noticeSent: ["Not sent", "Sent", "Unknown"], decision: ["Undecided", "Renew", "Renegotiate", "Exit"] };
-  const select = (key: keyof typeof options, label: string) => <label className="grid gap-1.5 text-sm">{label}<select aria-label={label} disabled={busy} className="h-9 w-full rounded-sm border bg-background px-3 text-sm" value={input[key]} onChange={(e) => update(key, e.target.value as LifecycleInput[typeof key])}>{options[key].map((o) => <option key={o}>{o}</option>)}</select></label>;
+  const select = (key: keyof typeof options, label: string) => <label className="grid gap-1.5 text-sm">{label}<NativeSelect aria-label={label} disabled={busy} className="h-9 w-full rounded-sm border bg-background px-3 text-sm" value={input[key]} onChange={(e) => update(key, e.target.value as LifecycleInput[typeof key])}>{options[key].map((o) => <option key={o}>{o}</option>)}</NativeSelect></label>;
   return <div className="grid min-w-0 gap-8 xl:grid-cols-2">
     <section className="min-w-0"><h2 className="mb-5 font-semibold">Contract lifecycle review</h2>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void analyze(); }}>

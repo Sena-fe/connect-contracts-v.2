@@ -38,7 +38,7 @@ export function ContractDocument({ row }: { row: RepositoryRow }) {
 
   const text = () => [
     `${row.title.toUpperCase()}`, `${row.id} · ${status} · ${source}`, '',
-    `Between ${entity} ("Buyer") and ${row.supplier} ("Supplier").`,
+    ...(clauses.some(clause => clause.name.toLowerCase() === 'identification') ? [] : [`Between ${entity} ("Buyer") and ${row.supplier} ("Supplier").`]),
     `Term: ${row.start || '—'} to ${row.end || '—'} · Value: ${value} · Payment: ${tiers || (payment ? `${payment} days` : 'not set')} · Law: ${law}`, '',
     ...clauses.map((cl, i) => `${i + 1}. ${cl.name}\n${cl.text}\n`),
     copy ? contractCopyText(copy) : lines.length ? `SCHEDULE 1 · PRICES\n${lines.map(l => `${l.material} ${l.description} · ${(currentMaterialPrice(l) ?? l.revisions.at(-1))?.price} USD / ${l.priceUnit} ${l.uom}`).join('\n')}\n` : '',
@@ -55,7 +55,7 @@ export function ContractDocument({ row }: { row: RepositoryRow }) {
       <h2 className="mt-3 text-center text-2xl font-semibold">{row.title}</h2>
       <p className="mt-1 text-center text-sm text-muted-foreground">{row.type} agreement</p>
 
-      <p className="mt-8">This agreement is made between <strong>{entity}</strong> (“Buyer”) and <strong>{row.supplier}</strong> (“Supplier”), each a “party”.</p>
+      {!clauses.some(clause => clause.name.toLowerCase() === 'identification') && <p className="mt-8">This agreement is made between <strong>{entity}</strong> (“Buyer”) and <strong>{row.supplier}</strong> (“Supplier”), each a “party”.</p>}
 
       <section id="doc-terms" className="mt-6 scroll-mt-4 rounded-sm border bg-muted/30 p-4 font-sans text-sm">
         <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Agreement terms</h3>

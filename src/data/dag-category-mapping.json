@@ -1,0 +1,1402 @@
+[
+  {
+    "category": "IT Capex",
+    "subcategory": "IT CAPEX (Regional / Local)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "IT Capex",
+    "subcategory": "IT CAPEX (Global / Cross Region)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Fees",
+    "subcategory": "Investment Banking",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Fees",
+    "subcategory": "Insurance",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Fees",
+    "subcategory": "Consulting (project-based) Local Suppliers",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Fees",
+    "subcategory": "Consulting (project-based) Global Suppliers",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Fees",
+    "subcategory": "Consulting (Advisory Local Suppliers)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Fees",
+    "subcategory": "Consulting (Advisory Global Suppliers)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Fees",
+    "subcategory": "Audit other",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Fees",
+    "subcategory": "Audit Financial",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Fees",
+    "subcategory": "Audit - other suppliers",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Institutional",
+    "subcategory": "Translation",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Institutional",
+    "subcategory": "Subscriptions",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Institutional",
+    "subcategory": "Political Donations",
+    "dagType": "Corporate Membership"
+  },
+  {
+    "category": "Institutional",
+    "subcategory": "Other Institutional",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Institutional",
+    "subcategory": "Memberships",
+    "dagType": "Corporate Membership"
+  },
+  {
+    "category": "Institutional",
+    "subcategory": "Legally Required Communication",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Institutional",
+    "subcategory": "Internal Events",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Institutional",
+    "subcategory": "Internal Communication",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Institutional",
+    "subcategory": "Industry Associations",
+    "dagType": "Corporate Membership"
+  },
+  {
+    "category": "Institutional",
+    "subcategory": "External Communication",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Institutional",
+    "subcategory": "Donations and Gifts",
+    "dagType": "Corporate Membership"
+  },
+  {
+    "category": "Institutional",
+    "subcategory": "Corporate Sponsorship",
+    "dagType": "Corporate Membership"
+  },
+  {
+    "category": "Institutional",
+    "subcategory": "Corporate Events",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Institutional",
+    "subcategory": "Corporate Affairs Fees",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Leases / Rentals",
+    "subcategory": "Rent income",
+    "dagType": "Leases & Rental"
+  },
+  {
+    "category": "Leases / Rentals",
+    "subcategory": "Other Leases/Rentals",
+    "dagType": "Leases & Rental"
+  },
+  {
+    "category": "Leases / Rentals",
+    "subcategory": "Lease of Utility / Business Vehicle",
+    "dagType": "Leases & Rental"
+  },
+  {
+    "category": "Leases / Rentals",
+    "subcategory": "Lease of Sales Vehicle",
+    "dagType": "Leases & Rental"
+  },
+  {
+    "category": "Leases / Rentals",
+    "subcategory": "Lease of Real Estate",
+    "dagType": "Leases & Rental"
+  },
+  {
+    "category": "Leases / Rentals",
+    "subcategory": "Lease of Equipment",
+    "dagType": "Leases & Rental"
+  },
+  {
+    "category": "Legal",
+    "subcategory": "Pvpp, Silica Gel",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Legal",
+    "subcategory": "Outside Counsel Fees - Local suppliers",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Legal",
+    "subcategory": "Outside Counsel Fees - Global suppliers",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Legal",
+    "subcategory": "Other Legal",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Legal",
+    "subcategory": "Legal Income - Other Legal",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Legal",
+    "subcategory": "Legal fees - Local Suppliers",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Legal",
+    "subcategory": "Legal fees - Global Suppliers",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "People",
+    "subcategory": "Workers compensation",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "People",
+    "subcategory": "Training - Local Programs",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "People",
+    "subcategory": "Training - Global Programs",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "People",
+    "subcategory": "Temps non payroll - other suppliers",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "People",
+    "subcategory": "Temps non payroll - Global suppliers",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "People",
+    "subcategory": "Social charges",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "People",
+    "subcategory": "Severances",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "People",
+    "subcategory": "Sales Commission",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "People",
+    "subcategory": "Salary",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "People",
+    "subcategory": "Recruitment Other Suppliers",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "People",
+    "subcategory": "Recruitment Global Suppliers",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "People",
+    "subcategory": "PPE(Personal Protective Equipment) & Uniforms",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "People",
+    "subcategory": "Pension & Savings Benefit",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "People",
+    "subcategory": "Overtime",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "People",
+    "subcategory": "Other People",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "People",
+    "subcategory": "International Mobility",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "People",
+    "subcategory": "Individual Benefits",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "People",
+    "subcategory": "Health Benefits & Life Insurance - other suppliers",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "People",
+    "subcategory": "Health Benefits & Life Insurance",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "People",
+    "subcategory": "Facility Benefit (include Catering / Cafeteria / Vending)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "People",
+    "subcategory": "Facility Benefit (exclude catering/cafeteria/vending)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "People",
+    "subcategory": "Domestic Mobility",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Services",
+    "subcategory": "Security",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Services",
+    "subcategory": "Recycling / Waste Income",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Services",
+    "subcategory": "Recycling / Waste Cost",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Services",
+    "subcategory": "Laboratory Services",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Services",
+    "subcategory": "Intercompany service cost",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Services",
+    "subcategory": "Digital Security",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Services",
+    "subcategory": "Cleaning and Gardening",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Services",
+    "subcategory": "Administrative Support",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Technology",
+    "subcategory": "Workplace",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Technology",
+    "subcategory": "Telecom Services",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Technology",
+    "subcategory": "Telecom (Mobile)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Technology",
+    "subcategory": "Telecom - Governance (regional/local region)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Technology",
+    "subcategory": "Telecom - Governance (global/cross region)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Technology",
+    "subcategory": "Telecom - Data Communication (regional/local region)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Technology",
+    "subcategory": "Telecom - Data Communication (global/cross region)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Technology",
+    "subcategory": "Other Technology",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Technology",
+    "subcategory": "DC - Service Management",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Technology",
+    "subcategory": "DC - Security Services",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Technology",
+    "subcategory": "DC - Retained Equipment",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Technology",
+    "subcategory": "DC - Fixed Cost",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Technology",
+    "subcategory": "DC - Facilities",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Technology",
+    "subcategory": "DC - Data Communications (regional/local region)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Technology",
+    "subcategory": "DC - Data Communications (global/cross region)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Technology",
+    "subcategory": "Applications Saas (Regional/Local)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Technology",
+    "subcategory": "Applications Saas (Global / Cross Region)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Technology",
+    "subcategory": "Application Support Local Suppliers",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Technology",
+    "subcategory": "Application Support  Global suppliers",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Technology",
+    "subcategory": "Application Licenses Local suppliers",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Technology",
+    "subcategory": "Application Licenses Global suppliers",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Travel Provider (TMC)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Training Travel - Other Travel Costs - Rental Car",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Training Travel - Other Travel Costs",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Training Travel - Lodging (Other Rates)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Training Travel - Lodging (Negotiated Rates)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Training Travel - Local Transportation",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Training Travel - Airfare (Other Rates)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Training Travel - Airfare",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Sales travel - Airfare (Other Rates)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "International Mobility - Travel",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "International Mobility - Other Travel Costs - Rental Car",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "International Mobility - Other Travel Costs",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "International Mobility - Local Transportation",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Internal Events Travel - Lodging (Other Rates)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Internal Events Travel - Lodging (Negotiated Rates)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Internal Events Travel - Airfare",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Internal Events - Other Travel Costs - Rental Car",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Internal Events - Other Travel Costs",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Internal Events - Local Transportation",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Internal Events - Airfare (Other Rates)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Corporate Credit Card",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Business Travel - Other Travel Costs - Rental Car",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Business Travel - Other Travel Costs",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Business Travel - Lodging (Other Rates)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Business Travel - Lodging (Negotiated Rates)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Business Travel - Local Transportation",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Business Travel - Airfare (Other Rates)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Business Travel - Airfare",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Aircraft",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Energy, Gasses and Water",
+    "subcategory": "Water, Electricity & Gas (Office)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Energy, Gasses and Water",
+    "subcategory": "Postage/Courier",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Energy, Gasses and Water",
+    "subcategory": "Other Office Utilities",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Energy, Gasses and Water",
+    "subcategory": "Office Supplies",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Ind Capex",
+    "subcategory": "INDUSTRIAL CAPEX - LOCAL",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Ind Capex",
+    "subcategory": "INDUSTRIAL CAPEX - GLOBAL - ABOVE 500K",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Comm Capex",
+    "subcategory": "Fridges & Coolers-New (Global Supplier+Over $1M)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Comm Capex",
+    "subcategory": "BEER DISPENSE MATERIALS",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Maintenance",
+    "subcategory": "Commercial Equipment and Machinery Maintenance Materials",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Maintenance",
+    "subcategory": "Commercial Equipment and Machinery Maintenance Materia",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Maintenance",
+    "subcategory": "Commercial Equipment and Machinery Maintenance Income",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Marketing",
+    "subcategory": "Other Marketing - Local Addressable",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Marketing",
+    "subcategory": "Other Marketing - Global Addressable",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Marketing",
+    "subcategory": "Media Buying",
+    "dagType": "Marketing"
+  },
+  {
+    "category": "Marketing",
+    "subcategory": "Market Research - Mandatory Studies",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Marketing",
+    "subcategory": "Market Research - Local Studies",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Marketing",
+    "subcategory": "Local Sponsorship",
+    "dagType": "Marketing"
+  },
+  {
+    "category": "Marketing",
+    "subcategory": "Local Experiential Agency / Platform",
+    "dagType": "Marketing"
+  },
+  {
+    "category": "Marketing",
+    "subcategory": "Intercompany reinvoicing",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Marketing",
+    "subcategory": "Incentives - Own Personnel",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Marketing",
+    "subcategory": "Global sponsorship",
+    "dagType": "Marketing"
+  },
+  {
+    "category": "Marketing",
+    "subcategory": "Global Experiential Agency / Platform",
+    "dagType": "Marketing"
+  },
+  {
+    "category": "Marketing",
+    "subcategory": "Digital production (Local brands)",
+    "dagType": "Marketing"
+  },
+  {
+    "category": "Marketing",
+    "subcategory": "Digital Production (Global brands)",
+    "dagType": "Marketing"
+  },
+  {
+    "category": "Marketing",
+    "subcategory": "Credits",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Marketing",
+    "subcategory": "Agency Fees Local Agencies",
+    "dagType": "Marketing"
+  },
+  {
+    "category": "Marketing",
+    "subcategory": "Agency Fees Global Agencies",
+    "dagType": "Marketing"
+  },
+  {
+    "category": "Marketing",
+    "subcategory": "Ad. Production Local Campaigns",
+    "dagType": "Marketing"
+  },
+  {
+    "category": "Marketing",
+    "subcategory": "Ad. Production Global Campaigns",
+    "dagType": "Marketing"
+  },
+  {
+    "category": "Sales",
+    "subcategory": "Trade Marketing materials Local brands",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Sales",
+    "subcategory": "Trade Marketing materials Global brands",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Sales",
+    "subcategory": "Sales Incentives - Own Personnel",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Sales",
+    "subcategory": "Sales Hostesses",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Sales",
+    "subcategory": "Sales Events",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Sales",
+    "subcategory": "Rent of Pubs Income/Sales Credits",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Sales",
+    "subcategory": "Rent of Pubs",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Sales",
+    "subcategory": "Non-Beverage Sales Income",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Sales",
+    "subcategory": "Merchandiser",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Sales",
+    "subcategory": "Indirect Trade Marketing - Distributors and Associations",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Sales",
+    "subcategory": "Franchising",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Sales",
+    "subcategory": "Event Materials Transport - 3rd Party Costs",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Sales",
+    "subcategory": "Commercial Capex Maintenance",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Sales",
+    "subcategory": "Commercial Agreements",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Sales travel - Other Travel Costs - Rental Car",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Sales travel - Other Travel Costs",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Sales Travel - Lodging (Other Rates)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Sales Travel - Lodging (Negotiated Rates)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Sales travel - Local Transportation",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Travel",
+    "subcategory": "Sales Travel - Airfare",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Maintenance",
+    "subcategory": "Production Supplies",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Maintenance",
+    "subcategory": "Other Maintenance",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Maintenance",
+    "subcategory": "Laboratory Equipment Repair and Maintenance Materials",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Maintenance",
+    "subcategory": "Industrial Equip & Machinery Maint. Materials (P&M)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Maintenance",
+    "subcategory": "Industrial Equip & Machinery Maint. Materials (C&E)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Maintenance",
+    "subcategory": "Equipment Related Cost",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Maintenance",
+    "subcategory": "3rd Party Labor (P&M)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "RETURNABLE BOTTLES",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Primary Packaging CAPEX",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Secondary Packaging",
+    "subcategory": "RETURNABLE PALLETS",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Secondary Packaging",
+    "subcategory": "RETURNABLE KEGS, SPEARS",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Secondary Packaging",
+    "subcategory": "RETURNABLE CRATES",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Steel closures bought from own production plant",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Steel closures bought from 3rd parties",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Plastic Labels bought from own production plant",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Plastic Labels bought from 3rd parties",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Plastic closures bought from own production plant",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Plastic closures bought from 3rd parties",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "PET preforms",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Paper Labels bought from own production plant",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Paper Labels bought from 3rd parties - local suppliers",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Paper Labels bought from 3rd parties - global suppliers",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Paper Labels bought from 3rd parties",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "OW glass bottles bought from own Bottle plant",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "OW glass bottles",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Other packaging - Stretch Film",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Other packaging - Shrink Film",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Other packaging - Perfect Draft consumables (WEZ only)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Other packaging - Pallets OW",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Semi-Finished Products",
+    "subcategory": "Other packaging - Others",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Other packaging - Hi-Cone",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Other packaging - Glue Local Suppliers",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Other packaging - Glue Global Suppliers",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Other Labels bought from 3rd parties",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Other Closures",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Folding Cartons",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Corrugated board",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Cans & canlids bought from own production plant",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Cans & canlids bought from 3rd parties",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Aluminum closures bought from own production plant",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Aluminum closures bought from 3rd parties",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Aluminum Can Sheets bought from 3rd parties",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Aluminum bottles from 3rd parties",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Packaging Materials",
+    "subcategory": "Aluminum bottles bought from own Bottle plant",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Auxiliary materials",
+    "subcategory": "Water chemicals",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Auxiliary materials",
+    "subcategory": "Other Auxiliary Materials",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Auxiliary materials",
+    "subcategory": "Line lubrication",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Auxiliary materials",
+    "subcategory": "Kieselguhr",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Auxiliary materials",
+    "subcategory": "Enzymes",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Auxiliary materials",
+    "subcategory": "Detergents",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Auxiliary materials",
+    "subcategory": "Caustic Soda",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Auxiliary materials",
+    "subcategory": "Beechwood chips",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "By Products",
+    "subcategory": "Spent Yeast",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "By Products",
+    "subcategory": "Spent Grains",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "By Products",
+    "subcategory": "Coproducts - packaging materials",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "By Products",
+    "subcategory": "Coproducts - Others",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Energy, Gasses and Water",
+    "subcategory": "Water",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Energy, Gasses and Water",
+    "subcategory": "Utility as a Service",
+    "dagType": "UaaS"
+  },
+  {
+    "category": "Energy, Gasses and Water",
+    "subcategory": "Other Energy&Fluids",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Energy, Gasses and Water",
+    "subcategory": "Heat - Purchased steam",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Energy, Gasses and Water",
+    "subcategory": "Heat - Other",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Energy, Gasses and Water",
+    "subcategory": "Heat - Natural gas",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Energy, Gasses and Water",
+    "subcategory": "Heat - Heating oil",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Energy, Gasses and Water",
+    "subcategory": "Heat - Coal",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Energy, Gasses and Water",
+    "subcategory": "Environmental Fees (variable part only)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Energy, Gasses and Water",
+    "subcategory": "Electricity",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Energy, Gasses and Water",
+    "subcategory": "CO2 purchased",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Sugar used for SD (solid/liquid)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Other Raws - Others sweeteners non sugar",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Other Raws - Others",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Malt bought from own Malting plants (*)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Malt bought from 3rd parties",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Hops",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Flavors - Other Juices & Concentrates",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Flavors - Orange juice",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Flavors - Lemon juice",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Flavors - Extracts & Other Ingredients",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Flavors - Aromas, Spices, Engineered Flavors",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Flavors - Apple Juice",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Flavors - Acids (Citric, Malic, etc.)",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Adjuncts - Wheat",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Adjuncts - Sugar",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Adjuncts - Rice from 3rd parties",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Adjuncts - Own Rice",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Adjuncts - Own Corn",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Adjuncts - Others Adjuncts",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Adjuncts - High Fructose Corn Syrup",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Adjuncts - Corn Starch",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Adjuncts - Corn from 3rd parties",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Adjuncts - Brewing Syrups",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Raw materials",
+    "subcategory": "Adjuncts - Barley",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "SD Kit",
+    "subcategory": "Soft Drink Kit bought from own production plant",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "SD Kit",
+    "subcategory": "Soft Drink Kit bought from 3rd Parties",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Transport & Logistics Services",
+    "subcategory": "Third Party Warehousing",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Transport & Logistics Services",
+    "subcategory": "Third party Logistics Services",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Transport & Logistics Services",
+    "subcategory": "Shipping Material",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Transport & Logistics Services",
+    "subcategory": "POCM Fulfillment",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Transport & Logistics Services",
+    "subcategory": "PALLETS/ Locator Boards",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Transport & Logistics Services",
+    "subcategory": "Other Logistics Support",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Transport & Logistics Services",
+    "subcategory": "MH & storage equipment (Forklifts) - Strategic",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Transport & Logistics Services",
+    "subcategory": "MH & storage equipment (Forklifts) - Non-Strategic",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Transport & Logistics Services",
+    "subcategory": "Lease/Rentals of Handling and storage equipment",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Transport & Logistics Services",
+    "subcategory": "Keg maintenance",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Transport & Logistics Services",
+    "subcategory": "Transportation own fleet fuel",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Transport & Logistics Services",
+    "subcategory": "Transportation Fleet Maintenance",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Transport & Logistics Services",
+    "subcategory": "Road - Dedicated - 1st Tier",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Transport & Logistics Services",
+    "subcategory": "Road - 1st Tier",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Transport & Logistics Services",
+    "subcategory": "Rail",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Transport & Logistics Services",
+    "subcategory": "Other Transport",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Transport & Logistics Services",
+    "subcategory": "Ocean",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Transport & Logistics Services",
+    "subcategory": "Courier/ Fulfillment",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Transport & Logistics Services",
+    "subcategory": "Road - Dedicated - 2nd Tier",
+    "dagType": "Procurement"
+  },
+  {
+    "category": "Transport & Logistics Services",
+    "subcategory": "Road - 2nd Tier",
+    "dagType": "Procurement"
+  }
+]

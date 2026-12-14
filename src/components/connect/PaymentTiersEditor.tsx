@@ -1,3 +1,4 @@
+import { Input } from "@/components/ui/input";
 import { ChevronDown, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -25,9 +26,9 @@ export function PaymentTiersEditor({ value, onChange, optional = false, modeOpen
     {value && <>
       <table className="mt-3 w-full"><thead><tr className="text-left text-xs text-muted-foreground"><th className="pb-1 font-normal">Tier</th><th className="w-24 pb-1 font-normal">{value.mode === "installments" ? "Share %" : "Discount %"}</th><th className="w-24 pb-1 font-normal">Days</th><th className="w-8" /></tr></thead>
         <tbody>{value.tiers.map((t, i) => <tr key={i}>
-          <td className="pr-2 py-1"><input aria-label={`Tier ${i + 1} name`} className={cell} value={t.label} onChange={e => set(i, { label: e.target.value })} /></td>
-          <td className="pr-2 py-1"><input aria-label={`Tier ${i + 1} percent`} type="number" className={`${cell} text-right`} value={t.percent} onChange={e => set(i, { percent: Number(e.target.value) })} /></td>
-          <td className="pr-2 py-1"><input aria-label={`Tier ${i + 1} days`} type="number" className={`${cell} text-right`} value={t.days} onChange={e => set(i, { days: Number(e.target.value) })} /></td>
+          <td className="pr-2 py-1"><Input aria-label={`Tier ${i + 1} name`} className={cell} value={t.label} onChange={e => set(i, { label: e.target.value })} /></td>
+          <td className="pr-2 py-1"><Input aria-label={`Tier ${i + 1} percent`} type="number" className={`${cell} text-right`} value={t.percent} onChange={e => set(i, { percent: Number(e.target.value) })} /></td>
+          <td className="pr-2 py-1"><Input aria-label={`Tier ${i + 1} days`} type="number" className={`${cell} text-right`} value={t.days} onChange={e => set(i, { days: Number(e.target.value) })} /></td>
           <td><Button variant="ghost" size="icon" className="size-7" aria-label={`Remove tier ${i + 1}`} onClick={() => onChange({ ...value, tiers: value.tiers.filter((_, n) => n !== i) })}><X className="size-3.5" /></Button></td>
         </tr>)}</tbody></table>
       <Button variant="outline" size="sm" className="mt-1" onClick={() => onChange({ ...value, tiers: [...value.tiers, { label: "", percent: 0, days: (value.tiers.at(-1)?.days ?? 0) + 30 }] })}><Plus className="size-3" />Add tier</Button>

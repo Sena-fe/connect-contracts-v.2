@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,8 @@ export type CreationStep = 'authoring' | 'clauses' | 'supplier-review' | 'suppor
 export function CreationWorkspace({ initialStep = 'authoring', requestId, contractId, clauseId, returnToStep = 'authoring', approvalOnly = false }: { initialStep?: CreationStep; requestId?: string | undefined; contractId?: string | undefined; clauseId?: string | undefined; returnToStep?: 'authoring' | 'review'; approvalOnly?: boolean }) {
   const [step, setStepState] = useState<CreationStep>(initialStep);
   const [selected, setSelectedState] = useState<string | undefined>(contractId);
+  const [completeWordReview, setCompleteWordReview] = useState<(() => void) | null>(null);
+  const registerWordReviewComplete = useCallback((action: (() => void) | null) => setCompleteWordReview(() => action), []);
   const navigate = useNavigate();
   const sync = (nextStep: CreationStep, id: string | undefined, returnTo?: 'authoring' | 'review') => { if (typeof window !== 'undefined' && window.location.pathname === '/contract-creation') void navigate({ to: '/contract-creation', search: { ...(requestId ? { requestId } : {}), ...(id ? { contractId: id } : {}), step: nextStep, ...(nextStep === 'supplier-review' && returnTo ? { returnTo } : {}) }, replace: true, resetScroll: false }); };
   const setStep = (nextStep: CreationStep) => { setStepState(nextStep); sync(nextStep, selected); };
@@ -22,8 +24,8 @@ export function CreationWorkspace({ initialStep = 'authoring', requestId, contra
   if (persona === 'Supplier') return <SupplierReviewPortal key={`supplier-${reviewId}`} id={reviewId} mode="supplier" />;
   return <>
 
-    <div hidden={step !== 'authoring'}><AuthoringWorkspace requestId={requestId} draftId={authored?.id} approvalOnly={approvalOnly} onOpenSharedDocument={(id, from) => openSharedDocument(id, from)} /></div>
-    {(['clauses','supporting','review','approvals'] as const).includes(step as 'clauses'|'supporting'|'review'|'approvals') && <AuthoringWorkspace requestId={requestId} draftId={authored?.id} initialStep={step as 'clauses'|'supporting'|'review'|'approvals'} initialClause={step==='clauses'?clauseId:undefined} onOpenSharedDocument={(id,from) => openSharedDocument(id,from)} />}
-    {step === 'supplier-review' && <><Button type="button" className="mb-4" variant="ghost" onClick={() => setStep(returnToStep)}><ArrowLeft className="size-4"/>Back to {returnToStep === 'review' ? 'Contract Redlining' : 'contract creation'}</Button><SupplierReviewPortal key={`buyer-${reviewId}`} id={reviewId} mode="buyer" /></>}
+    <div hidden={step !== 'authoring'}><AuthoringWorkspace key={`${requestId ?? ''}-${authored?.id ?? 'new'}-authoring`} requestId={requestId} draftId={authored?.id} approvalOnly={approvalOnly} onOpenSharedDocument={(id, from) => openSharedDocument(id, from)} /></div>
+    {(['clauses','supporting','review','approvals'] as const).includes(step as 'clauses'|'supporting'|'review'|'approvals') && <AuthoringWorkspace key={`${requestId ?? ''}-${authored?.id ?? 'new'}-${step}`} requestId={requestId} draftId={authored?.id} initialStep={step as 'clauses'|'supporting'|'review'|'approvals'} initialClause={step==='clauses'?clauseId:undefined} onOpenSharedDocument={(id,from) => openSharedDocument(id,from)} />}
+    {step === 'supplier-review' && <><header className="sticky top-[76px] z-40 -mx-4 flex min-h-16 items-center gap-3 border-b bg-background px-3 py-2 shadow-sm sm:-mx-6 sm:px-5"><Button type="button" size="icon" variant="ghost" aria-label={`Back to ${returnToStep === 'review' ? 'Contract Redlining' : 'contract creation'}`} onClick={() => setStep(returnToStep)}><ArrowLeft className="size-4"/></Button><div className="min-w-0 flex-1"><h1 className="truncate text-base font-semibold">{authored?.title ?? 'Shared contract document'}</h1><p className="truncate text-xs text-muted-foreground">CW {reviewId} · {authored?.title ?? 'Contract'}</p></div>{completeWordReview&&<Button type="button" size="small" onClick={()=>completeWordReview()}>Complete review</Button>}</header><SupplierReviewPortal key={`buyer-${reviewId}`} id={reviewId} mode="buyer" onRegisterWordReviewComplete={registerWordReviewComplete} onCompleteWordReview={()=>setStep(returnToStep)} /></>}
   </>;
 }

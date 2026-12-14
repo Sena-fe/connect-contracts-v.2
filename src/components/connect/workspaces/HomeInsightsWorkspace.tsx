@@ -1,3 +1,4 @@
+import { NativeSelect } from "@/components/ui/select";
 import { HandshakeLoader } from '@/components/connect/HandshakeLoader';
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -322,7 +323,7 @@ export function HomeInsightsWorkspace() {
           },
           { key: "stage" as const, label: "Workflow stage", options: STAGES },
         ].map((f) => (
-          <select
+          <NativeSelect
             key={f.key}
             aria-label={f.label}
             className={field}
@@ -333,7 +334,7 @@ export function HomeInsightsWorkspace() {
             {f.options.map((o) => (
               <option key={o}>{o}</option>
             ))}
-          </select>
+          </NativeSelect>
         ))}
         <Button
           variant="ghost"
@@ -545,7 +546,7 @@ export function HomeInsightsWorkspace() {
                     options: ["Open", "Assigned", "Dismissed"],
                   },
                 ].map((f) => (
-                  <select
+                  <NativeSelect
                     key={f.label}
                     aria-label={f.label}
                     className={field}
@@ -556,7 +557,7 @@ export function HomeInsightsWorkspace() {
                     {f.options.map((o) => (
                       <option key={o}>{o}</option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 ))}
               </div>
               <p className="mb-3 text-xs text-muted-foreground">
@@ -607,9 +608,9 @@ export function HomeInsightsWorkspace() {
                       </dd>
                     </div>
                     <div className="border-b pb-3">
-                      <dt className="text-muted-foreground">Finance approval</dt>
+                      <dt className="text-muted-foreground">DAG route basis</dt>
                       <dd className="mt-1">
-                        Above USD {number(BUYER_POLICY.financeThresholdUSD)} total committed value
+                        Category, spend, zone/country, Collaboration Model and applicable conditions
                       </dd>
                     </div>
                     <div className="border-b pb-3">
@@ -914,7 +915,7 @@ export function HomeInsightsWorkspace() {
                 <h3 className="font-semibold">Finding triage</h3>
                 <label className="block text-sm">
                   Decision
-                  <select
+                  <NativeSelect
                     aria-label="Triage decision"
                     className={`${field} mt-1 w-full`}
                     value={actionStatus}
@@ -926,7 +927,7 @@ export function HomeInsightsWorkspace() {
                     {["Open", "Assigned", "Dismissed"].map((s) => (
                       <option key={s}>{s}</option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </label>
                 <label className="block text-sm">
                   Action owner
