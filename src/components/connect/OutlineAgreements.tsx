@@ -15,7 +15,7 @@ import { useRequests } from '@/components/connect/RequestContext';
 import { usePersona } from '@/components/connect/PersonaContext';
 import { canAct } from '@/lib/personas';
 import { CONTRACTS, DEMO_AS_OF, SUPPLIERS, SUPPLIER_PROFILES, MATERIAL_PRICES, currentMaterialPrice, fmtMoney, type AuthoringDraft } from '@/data/contracts';
-import { consumedPct, linkOa, linesTotal, nextOaId, oaErrors, oaStatus, oaWarnings, released, type OaLine, type OaType, type OutlineAgreement } from '@/lib/outline-agreements';
+import { compareOaPaymentTerms, consumedPct, linkOa, linesTotal, nextOaId, oaErrors, oaStatus, oaWarnings, released, type OaLine, type OaType, type OutlineAgreement } from '@/lib/outline-agreements';
 import { CreateOaWorkflow } from '@/components/connect/OutlineAgreementAuthoring';
 
 const contractById = (id: string | null) => (id ? CONTRACTS.find(c => c.id === id) ?? null : null);
@@ -90,6 +90,21 @@ function SupplierProfileCell({ supplier, rows }: { supplier: string; rows: Outli
   </>;
 }
 
+export function OaPaymentTermsMatch({ agreementTerms, contractDays, contractBasis, showContractDetail = false }: {
+  agreementTerms?: string;
+  contractDays?: number | string;
+  contractBasis?: string;
+  showContractDetail?: boolean;
+}) {
+  const comparison = compareOaPaymentTerms(agreementTerms, contractDays, contractBasis);
+  const label = comparison.status === 'match' ? 'Matches contract' : comparison.status === 'mismatch' ? 'Different' : 'Not comparable';
+  const tone = comparison.status === 'match' ? 'positive' : comparison.status === 'mismatch' ? 'warning' : 'neutral';
+  return <span className="inline-flex min-w-0 flex-col items-start gap-1">
+    <Tag appearance="outline" tone={tone}>{label}</Tag>
+    {showContractDetail && comparison.status === 'mismatch' && comparison.contractDays != null && <span className="text-[10px] text-muted-foreground">Contract: {comparison.contractDays} days{comparison.contractBasis ? ` · ${comparison.contractBasis}` : ''}</span>}
+  </span>;
+}
+
 export function OaTable({ rows, tableId, hideContract, toolbar, durationFilter, onDurationFilterChange, filterResetKey, sortResetKey }: { rows: OutlineAgreement[]; tableId: string; hideContract?: boolean; toolbar?: (columnCustomizer: ReactNode, activeFilterChips: ReactNode) => ReactNode; durationFilter?: OaDurationFilter; onDurationFilterChange?: (value: OaDurationFilter) => void; filterResetKey?: number; sortResetKey?: string }) {
   const { drafts } = useRequests();
   const navigate = useNavigate();
@@ -107,6 +122,7 @@ export function OaTable({ rows, tableId, hideContract, toolbar, durationFilter, 
     { id: 'supplier', header: 'Supplier', locked: true, sort: r => r.supplier, filterKind: 'text', filterValue: r => r.supplier, cell: r => <SupplierProfileCell supplier={r.supplier} rows={rows} /> },
     { id: 'consumption', header: 'Consumption', sort: r => consumedPct(r), filterKind: 'number', filterValue: r => consumedPct(r), cell: r => { const pct = consumedPct(r); const tone = pct >= 100 ? 'bg-unfavorable' : pct >= 90 ? 'bg-primary' : 'bg-favorable'; const textTone = pct >= 100 ? 'text-unfavorable' : pct >= 90 ? 'text-primary' : 'text-favorable'; return <div className="min-w-36 max-w-48" role="group" aria-label={`${fmtMoney(released(r))} of ${fmtMoney(r.targetValue)} released, ${pct}% consumed`}><div className="flex items-center justify-between gap-2 text-xs tabular-nums"><span className="font-medium">{fmtMoney(released(r))} <span className="text-muted-foreground">/ {fmtMoney(r.targetValue)}</span></span><span className={`font-semibold ${textTone}`}>{pct}%</span></div><div role="progressbar" aria-label="Agreement consumption" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, pct)} className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full ${tone}`} style={{ width: `${Math.min(100, pct)}%` }} /></div></div>; } },
  { id: 'duration', header: 'Duration', sort: r => Math.round((new Date(`${r.end}T00:00:00`).getTime() - new Date(`${r.start}T00:00:00`).getTime()) / 86400000), filterKind: 'number', filterValue: r => Math.round((new Date(`${r.end}T00:00:00`).getTime() - new Date(`${r.start}T00:00:00`).getTime()) / 86400000 / 30.4375), headerMenu: false, filterAction: <Popover><PopoverTrigger asChild><IconButton icon={<ListFilter className="size-3 text-muted-foreground"/>} label="Filter dates and duration" title="Filter dates and duration" className="ml-1 size-6 bg-transparent p-0" /></PopoverTrigger><PopoverContent align="start" className="max-h-[80vh] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto p-3"><div className="mb-3 flex items-center gap-2"><CalendarRange className="size-4 text-muted-foreground"/><p className="text-sm font-semibold">Filter dates and duration</p></div><OaDurationFilterFields value={activeDurationFilter} onChange={setActiveDurationFilter}/></PopoverContent></Popover>, cell: r => <OaDurationCell row={r}/> },
+    { id: 'payment-terms', header: 'Payment terms', sort: r => r.paymentTerms ?? '', filterKind: 'text', filterValue: r => r.paymentTerms ?? 'Not set', cell: r => { const contract = contractById(r.contractId); const draft = drafts.find(item => item.id === r.contractId); return <div className="min-w-40 space-y-1"><span className="block max-w-48 truncate text-xs font-medium" title={r.paymentTerms ?? 'Not set'}>{r.paymentTerms ?? 'Not set'}</span>{r.contractId ? <OaPaymentTermsMatch agreementTerms={r.paymentTerms} contractDays={draft?.paymentDays ?? contract?.paymentTerms} contractBasis={draft?.paymentTermMethod ?? contract?.paymentTermMethod} showContractDetail /> : <Tag appearance="outline" tone="neutral">No linked contract</Tag>}</div>; } },
     { id: 'desc', header: 'Description', hidden: true, sort: r => r.description, filterKind: 'text', filterValue: r => r.description, cell: r => r.description },
     { id: 'contract', header: 'Contract', hidden: !!hideContract, sort: r => r.contractId ?? '', filterKind: 'text', filterValue: r => r.contractId ?? '', cell: r => r.contractId ? <Link to="/repository/$id" params={{ id: r.contractId }} className="hover:underline">{r.contractId}</Link> : <Tag appearance="outline" tone="primary">Without contract</Tag> },
     { id: 'category', header: 'Category', hidden: true, sort: r => categoryFor(r), filterKind: 'text', filterValue: r => categoryFor(r), cell: r => <span>{categoryFor(r) || 'Not set'}{subcategoryFor(r) ? <span className="block text-xs text-muted-foreground">{subcategoryFor(r)}</span> : null}</span> },

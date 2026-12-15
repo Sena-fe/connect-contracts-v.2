@@ -1,9 +1,10 @@
 import { NativeSelect } from "@/components/ui/select";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, Eye, FileSpreadsheet, Plus, Save, Trash2, Upload } from "lucide-react";
+import { Download, ExternalLink, Eye, FileSpreadsheet, Plus, Save, Trash2, Upload } from "lucide-react";
 import ExcelJS from "exceljs";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
+import { AiProviderIcon } from "@/components/connect/AiProviderIcon";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,12 +17,12 @@ import { CONTRACT_CATEGORY_GROUPS, CONTRACT_ZONE_GROUPS } from "@/data/contract-
 import { COLLABORATION_MODELS } from "@/data/dag-reference-data";
 import { DEFAULT_LEGAL_TEMPLATE, findLegalTemplate, legalQuestionAnswerValues, publishLegalTemplate, readLegalTemplate, readLegalTemplates, type ClauseEffect, type ExtraQuestion, type PublishedLegalTemplate, type TemplateClauseRule } from "@/data/legal-templates";
 import { createCurrentLegalTemplateWorkbook, legalTemplateWorkbookVersion } from "@/lib/legal-template-workbook";
-import legalTemplateEditorAvatar from "@/assets/ai/legal-template-editor-avatar-v2.png";
 
 const input = "h-9 rounded-sm";
-const copilotAgentUrl = "https://m365.cloud.microsoft/chat/?titleId=T_8aa4684b-e201-7213-3ba7-ec0636e4623a&source=embedded-builder";
+const copilotChatUrl = "https://copilot.cloud.microsoft/";
 const contractTypes = [...new Set(TEMPLATES.map((template) => template.type))];
 const questionTypes = ["Yes / no", "Multiple choice", "Checkboxes", "Dropdown"] as const;
+const agreementCoverageOptions = ["Framework", "Direct Buying"] as const;
 
 const treeLeaves = (items: TreeSelectItem[], path: string[] = []): { id: string; path: string[] }[] => items.flatMap((item) => item.children?.length ? treeLeaves(item.children, [...path, item.label]) : [{ id: item.id, path: [...path, item.label] }]);
 
@@ -41,10 +42,11 @@ function scopeTitle(values: string[], groups: TreeSelectGroup[], all: string) {
 }
 
 function templateTitle(type: string, template: PublishedLegalTemplate) {
-  return `${template.name ? `${template.name} · ` : ""}${type} · ${scopeTitle(template.categories, CONTRACT_CATEGORY_GROUPS, "All categories")} · ${scopeTitle(template.zones, CONTRACT_ZONE_GROUPS, "All zones")}${template.collaborationModels?.length ? ` · ${template.collaborationModels.join(", ")}` : ""} · ${template.buyerLegalEntities?.length ? template.buyerLegalEntities.join(", ") : "All buyer legal entities"}`;
+  const spend = template.minimumSpendUsd != null || template.maximumSpendUsd != null ? ` · USD ${template.minimumSpendUsd?.toLocaleString("en-US") ?? "0"}–${template.maximumSpendUsd?.toLocaleString("en-US") ?? "no upper limit"}` : " · All spend";
+  return `${template.name ? `${template.name} · ` : ""}${type} · ${scopeTitle(template.categories, CONTRACT_CATEGORY_GROUPS, "All categories")} · ${scopeTitle(template.zones, CONTRACT_ZONE_GROUPS, "All zones")}${template.collaborationModels?.length ? ` · ${template.collaborationModels.join(", ")}` : ""} · ${template.buyerLegalEntities?.length ? template.buyerLegalEntities.join(", ") : "All buyer legal entities"} · ${template.agreementCoverages?.length ? template.agreementCoverages.join(", ") : "Framework and Direct Buying"}${spend}`;
 }
 
-const templateKey = (template: PublishedLegalTemplate) => `${[...template.categories].sort().join("|")}::${[...template.zones].sort().join("|")}::${[...(template.collaborationModels ?? [])].sort().join("|")}::${[...(template.buyerLegalEntities ?? [])].sort().join("|")}`;
+const templateKey = (template: PublishedLegalTemplate) => `${[...template.categories].sort().join("|")}::${[...template.zones].sort().join("|")}::${[...(template.collaborationModels ?? [])].sort().join("|")}::${[...(template.buyerLegalEntities ?? [])].sort().join("|")}::${[...(template.agreementCoverages ?? [])].sort().join("|")}::${template.minimumSpendUsd ?? ""}::${template.maximumSpendUsd ?? ""}`;
 
 function answerOptions(question: ExtraQuestion) {
   if (question.type === "Yes / no") return ["Yes", "No"];
@@ -131,13 +133,18 @@ export function TemplateWorkspace() {
   }
 
   function setScope(categories: string[], zones: string[], buyerLegalEntities: string[] = template.buyerLegalEntities ?? []) {
-    const existing = findLegalTemplate(type, categories, zones, template.collaborationModels ?? [], buyerLegalEntities);
-    if (existing) { loadTemplate(existing); return; }
-    loadTemplate({ ...template, configured: false, categories, zones, buyerLegalEntities });
+    setAdditionalScope({ categories, zones, buyerLegalEntities });
+  }
+
+  function setAdditionalScope(patch: Partial<PublishedLegalTemplate>) {
+    const next = { ...template, ...patch };
+    const existing = findLegalTemplate(type, next.categories, next.zones, next.collaborationModels ?? [], next.buyerLegalEntities ?? [], next.agreementCoverages ?? [], next.minimumSpendUsd, next.maximumSpendUsd);
+    if (existing) { loadTemplate(existing, type, false); return; }
+    loadTemplate({ ...next, configured: false }, type, true);
   }
 
   function startNewTemplate() {
-    loadTemplate({ ...readLegalTemplate("MSA"), configured: false, categories: [], zones: [], buyerLegalEntities: [] }, "MSA", true);
+    loadTemplate({ ...readLegalTemplate("MSA"), configured: false, categories: [], zones: [], buyerLegalEntities: [], agreementCoverages: [], minimumSpendUsd: undefined, maximumSpendUsd: undefined }, "MSA", true);
     setScreen("editor");
   }
 
@@ -153,7 +160,7 @@ export function TemplateWorkspace() {
 
   function selectContractType(contractType: string) {
     const base = readLegalTemplate(contractType);
-    loadTemplate(isNewTemplate ? { ...base, configured: false, categories: template.categories, zones: template.zones, buyerLegalEntities: template.buyerLegalEntities ?? [] } : base, contractType, isNewTemplate);
+    loadTemplate(isNewTemplate ? { ...base, configured: false, categories: template.categories, zones: template.zones, collaborationModels: template.collaborationModels ?? [], buyerLegalEntities: template.buyerLegalEntities ?? [], agreementCoverages: template.agreementCoverages ?? [], minimumSpendUsd: template.minimumSpendUsd, maximumSpendUsd: template.maximumSpendUsd } : base, contractType, isNewTemplate);
   }
 
   function updateQuestion(id: string, patch: Partial<ExtraQuestion>) {
@@ -200,7 +207,10 @@ export function TemplateWorkspace() {
 
   function publish(): boolean {
     const errors: string[] = [];
-    if (isNewTemplate && findLegalTemplate(type, template.categories, template.zones, template.collaborationModels ?? [], template.buyerLegalEntities ?? [])?.configured) errors.push("A template already exists for this exact scope. Open its card to edit that template, or choose a different scope.");
+    if (template.minimumSpendUsd != null && (!Number.isFinite(template.minimumSpendUsd) || template.minimumSpendUsd < 0)) errors.push("Minimum spend must be a non-negative USD amount.");
+    if (template.maximumSpendUsd != null && (!Number.isFinite(template.maximumSpendUsd) || template.maximumSpendUsd < 0)) errors.push("Maximum spend must be a non-negative USD amount.");
+    if (template.minimumSpendUsd != null && template.maximumSpendUsd != null && template.minimumSpendUsd > template.maximumSpendUsd) errors.push("Minimum spend cannot be greater than maximum spend.");
+    if (isNewTemplate && findLegalTemplate(type, template.categories, template.zones, template.collaborationModels ?? [], template.buyerLegalEntities ?? [], template.agreementCoverages ?? [], template.minimumSpendUsd, template.maximumSpendUsd)?.configured) errors.push("A template already exists for this exact scope. Open its card to edit that template, or choose a different scope.");
     if (questions.some((question) => !question.label.trim())) errors.push("Add a label to every question.");
     if (questions.some((question) => ["Multiple choice", "Checkboxes", "Dropdown"].includes(question.type) && question.options.filter(Boolean).length < 2)) errors.push("Choice questions need at least two answers.");
     if (questions.some((question) => question.effectsEnabled && question.clauseEffects.some((effect) => !effect.clauseId))) errors.push("Choose a clause for each enabled answer effect, or remove that effect.");
@@ -212,7 +222,8 @@ export function TemplateWorkspace() {
     if (errors.length) { setMessage(errors.join(" ")); return false; }
 
     const nextVersion = version + 1;
-    const next: PublishedLegalTemplate = { ...template, version: nextVersion, configured: true, questions, clauses };
+    const templateId = isNewTemplate ? `TPL-${type.toUpperCase().replace(/[^A-Z0-9]+/g, "-")}-${crypto.randomUUID().slice(0, 8).toUpperCase()}` : template.id;
+    const next: PublishedLegalTemplate = { ...template, id: templateId, version: nextVersion, configured: true, questions, clauses };
     publishLegalTemplate(type, next);
     setTemplate(next);
     setVersion(nextVersion);
@@ -229,7 +240,7 @@ export function TemplateWorkspace() {
       const templateSheet = workbook.getWorksheet("Templates");
       const clauseSheet = workbook.getWorksheet("Clause Library");
       if (!templateSheet) throw new Error('The workbook needs a "Templates" sheet.');
-      if (String(templateSheet.getCell("J1").text || templateSheet.getCell("J1").value || "").trim() !== legalTemplateWorkbookVersion) {
+      if (String(templateSheet.getCell("N1").text || templateSheet.getCell("N1").value || "").trim() !== legalTemplateWorkbookVersion) {
         throw new Error(`This workbook is outdated or incompatible. Download version ${legalTemplateWorkbookVersion} from Legal Workspace and try again.`);
       }
       const readTable = (sheet: ExcelJS.Worksheet, required: string[]) => {
@@ -290,7 +301,7 @@ export function TemplateWorkspace() {
         if (!country) throw new Error(`Unknown country path "${scope}". Use Zone > Country from Master Data.`);
         return `item:${group.id}:${country.id}`;
       });
-      const templateRows = readTable(templateSheet, ["Template ID", "Template name", "Contract types", "Categories", "Zones", "Collaboration models", "Buyer Legal Entities", "Question IDs", "Clause IDs"]);
+      const templateRows = readTable(templateSheet, ["Template ID", "Template name", "Contract types", "Categories", "Zones", "Collaboration models", "Buyer Legal Entities", "Agreement coverage", "Minimum spend (USD, inclusive)", "Maximum spend (USD, inclusive)", "Question IDs", "Clause IDs"]);
       const questionSection = templateRows.findIndex(row => row["template id"]?.trim().toLowerCase() === "questions");
       if (questionSection >= 0) templateRows.splice(questionSection);
       const questionRows = readTable(templateSheet, ["Question ID", "Question", "Answer type", "Options"]);
@@ -326,6 +337,21 @@ export function TemplateWorkspace() {
         const models = split(row["collaboration models"] ?? "");
         const unknownModel = models.find(model => !COLLABORATION_MODELS.some(current => current.toLowerCase() === model.toLowerCase()));
         if (unknownModel) throw new Error(`Unknown Collaboration Model "${unknownModel}". Use a current value from Contract Creation.`);
+        const agreementCoverages = split(row["agreement coverage"] ?? "").map(value => agreementCoverageOptions.find(current => current.toLowerCase() === value.toLowerCase()) ?? value);
+        const unknownCoverage = agreementCoverages.find(value => !agreementCoverageOptions.includes(value as typeof agreementCoverageOptions[number]));
+        if (unknownCoverage) throw new Error(`Unknown Agreement coverage "${unknownCoverage}". Use Framework or Direct Buying.`);
+        if (new Set(agreementCoverages).size !== agreementCoverages.length) throw new Error(`Template ${templateId} repeats an Agreement coverage value.`);
+        const parseSpendBound = (value: string | undefined, field: string) => {
+          const raw = value?.trim() ?? "";
+          if (!raw) return undefined;
+          const normalized = raw.replace(/[$,]/g, "").trim();
+          const amount = Number(normalized);
+          if (!Number.isFinite(amount) || amount < 0) throw new Error(`Template ${templateId} has invalid ${field}. Use a non-negative USD number or leave it blank.`);
+          return amount;
+        };
+        const minimumSpendUsd = parseSpendBound(row["minimum spend (usd, inclusive)"], "Minimum spend");
+        const maximumSpendUsd = parseSpendBound(row["maximum spend (usd, inclusive)"], "Maximum spend");
+        if (minimumSpendUsd != null && maximumSpendUsd != null && minimumSpendUsd > maximumSpendUsd) throw new Error(`Template ${templateId} has a Minimum spend greater than Maximum spend.`);
         const buyerLegalEntities = split(row["buyer legal entities"] ?? "").map(entity => {
           const matched = LEGAL_ENTITIES.find(current => current.toLocaleLowerCase() === entity.toLocaleLowerCase());
           if (!matched) throw new Error(`Unknown Buyer Legal Entity "${entity}". Use an exact value from Master Data.`);
@@ -358,7 +384,7 @@ export function TemplateWorkspace() {
         });
         for (const contractType of split(row["contract types"] ?? "")) {
           if (!contractTypes.includes(contractType)) throw new Error(`Unknown contract type "${contractType}".`);
-          templatesByType.push({ type: contractType, name: row["template name"] ?? templateId, template: { id: templateId, name: row["template name"] || templateId, version: 1, configured: true, categories: cats, zones, collaborationModels: models, buyerLegalEntities, questions: questionList, clauses: clausesByTemplate.get(templateId) ?? [] } });
+          templatesByType.push({ type: contractType, name: row["template name"] ?? templateId, template: { id: templateId, name: row["template name"] || templateId, version: 1, configured: true, categories: cats, zones, collaborationModels: models, buyerLegalEntities, agreementCoverages, minimumSpendUsd, maximumSpendUsd, questions: questionList, clauses: clausesByTemplate.get(templateId) ?? [] } });
         }
       }
       for (const rule of ruleRows) {
@@ -445,7 +471,7 @@ export function TemplateWorkspace() {
 
   const libraryDrafts = selectedDraftClauses(clauses, library);
   const allTemplateCards = contractTypes.flatMap(contractType => (templatesHydrated ? readLegalTemplates(contractType) : contractType === "MSA" ? [DEFAULT_LEGAL_TEMPLATE] : [])
-    .filter(item => item.configured || (contractType === "MSA" && !item.categories.length && !item.zones.length && !item.collaborationModels?.length && !item.buyerLegalEntities?.length))
+    .filter(item => item.configured || (contractType === "MSA" && !item.categories.length && !item.zones.length && !item.collaborationModels?.length && !item.buyerLegalEntities?.length && !item.agreementCoverages?.length && item.minimumSpendUsd == null && item.maximumSpendUsd == null))
     .map(item => ({ contractType, template: item })));
 
   if (screen === "library") return <div className="mx-auto max-w-6xl">
@@ -453,7 +479,7 @@ export function TemplateWorkspace() {
     <nav aria-label="Legal workspace tabs" className="mb-6 flex gap-5 border-b"><Link to="/templates" className="border-b-2 border-primary px-1 py-3 text-sm font-semibold">Templates</Link><Link to="/clauses" className="border-b-2 border-transparent px-1 py-3 text-sm text-muted-foreground hover:text-foreground">Clause library</Link></nav>
     <section aria-labelledby="existing-templates-heading">{message && <p role={message.startsWith("Imported ") || message.startsWith("Downloaded ") ? "status" : "alert"} className={`mb-4 border p-3 text-sm ${message.startsWith("Imported ") || message.startsWith("Downloaded ") ? "border-favorable/30 bg-favorable-soft" : "border-unfavorable/30 bg-unfavorable-soft"}`}>{message}</p>}<div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 id="existing-templates-heading" className="text-base font-semibold">Existing templates</h2><p className="mt-1 text-sm text-muted-foreground">Question and clause scope can build on broader templates.</p></div><span className="text-xs text-muted-foreground">{allTemplateCards.length} templates</span></div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{allTemplateCards.map(({ contractType, template: item }) => {
-        const isBasic = !item.categories.length && !item.zones.length && !item.collaborationModels?.length && !item.buyerLegalEntities?.length;
+        const isBasic = !item.categories.length && !item.zones.length && !item.collaborationModels?.length && !item.buyerLegalEntities?.length && !item.agreementCoverages?.length && item.minimumSpendUsd == null && item.maximumSpendUsd == null;
         const clauseCount = new Set([
           ...item.clauses.map(rule => rule.libraryClauseId),
           ...item.questions.flatMap(question => question.effectsEnabled ? question.clauseEffects.map(effect => effect.clauseId).filter(Boolean) : []),
@@ -465,6 +491,8 @@ export function TemplateWorkspace() {
             <div><dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Zones & countries</dt><dd className="mt-0.5 text-muted-foreground">{scopeTitle(item.zones, CONTRACT_ZONE_GROUPS, "All zones")}</dd></div>
             <div><dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Collaboration models</dt><dd className="mt-0.5 text-muted-foreground">{item.collaborationModels?.length ? item.collaborationModels.join(", ") : "All collaboration models"}</dd></div>
             <div><dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Buyer legal entities</dt><dd className="mt-0.5 text-muted-foreground">{item.buyerLegalEntities?.length ? item.buyerLegalEntities.join(", ") : "All buyer legal entities"}</dd></div>
+            <div><dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Agreement coverage</dt><dd className="mt-0.5 text-muted-foreground">{item.agreementCoverages?.length ? item.agreementCoverages.join(", ") : "Framework and Direct Buying"}</dd></div>
+            <div><dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Spend (USD)</dt><dd className="mt-0.5 text-muted-foreground">{item.minimumSpendUsd == null && item.maximumSpendUsd == null ? "All spend" : `${item.minimumSpendUsd?.toLocaleString("en-US") ?? "0"}–${item.maximumSpendUsd?.toLocaleString("en-US") ?? "no upper limit"}`}</dd></div>
           </dl>
           <div className="mt-auto flex justify-between gap-3 border-t pt-3 text-xs text-muted-foreground"><span>{item.questions.length} legal question{item.questions.length === 1 ? "" : "s"}</span><span>{clauseCount} linked clause{clauseCount === 1 ? "" : "s"}</span></div>
         </article>;
@@ -480,16 +508,16 @@ export function TemplateWorkspace() {
         <div className="space-y-3">
           <section className="grid gap-3 rounded-sm border p-4 sm:grid-cols-[2rem_1fr_auto] sm:items-center" aria-labelledby="legal-template-step-one">
             <span className="grid size-8 place-items-center rounded-full bg-primary-soft text-sm font-semibold text-primary">1</span>
-            <div><h3 id="legal-template-step-one" className="text-sm font-semibold">Download the latest Excel</h3><p className="mt-1 text-sm text-muted-foreground">Includes templates, clauses and reference data.</p></div>
+            <div><h3 id="legal-template-step-one" className="text-sm font-semibold">Download the latest Excel</h3><p className="mt-1 text-sm text-muted-foreground">Includes templates, clauses, reference data and the full Copilot instructions.</p></div>
             <Button type="button" variant="outline" disabled={exporting || importing} onClick={() => void downloadCurrentWorkbook()}><Download className="size-4" />{exporting ? "Preparing Excel…" : "Download Excel"}</Button>
           </section>
           <section className="grid gap-3 rounded-sm border p-4 sm:grid-cols-[2rem_1fr]" aria-labelledby="legal-template-step-two">
             <span className="grid size-8 place-items-center rounded-full bg-primary-soft text-sm font-semibold text-primary">2</span>
             <div>
               <h3 id="legal-template-step-two" className="text-sm font-semibold">Edit with Copilot or Excel</h3>
-              <p className="mt-1 text-sm text-muted-foreground">Open the Legal Template Editor, attach the workbook and describe your changes, or edit it in Excel.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Open any Copilot Chat, attach the workbook and ask Copilot to follow the full prompt in AI Instructions. You can also edit the workbook directly in Excel.</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button asChild variant="outline"><a href={copilotAgentUrl} target="_blank" rel="noopener noreferrer" aria-label="Open Legal Template Editor in Microsoft Copilot"><img src={legalTemplateEditorAvatar} alt="" className="size-6 rounded-full object-cover" />Open in Copilot</a></Button>
+                <Button asChild variant="outline"><a href={copilotChatUrl} target="_blank" rel="noopener noreferrer" aria-label="Open Microsoft Copilot Chat in a new tab"><AiProviderIcon className="size-5" />Open Copilot Chat<ExternalLink className="size-3.5" /></a></Button>
               </div>
             </div>
           </section>
@@ -520,16 +548,18 @@ export function TemplateWorkspace() {
     </section>
 
     <section className="mb-6" aria-labelledby="applicability-heading">
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><h2 id="applicability-heading" className="text-sm font-semibold">Template scope</h2><p className="mt-1 text-xs text-muted-foreground">Specific templates add questions to broader category, zone, Collaboration Model and buyer-entity scopes.</p></div><Pill>Scope inheritance</Pill></div>
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><h2 id="applicability-heading" className="text-sm font-semibold">Template scope</h2><p className="mt-1 text-xs text-muted-foreground">Matching templates combine by contract type, scope, spend and agreement coverage.</p></div><Pill>Scope inheritance</Pill></div>
       <div className="grid gap-3 border bg-muted/20 p-4 sm:grid-cols-2 lg:grid-cols-3">
         <TreeMultiSelect label="Category & subcategory" emptyLabel="All categories" groups={CONTRACT_CATEGORY_GROUPS} value={template.categories} onApply={(categories) => setScope(categories, template.zones)} />
         <TreeMultiSelect label="Zone & country" emptyLabel="All zones" groups={CONTRACT_ZONE_GROUPS} value={template.zones} onApply={(zones) => setScope(template.categories, zones)} />
         <TreeMultiSelect label="Buyer legal entity" emptyLabel="All buyer legal entities" groups={[{ id: "buyer-legal-entities", label: "Buyer legal entities", items: LEGAL_ENTITIES.map(entity => ({ id: entity, label: entity })) }]} value={(template.buyerLegalEntities ?? []).map(entity => `item:buyer-legal-entities:${entity}`)} onApply={selection => setScope(template.categories, template.zones, selection.filter(item => item.startsWith("item:buyer-legal-entities:")).map(item => item.slice("item:buyer-legal-entities:".length)))} allowGroupSelection={false} />
+        <fieldset className="space-y-2 rounded-sm border bg-background p-3"><legend className="px-1 text-xs font-medium">Agreement coverage</legend><p className="text-[11px] text-muted-foreground">Leave both off to apply to Framework and Direct Buying.</p>{agreementCoverageOptions.map(coverage => <label key={coverage} className="flex items-center justify-between gap-3 text-sm"><span>{coverage}</span><Switch aria-label={`Apply to ${coverage}`} checked={(template.agreementCoverages ?? []).includes(coverage)} onCheckedChange={checked => { const values = checked ? [...new Set([...(template.agreementCoverages ?? []), coverage])] : (template.agreementCoverages ?? []).filter(value => value !== coverage); setAdditionalScope({ agreementCoverages: values }); }} /></label>)}</fieldset>
+        <div className="space-y-2 rounded-sm border bg-background p-3 sm:col-span-2"><div><h3 className="text-xs font-medium">Contract Spend range</h3><p className="mt-1 text-[11px] text-muted-foreground">Inclusive limits in USD normalized total spend. Blank limits are unbounded.</p></div><div className="grid gap-2 sm:grid-cols-2"><label className="grid gap-1 text-xs font-medium">Minimum spend (USD)<Input type="number" min="0" step="0.01" className={input} value={template.minimumSpendUsd ?? ""} onChange={event => { const value = event.target.value === "" ? undefined : Number(event.target.value); setAdditionalScope({ minimumSpendUsd: value }); }} placeholder="No lower limit" /></label><label className="grid gap-1 text-xs font-medium">Maximum spend (USD)<Input type="number" min="0" step="0.01" className={input} value={template.maximumSpendUsd ?? ""} onChange={event => { const value = event.target.value === "" ? undefined : Number(event.target.value); setAdditionalScope({ maximumSpendUsd: value }); }} placeholder="No upper limit" /></label></div></div>
       </div>
-      <div role="status" className="mt-3 flex gap-3 border border-primary/20 bg-primary-soft/30 p-3"><div className="mt-0.5 size-2 shrink-0 rounded-full bg-primary"/><div><p className="text-sm font-medium">{findLegalTemplate(type, template.categories, template.zones, template.collaborationModels ?? [], template.buyerLegalEntities ?? [])?.configured ? "Editing existing template" : "You’re creating a template for"}</p><p className="mt-0.5 text-xs text-muted-foreground">{templateTitle(type, template)}{findLegalTemplate(type, template.categories, template.zones, template.collaborationModels ?? [], template.buyerLegalEntities ?? [])?.configured ? ` · version ${template.version}` : ""}</p></div></div>
+      <div role="status" className="mt-3 flex gap-3 border border-primary/20 bg-primary-soft/30 p-3"><div className="mt-0.5 size-2 shrink-0 rounded-full bg-primary"/><div><p className="text-sm font-medium">{findLegalTemplate(type, template.categories, template.zones, template.collaborationModels ?? [], template.buyerLegalEntities ?? [], template.agreementCoverages ?? [], template.minimumSpendUsd, template.maximumSpendUsd)?.configured ? "Editing existing template" : "You’re creating a template for"}</p><p className="mt-0.5 text-xs text-muted-foreground">{templateTitle(type, template)}{findLegalTemplate(type, template.categories, template.zones, template.collaborationModels ?? [], template.buyerLegalEntities ?? [], template.agreementCoverages ?? [], template.minimumSpendUsd, template.maximumSpendUsd)?.configured ? ` · version ${template.version}` : ""}</p></div></div>
     </section>
 
-    <section className="mb-6" aria-labelledby="copy-template-heading"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h2 id="copy-template-heading" className="text-sm font-semibold">Copy setup from an existing template</h2><p className="mt-1 text-xs text-muted-foreground">Choose an existing template as a starting point. You’ll create a separate template for the scope above.</p></div></div><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{savedTemplates.filter(item => item.configured || (type === "MSA" && !item.categories.length && !item.zones.length && !item.collaborationModels?.length && !item.buyerLegalEntities?.length)).map(item => <button key={templateKey(item)} type="button" onClick={() => copyTemplate(item)} className="rounded-sm border p-3 text-left hover:bg-muted/50"><span className="flex items-center justify-between gap-2"><span className="text-sm font-semibold">{item.categories.length || item.zones.length || item.collaborationModels?.length || item.buyerLegalEntities?.length ? "Scoped template" : "Basic template"}</span><Pill>{item.configured ? `v${item.version}` : "Starter"}</Pill></span><span className="mt-2 block text-xs text-muted-foreground">{templateTitle(type, item)}</span><span className="mt-2 block text-xs font-medium text-primary">Copy setup</span></button>)}</div></section>
+    <section className="mb-6" aria-labelledby="copy-template-heading"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h2 id="copy-template-heading" className="text-sm font-semibold">Copy setup from an existing template</h2><p className="mt-1 text-xs text-muted-foreground">Choose an existing template as a starting point. You’ll create a separate template for the scope above.</p></div></div><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{savedTemplates.filter(item => item.configured || (type === "MSA" && !item.categories.length && !item.zones.length && !item.collaborationModels?.length && !item.buyerLegalEntities?.length && !item.agreementCoverages?.length && item.minimumSpendUsd == null && item.maximumSpendUsd == null)).map(item => <button key={templateKey(item)} type="button" onClick={() => copyTemplate(item)} className="rounded-sm border p-3 text-left hover:bg-muted/50"><span className="flex items-center justify-between gap-2"><span className="text-sm font-semibold">{item.categories.length || item.zones.length || item.collaborationModels?.length || item.buyerLegalEntities?.length || item.agreementCoverages?.length || item.minimumSpendUsd != null || item.maximumSpendUsd != null ? "Scoped template" : "Basic template"}</span><Pill>{item.configured ? `v${item.version}` : "Starter"}</Pill></span><span className="mt-2 block text-xs text-muted-foreground">{templateTitle(type, item)}</span><span className="mt-2 block text-xs font-medium text-primary">Copy setup</span></button>)}</div></section>
 
     <section aria-labelledby="questions-heading">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3"><div><h2 id="questions-heading" className="text-base font-semibold">Buyer setup questions</h2><p className="mt-1 text-sm text-muted-foreground">These are additional questions for this template. Standard fields stay part of Contract setup.</p></div><Button size="sm" onClick={() => setShowAdd((value) => !value)}><Plus className="size-4" />Add question</Button></div>

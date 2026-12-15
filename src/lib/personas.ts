@@ -70,13 +70,14 @@ export function setSupplierOrgValue(name: string) { SUPPLIER_ORG = name || DEFAU
 
 export type PersonaAction =
   | "request.create" | "request.decide" | "draft.edit" | "draft.sendLegal" | "draft.validateLegal" | "draft.sendSupplier"
+  | "draft.configureTermOptions"
   | "approval.decide" | "approval.resubmit" | "signature.manage" | "signature.signCompany" | "signature.signSupplier"
   | "supplier.edit" | "supplier.create" | "draft.returnProcurement" | "priceSheet.upload"
   | "priceSheet.edit" | "priceSheet.submit" | "priceSheet.approve" | "obligation.complete" | "obligation.submitEvidence" | "renewal.decide" | "amendment.activate" | "amendment.approve" | "clause.edit" | "clause.approve" | "oa.manage" | "oa.release";
 
 const ACTIONS: Record<Persona, PersonaAction[] | "all"> = {
   Buyer: "all",
-  Legal: ["draft.edit", "draft.validateLegal", "draft.returnProcurement", "approval.decide", "signature.signCompany", "clause.edit", "clause.approve", "amendment.approve"],
+  Legal: ["draft.edit", "draft.validateLegal", "draft.returnProcurement", "draft.configureTermOptions", "approval.decide", "signature.signCompany", "clause.edit", "clause.approve", "amendment.approve"],
   Ops: ["oa.release", "request.create", "supplier.edit", "priceSheet.upload", "priceSheet.submit", "obligation.complete", "obligation.submitEvidence"],
   Supplier: ["signature.signSupplier", "obligation.submitEvidence", "priceSheet.submit"],
 };

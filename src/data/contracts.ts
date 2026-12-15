@@ -47,14 +47,15 @@ export const SUPPLIERS = [
   "Massive Dynamic",
 ];
 export const TYPES = ["MSA", "SOW", "NDA", "DPA", "Amendment"] as const;
-export const CONTRACT_TYPES = [...TYPES, "Short-term", "POC"] as const;
+export const CONTRACT_TYPES = [...TYPES, "Short Form", "Order Form", "POC"] as const;
 export type ContractType = (typeof CONTRACT_TYPES)[number];
 export type ContractTermType = 'Fixed Term' | 'Automatic Renewal' | 'Perpetual';
+export type LegalControlledTermType = Extract<ContractTermType, 'Automatic Renewal' | 'Perpetual'>;
 export const CATEGORIES = ["IT & Software", "Logistics", "Packaging", "Raw Materials", "Facilities", "Professional Services"];
 export const SUBCATEGORIES: Record<string, string[]> = {
   "IT & Software": ["Cloud services", "Enterprise software", "Cybersecurity", "IT consulting"],
   Logistics: ["Freight", "Warehousing", "Courier services"],
-  Packaging: ["Primary packaging", "Secondary packaging", "Labels"],
+  Packaging: ["Primary packaging", "Labels"],
   "Raw Materials": ["Chemicals", "Food ingredients", "Industrial materials"],
   Facilities: ["Maintenance", "Cleaning", "Utilities"],
   "Professional Services": ["Consulting", "Legal services", "Staff augmentation"],
@@ -145,7 +146,7 @@ export const isCommercial = (type: string) => type !== "NDA" && type !== "DPA";
 export const CONTRACTS: Contract[] = Array.from({ length: 40 }, (_, i) => {
   const supplier = at(SUPPLIERS, i);
   const type = at(TYPES, i + Math.floor(i / SUPPLIERS.length));
-  const agreementName: Record<ContractType, string> = { MSA: "Master Services Agreement", SOW: "Statement of Work", NDA: "Non-Disclosure Agreement", DPA: "Data Processing Agreement", Amendment: "Contract Amendment", "Short-term": "Short-term Agreement", POC: "Proof of Concept" };
+  const agreementName: Record<ContractType, string> = { MSA: "Master Services Agreement", SOW: "Statement of Work", NDA: "Non-Disclosure Agreement", DPA: "Data Processing Agreement", Amendment: "Contract Amendment", "Short Form": "Short Form Agreement", "Order Form": "Order Form", POC: "Proof of Concept" };
   const stage = at(STAGES, at([0, 1, 2, 2, 3, 4, 5, 5, 5, 5, 6, 6, 7], i));
   const riskScore = Math.round(20 + rnd() * 75);
   const risk: Risk = riskScore > 70 ? "high" : riskScore > 45 ? "medium" : "low";
@@ -371,7 +372,8 @@ export const TEMPLATES = [
   { id: "T-NDA", name: "Non-Disclosure Agreement", type: "NDA", clauses: 9, uses: 512, updated: "2026-05-21" },
   { id: "T-DPA", name: "Data Processing Agreement", type: "DPA", clauses: 18, uses: 96, updated: "2026-07-30" },
   { id: "T-AMENDMENT", name: "Contract Amendment", type: "Amendment", clauses: 7, uses: 0, updated: "2026-11-30" },
-  { id: "T-SHORT-TERM", name: "Short-term Agreement", type: "Short-term", clauses: 8, uses: 0, updated: "2026-12-02" },
+  { id: "T-SHORT-TERM", name: "Short Form Agreement", type: "Short Form", clauses: 8, uses: 0, updated: "2026-12-15" },
+  { id: "T-ORDER-FORM", name: "Order Form", type: "Order Form", clauses: 3, uses: 0, updated: "2026-12-15" },
   { id: "T-POC", name: "Proof of Concept", type: "POC", clauses: 4, uses: 0, updated: "2026-12-02" },
 ];
 
@@ -505,9 +507,10 @@ export function requestErrors(form: RequestForm): string[] {
   if (!form.requester.trim() || !form.supplier || !form.entity || !form.unit || !form.costCenter.trim()) errors.push("Complete requester, supplier, legal entity, business unit and cost center.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(form.neededBy) || form.neededBy < DEMO_AS_OF) errors.push("Required signature date must be on or after 19 Oct 2026.");
   if (isCommercial(form.type) && (!form.value.trim() || !Number.isFinite(Number(form.value)) || Number(form.value) < 0)) errors.push("Enter a valid non-negative committed value.");
-  if (form.kind !== "New contract" || form.type === "SOW" || form.type === "DPA") {
-    const parent = CONTRACTS.find((c) => c.id === form.parentId && c.supplier === form.supplier && (c.stage === "Active" || c.stage === "Renewal") && ((form.type !== "SOW" && form.type !== "DPA") || c.type === "MSA"));
-    if (!parent) errors.push("Select an active agreement for this supplier; SOW and DPA require a parent MSA.");
+  if (form.kind !== "New contract" || form.type === "SOW" || form.type === "DPA" || form.type === "Order Form") {
+    const requiresParentMsa = form.type === "SOW" || form.type === "DPA";
+    const parent = CONTRACTS.find((c) => c.id === form.parentId && c.supplier === form.supplier && (c.stage === "Active" || c.stage === "Renewal") && (!requiresParentMsa || c.type === "MSA"));
+    if (!parent) errors.push(requiresParentMsa ? "Select an active parent MSA for this supplier." : "Select an active parent agreement for this supplier.");
   }
   return errors;
 }
@@ -725,6 +728,8 @@ export interface AuthoringDraft extends DraftContent {
   supplierReviewers?: SupplierReviewRecipient[];
   legalPreReviewSkipped?: boolean;
   legalPreReviewNotRequired?: boolean;
+  /** Term options explicitly enabled by Legal for this contract only. */
+  legalEnabledTermOptions?: LegalControlledTermType[];
   versions: { version: number; note: string; content: DraftContent }[];
   activity: string[];
   /** Legal review of a specific saved version; stale once a newer version exists. */
@@ -758,6 +763,8 @@ export const TEMPLATE_CLAUSE_NAMES: Record<string, string[]> = {
   SaaS: ["Identification", "Limitation of Liability", "Indemnification", "Payment Terms", "Termination for Convenience", "Data Protection", "Service Levels", "Auto-Renewal", "Confidentiality", "Governing Law"],
   Supply: ["Identification", "Payment Terms", "Price Adjustment", "Warranties", "Insurance", "Termination for Convenience", "Governing Law"],
   Amendment: ["Identification", "Governing Law"],
+  "Short Form": ["Identification", "Payment Terms", "Termination for Convenience", "Governing Law"],
+  "Order Form": ["Identification", "Payment Terms", "Governing Law"],
   "Short-term": ["Identification", "Payment Terms", "Termination for Convenience", "Governing Law"],
   POC: ["Identification", "Payment Terms", "Confidentiality", "Governing Law", "Termination for Convenience"],
 };
@@ -769,6 +776,8 @@ export const REQUIRED_CLAUSE_NAMES: Record<string, string[]> = {
   SaaS: ["Payment Terms", "Data Protection", "Governing Law"],
   Supply: ["Payment Terms", "Warranties", "Governing Law"],
   Amendment: ["Governing Law"],
+  "Short Form": ["Payment Terms", "Governing Law"],
+  "Order Form": ["Payment Terms", "Governing Law"],
   "Short-term": ["Payment Terms", "Governing Law"],
   POC: ["Governing Law"],
 };
@@ -791,7 +800,7 @@ export function newAuthoringDraft(id: string, request?: DemoRequest, library: Cl
   const country = /Brasil/i.test(entity) ? "Brazil" : /Europe/i.test(entity) ? "Germany" : /\(US\)/i.test(entity) ? "United States" : "";
   const category = request?.category ?? "IT & Software";
   const origin = request?.supplierPaper ? "Supplier paper" : "Buyer template";
-    return { id, createdAt: DEMO_AS_OF, requestId: request?.id ?? null, owner: "L. Coelho", createdBy: "L. Coelho", contractEditors: [], status: "Draft", title: request?.title ?? "New master services agreement", templateId: template?.id ?? "T-MSA", supplier: request?.supplier ?? "Acme Logistics", entity, legalEntities: entity ? [entity] : [], parentId: request?.parentId ?? "", origin, sourceName: "", value: request?.value ?? "250000", start: "2026-12-01", end: "2027-11-30", law: "England and Wales", paymentDays: String(BUYER_POLICY.paymentDays), termType: "Fixed Term", renewalTermMonths: 12, renewalLimit: null, extensionOption: false, extensionDurationDefined: false, extensionMonths: null, supplierSelectionStatus: "Onboarded", supplierToBeSelected: false, alertDays: [120, 60, 30], scope: request?.purpose ?? "Regional service delivery, reporting and operational support.", personalData: request?.data ?? type === "DPA", category, subcategory: SUBCATEGORIES[category]?.[0] ?? "", zone: country === "Brazil" ? "SAZ" : country === "United States" ? "NAZ" : country ? "EUR" : "", country, parentSupplier: "", sapOutlineAgreement: true, businessUnit: request?.unit ?? BUSINESS_UNITS[0] ?? "", costCenter: request?.costCenter ?? "", requiredSignatureDate: request?.neededBy ?? "", sourcingEvent: request?.sourcingEvent ?? "", businessNeed: request?.purpose ?? "", complianceAnswers: {}, riskAnswers: {}, templateQuestionAnswers:{}, clauses: draftTemplateClauses(type, library), versions: [], activity: [request ? `Created from ${request.id}` : "Draft workspace created"] };
+    return { id, createdAt: DEMO_AS_OF, requestId: request?.id ?? null, owner: "L. Coelho", createdBy: "L. Coelho", contractEditors: [], status: "Draft", title: request?.title ?? "New master services agreement", templateId: template?.id ?? "T-MSA", supplier: request?.supplier ?? "Acme Logistics", entity, legalEntities: entity ? [entity] : [], parentId: request?.parentId ?? "", origin, sourceName: "", value: request?.value ?? "250000", start: "2026-12-01", end: "2027-11-30", law: "England and Wales", paymentDays: String(BUYER_POLICY.paymentDays), termType: "Fixed Term", legalEnabledTermOptions: [], renewalTermMonths: 12, renewalLimit: null, extensionOption: false, extensionDurationDefined: false, extensionMonths: null, supplierSelectionStatus: "Onboarded", supplierToBeSelected: false, alertDays: [120, 60, 30], scope: request?.purpose ?? "Regional service delivery, reporting and operational support.", personalData: request?.data ?? type === "DPA", category, subcategory: SUBCATEGORIES[category]?.[0] ?? "", zone: country === "Brazil" ? "SAZ" : country === "United States" ? "NAZ" : country ? "EUR" : "", country, parentSupplier: "", sapOutlineAgreement: true, businessUnit: request?.unit ?? BUSINESS_UNITS[0] ?? "", costCenter: request?.costCenter ?? "", requiredSignatureDate: request?.neededBy ?? "", sourcingEvent: request?.sourcingEvent ?? "", businessNeed: request?.purpose ?? "", complianceAnswers: {}, riskAnswers: {}, templateQuestionAnswers:{}, clauses: draftTemplateClauses(type, library), versions: [], activity: [request ? `Created from ${request.id}` : "Draft workspace created"] };
 }
 export function draftContent(draft: AuthoringDraft): DraftContent {
     const { title, templateId, supplier, entity, parentId, origin, sourceName, value, start, end, law, paymentDays, paymentTermMethod, paymentRunFrequency, paymentTermsClause, termType, renewalTermMonths, renewalLimit, alertDays, terminationNoticeDays, rebateTerms, noCommittedValue, spendReviewed, valueBasis, collaborationModel, collaborationModelManual, complianceAnswers, riskAnswers, templateQuestionAnswers, supplierToBeSelected, supplierSelectionStatus, extensionOption, extensionDurationDefined, extensionMonths, approvalOnly, sapOutlineAgreement, scope, personalData, clauses, clauseOrder, currency = "USD", paymentTiers, pricingVolume, category, subcategory, zone, country, parentSupplier, legalEntities, businessUnit, costCenter, requiredSignatureDate, sourcingEvent, businessNeed, businessNeedManuallyEdited, businessOwnerName, businessOwnerEmail, businessOwnerReviewSelected, businessOwnerReviewCompleted, businessOwners, spendAlert, paymentTermAlert } = draft;
@@ -819,6 +828,7 @@ export function authoringErrors(draft: AuthoringDraft): string[] {
   if (!draft.category || !draft.subcategory) errors.push("Select a contract category and subcategory.");
   if (!draft.zone) errors.push("Select a zone.");
   if (!draft.start || draft.termType !== 'Perpetual' && (!draft.end || draft.end <= draft.start)) errors.push("Contract end date must be after its effective date, or choose Perpetual.");
+  if ((draft.termType === 'Automatic Renewal' || draft.termType === 'Perpetual') && !draft.legalEnabledTermOptions?.includes(draft.termType)) errors.push(`Legal must enable ${draft.termType === 'Automatic Renewal' ? 'Automatic Renewal' : 'Perpetual'} for this contract before it can be used.`);
   if (draft.extensionOption && draft.extensionDurationDefined && (!Number.isInteger(draft.extensionMonths) || (draft.extensionMonths ?? 0) < 1)) errors.push("Enter the maximum extension duration in whole months.");
   if (draft.termType === 'Automatic Renewal' && (!Number.isInteger(draft.renewalTermMonths) || (draft.renewalTermMonths ?? 0) < 1 || draft.renewalLimit !== null && draft.renewalLimit !== undefined && (!Number.isInteger(draft.renewalLimit) || draft.renewalLimit < 1))) errors.push("Enter a valid renewal period and limit.");
   if (draft.start && draft.termType !== 'Perpetual' && draft.end) {
@@ -838,6 +848,7 @@ export function authoringErrors(draft: AuthoringDraft): string[] {
   for (const name of requiredClauses) if (!draft.clauses.some(c => c.name === name && clausePlainText(c.text).trim())) errors.push(`The required ${name} clause must be included.`);
   if (draft.origin === "Supplier paper" && !draft.sourceName) errors.push("Attach the supplier's source document.");
   if (type === "SOW" && !CONTRACTS.some(c => c.id === draft.parentId && c.supplier === draft.supplier && c.type === "MSA" && ["Active", "Renewal"].includes(c.stage))) errors.push("Select an active parent MSA for this supplier.");
+  if (type === "Order Form" && !draft.parentId) errors.push("Select a parent agreement for this Order Form.");
   if (type === "Amendment" && !CONTRACTS.some(c => c.id === draft.parentId && c.supplier === draft.supplier)) errors.push("Select the agreement this amendment will change.");
   return errors;
 }

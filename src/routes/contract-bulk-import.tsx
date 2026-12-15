@@ -1,10 +1,9 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { ArrowLeft, ArrowRight, Check, CircleAlert, Copy, Download, FileSpreadsheet, FileText, RotateCw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CircleAlert, Download, ExternalLink, FileSpreadsheet, FileText, RotateCw } from 'lucide-react';
 import { HandshakeLoader } from '@/components/connect/HandshakeLoader';
 import { UploadDropzone } from '@/components/ui/upload-dropzone';
-import agentAvatar from '@/assets/ai/connect-contracts-agent-avatar.png';
-import { BULK_CONTRACT_TEMPLATE_VERSION, COPILOT_URL, CONTRACT_CREATION_AGENT_INSTRUCTIONS } from '@/data/ai-contract-creation-instructions';
+import { BULK_CONTRACT_TEMPLATE_VERSION, COPILOT_URL } from '@/data/ai-contract-creation-instructions';
 import { Button } from '@/components/ui/button';
 import { Pill, PageHeader } from '@/components/connect/primitives';
 import { useRequests } from '@/components/connect/RequestContext';
@@ -20,7 +19,7 @@ import { COMPLIANCE_QUESTIONS, RISK_MANAGEMENT_QUESTIONS } from '@/data/dag-refe
 import { SYSTEM_CLAUSE_IMPORT_FIELDS } from '@/data/system-clause-templates';
 
 export const Route = createFileRoute('/contract-bulk-import')({
-  head: pageHead('Create contract drafts with AI', 'Prepare a Connect Contracts spreadsheet with the Connect Contracts Copilot agent.'),
+  head: pageHead('Create contract drafts with AI', 'Use the instructions and master data in the latest Connect Contracts workbook with Microsoft Copilot Chat.'),
   validateSearch: (search: Record<string, unknown>): { contractId?: string } => typeof search['contractId'] === 'string' ? { contractId: search['contractId'] } : {},
   component: BulkContractImportPage,
 });
@@ -44,7 +43,6 @@ function BulkContractImportPage() {
   const [sourceDocument, setSourceDocument] = useState<File | null>(null);
   const [sourceDocumentRequested, setSourceDocumentRequested] = useState(false);
   const [aiContext, setAiContext] = useState<AiCreationContext | null>(null);
-  const [promptCopied, setPromptCopied] = useState(false);
   const hasBlockingIssues = Boolean(preview?.issues.some(issue => issue.severity !== 'warning') || (aiContext?.draft && preview && preview.drafts.length !== 1));
   const issueCount = preview?.issues.filter(issue => issue.severity !== 'warning').length ?? 0;
 
@@ -96,23 +94,8 @@ function BulkContractImportPage() {
     event.currentTarget.value = '';
     if (selected) void readFile(selected);
   }
-  function openAiAgent() {
+  function openCopilot() {
     window.open(COPILOT_URL, '_blank', 'noopener,noreferrer');
-  }
-  async function copyAgentPrompt() {
-    const documentInstruction = sourceDocument
-      ? `\n\nThe user has a source document named “${sourceDocument.name}”. Ask them to attach that document in this AI chat and extract its supported contract facts into the current Connect Contracts Excel template. Do not assume Connect can transfer the selected file automatically.`
-      : sourceDocumentRequested ? '\n\nThe user is starting from a contract document. Ask them to attach their PDF or Word file in this AI chat, then use it to fill the Connect Contracts template. Do not invent missing details.' : '';
-    try {
-      const contractInstruction = aiContext?.draft
-        ? `\n\nCURRENT CONTRACT WORKSPACE\nThis workbook is for the existing contract ${aiContext.draft.id} (“${aiContext.draft.title}”). Keep the current information in its row and fill or correct only what the user asks. Return exactly one populated contract row. Do not create a second contract. The user will upload the workbook here to update this same draft.`
-        : '';
-      await navigator.clipboard.writeText(`${CONTRACT_CREATION_AGENT_INSTRUCTIONS}${contractInstruction}${documentInstruction}`);
-      setPromptCopied(true);
-      window.setTimeout(() => setPromptCopied(false), 2200);
-    } catch {
-      setFatalError('Clipboard access is unavailable. Download the AI Instructions sheet from the template and copy the prompt from there.');
-    }
   }
 
   async function downloadCurrentTemplate() {
@@ -253,7 +236,7 @@ function BulkContractImportPage() {
 
   return <main className="mx-auto min-h-[calc(100vh-5rem)] w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
     <Button variant="ghost" size="small" onClick={() => void navigate({ to: '/repository' })} className="mb-4 -ml-2"><ArrowLeft className="size-4" />Back to Contracts</Button>
-    <PageHeader title={aiContext?.draft ? 'Continue this contract with AI' : 'Create a contract with AI'} description={aiContext?.draft ? `Add to ${aiContext.draft.id}. The file starts with the details already entered.` : 'Download a file, ask the Connect Contracts Copilot agent to fill it in, then upload it here.'} />
+    <PageHeader title={aiContext?.draft ? 'Continue this contract with AI' : 'Create a contract with AI'} description={aiContext?.draft ? `Download the current details for ${aiContext.draft.id}, ask Copilot to update the workbook, then upload it here.` : 'Download the workbook, attach it to Copilot Chat, then upload the completed file here.'} />
 
     {phase === 'choose' && <section className="mt-7 overflow-hidden rounded-xl border bg-background">
       <div className="grid lg:grid-cols-[.82fr_1.18fr]">
@@ -263,11 +246,11 @@ function BulkContractImportPage() {
           <img src={`${import.meta.env.BASE_URL}illustrations/ai-contract-creation.png`} alt="Two colleagues use AI to prepare a contract in Excel." className="mt-5 w-full max-w-[520px] flex-1 object-contain" />
         </section>
         <div className="space-y-6 p-5 sm:p-7">
-          <div><h2 className="text-lg font-semibold">Follow these 3 steps</h2><p className="mt-1 text-sm text-muted-foreground">Get the file, ask an AI helper to fill it in, then bring it back here.</p></div>
-          {sourceDocument && <div className="flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-sm"><FileText className="size-4 shrink-0 text-muted-foreground"/><span className="min-w-0 truncate">Source document selected: <strong>{sourceDocument.name}</strong></span></div>}
+          <div><h2 className="text-lg font-semibold">Follow these 3 steps</h2><p className="mt-1 text-sm text-muted-foreground">Download the workbook, use Copilot to fill it in, then bring it back here.</p></div>
+          {sourceDocument && <div className="flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-sm"><FileText className="size-4 shrink-0 text-muted-foreground"/><span className="min-w-0 truncate">Attach this document in Copilot too: <strong>{sourceDocument.name}</strong></span></div>}
           <div className="space-y-5">
-            <div className="flex items-start gap-3"><span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold">1</span><div className="min-w-0 flex-1"><h3 className="text-sm font-semibold">Get your Excel file</h3><p className="mt-0.5 text-xs text-muted-foreground">{aiContext?.draft ? 'We have already filled in the details you entered.' : 'Download the Excel file. It shows the Copilot agent what to fill in.'}</p>{!aiContext?.draft && <p className="mt-1 text-[11px] text-muted-foreground">Template version {BULK_CONTRACT_TEMPLATE_VERSION}</p>}<Button className="mt-2" size="small" variant="outline" onClick={() => aiContext?.draft ? void downloadCurrentTemplate() : undefined} asChild={aiContext?.draft ? false : true}>{aiContext?.draft ? <><Download className="size-4"/>Download filled template</> : <a href={bulkTemplateUrl} download><Download className="size-4"/>Download template</a>}</Button></div></div>
-            <div className="flex items-start gap-3"><span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold">2</span><div className="min-w-0 flex-1"><h3 className="text-sm font-semibold">Ask Copilot to help</h3><p className="mt-0.5 text-xs leading-5 text-muted-foreground">Copy the prompt, open the Connect Contracts Copilot agent, and attach the Excel file. {sourceDocumentRequested || sourceDocument ? 'If you have a contract document, attach it too.' : 'You can attach a contract document too.'}</p>{(sourceDocumentRequested || sourceDocument) && <div className="mt-2"><UploadDropzone ariaLabel="Choose the contract document for AI assistance" title={sourceDocument?.name ?? 'Choose a PDF or Word contract'} description="Attach this file to the Copilot chat yourself" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple={false} onFiles={files => { const selected = files?.[0]; if (selected) setSourceDocument(selected); }} /></div>}<div className="mt-2 flex flex-wrap gap-2"><Button type="button" size="small" variant="secondary" onClick={() => void copyAgentPrompt()}><Copy className="size-4"/>{promptCopied ? 'Prompt copied' : 'Copy the Prompt'}</Button><Button type="button" size="small" variant="tertiary" onClick={openAiAgent}><img src={agentAvatar} alt="" className="size-5 rounded-full object-cover"/>Open Copilot Agent<ArrowRight className="size-3.5"/></Button></div></div></div>
+            <div className="flex items-start gap-3"><span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold">1</span><div className="min-w-0 flex-1"><h3 className="text-sm font-semibold">Get your Excel file</h3><p className="mt-0.5 text-xs text-muted-foreground">{aiContext?.draft ? 'We have already filled in the details you entered.' : 'Download the Excel file. It includes the full instructions Copilot needs.'}</p>{!aiContext?.draft && <p className="mt-1 text-[11px] text-muted-foreground">Template version {BULK_CONTRACT_TEMPLATE_VERSION}</p>}<Button className="mt-2" size="small" variant="outline" onClick={() => aiContext?.draft ? void downloadCurrentTemplate() : undefined} asChild={aiContext?.draft ? false : true}>{aiContext?.draft ? <><Download className="size-4"/>Download filled template</> : <a href={bulkTemplateUrl} download><Download className="size-4"/>Download template</a>}</Button></div></div>
+            <div className="flex items-start gap-3"><span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold">2</span><div className="min-w-0 flex-1"><h3 className="text-sm font-semibold">Open Copilot and attach your files</h3><p className="mt-0.5 text-xs leading-5 text-muted-foreground">Open any Copilot Chat, attach the Excel file, and ask it to follow the “AI Instructions” sheet. If you have a contract document, attach it there too; Connect cannot upload files into Copilot for you.</p>{(sourceDocumentRequested || sourceDocument) && <div className="mt-2"><UploadDropzone ariaLabel="Choose the contract document for AI assistance" title={sourceDocument?.name ?? 'Choose a PDF or Word contract'} description="After opening Copilot, attach this document there too" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple={false} onFiles={files => { const selected = files?.[0]; if (selected) setSourceDocument(selected); }} /></div>}<div className="mt-2 flex flex-wrap gap-2"><Button type="button" size="small" variant="secondary" onClick={openCopilot}><ExternalLink className="size-4"/>Open Copilot<ArrowRight className="size-3.5"/></Button></div></div></div>
             <div className="flex items-start gap-3"><span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold">3</span><div className="min-w-0 flex-1"><h3 className="text-sm font-semibold">Bring the generated file back</h3><p className="mb-2 mt-0.5 text-xs text-muted-foreground">Upload the Excel file your assistant made for you.</p><UploadDropzone ariaLabel="Upload the Excel file generated by your AI assistant" title="Choose the generated .xlsx file" description="or drag and drop it here" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple={false} onFiles={files => { const selected = files?.[0]; if (selected) void readFile(selected); }} /><input ref={inputRef} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" onChange={handleFile} /></div></div>
           </div>
           {fatalError && <p role="alert" className="text-sm text-destructive">{fatalError}</p>}

@@ -24,6 +24,54 @@ type ContractLike = Pick<Contract, 'id' | 'supplier' | 'start' | 'end' | 'value'
 
 export const released = (oa: OutlineAgreement) => oa.releases.reduce((s, r) => s + r.amount, 0);
 export const consumedPct = (oa: OutlineAgreement) => oa.targetValue > 0 ? Math.round(released(oa) / oa.targetValue * 100) : 0;
+
+export type OaPaymentTermComparison = {
+  status: 'match' | 'mismatch' | 'unknown';
+  agreementDays: number | null;
+  contractDays: number | null;
+  agreementBasis: 'Net' | 'End of month' | null;
+  contractBasis: 'Net' | 'End of month' | null;
+};
+
+function paymentTermDays(value: string | undefined) {
+  if (!value?.trim()) return null;
+  const matches = [...value.matchAll(/\b(\d{1,4})\s*(?:(?:calendar\s*)?days?\b|net\b)/gi)];
+  return matches.length ? Number(matches.at(-1)?.[1]) : null;
+}
+
+function paymentTermBasis(value: string | undefined): OaPaymentTermComparison['agreementBasis'] {
+  if (!value) return null;
+  if (/\b(end of month|eom)\b/i.test(value)) return 'End of month';
+  if (/\bnet\b/i.test(value)) return 'Net';
+  return null;
+}
+
+/** Compare the final due date term and basis between an OLA and its linked contract. */
+export function compareOaPaymentTerms(
+  agreementTerms: string | undefined,
+  contractDays: number | string | undefined,
+  contractBasis?: string,
+): OaPaymentTermComparison {
+  const agreementDays = paymentTermDays(agreementTerms);
+  const parsedContractDays = typeof contractDays === 'number'
+    ? (Number.isFinite(contractDays) ? contractDays : null)
+    : contractDays?.trim() && Number.isFinite(Number(contractDays)) ? Number(contractDays) : paymentTermDays(contractDays);
+  const agreementBasis = paymentTermBasis(agreementTerms);
+  const normalizedContractBasis = /end of month|eom/i.test(contractBasis ?? '')
+    ? 'End of month'
+    : /net/i.test(contractBasis ?? '') ? 'Net' : null;
+  if (agreementDays == null || parsedContractDays == null || agreementBasis == null || normalizedContractBasis == null) {
+    return { status: 'unknown', agreementDays, contractDays: parsedContractDays, agreementBasis, contractBasis: normalizedContractBasis };
+  }
+  return {
+    status: agreementDays === parsedContractDays && agreementBasis === normalizedContractBasis ? 'match' : 'mismatch',
+    agreementDays,
+    contractDays: parsedContractDays,
+    agreementBasis,
+    contractBasis: normalizedContractBasis,
+  };
+}
+
 export function oaStatus(oa: OutlineAgreement, asOf = DEMO_AS_OF): OaStatus {
   if (oa.lifecycleStatus === 'Draft') return 'Draft';
   if (oa.syncStatus) return oa.syncStatus;

@@ -1,11 +1,16 @@
 import ExcelJS from 'exceljs';
-import { readFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const root = process.cwd();
 const templateVersion = JSON.parse(await readFile(resolve(root, 'src/data/bulk-template-version.json'), 'utf8'));
 const TEMPLATE_VERSION = templateVersion.version;
 const AI_INSTRUCTIONS_VERSION = templateVersion.aiInstructionsVersion;
+const aiInstructionsTemplate = await readFile(resolve(root, 'src/data/contract-creation-ai-instructions.md'), 'utf8');
+const fullCopilotInstructions = aiInstructionsTemplate
+  .replace(/^\uFEFF/, '')
+  .replaceAll('{{INSTRUCTIONS_VERSION}}', AI_INSTRUCTIONS_VERSION)
+  .replaceAll('{{TEMPLATE_VERSION}}', TEMPLATE_VERSION);
 const reference = JSON.parse(await readFile(resolve(root, 'src/data/dag-reference-data.json'), 'utf8'));
 const dagCategoryMapping = JSON.parse(await readFile(resolve(root, 'src/data/dag-category-mapping.json'), 'utf8'));
 const categoryPackages = reference.procurementPackages;
@@ -144,7 +149,7 @@ master.getRow(2).height = 28;
 master.getCell('A2').font = { name: 'Aptos', size: 10, italic: true, color: { argb: 'FF526260' } };
 master.getCell('A2').alignment = { vertical: 'middle', wrapText: true, indent: 1 };
 const lists = [
-  ['Contract Types', ['MSA', 'Short-term', 'SOW', 'Amendment', 'POC', 'NDA', 'DPA']],
+  ['Contract Types', ['MSA', 'Short Form', 'Order Form', 'SOW', 'Amendment', 'POC', 'NDA', 'DPA']],
   ['Document Sources', ['Buyer template', 'Supplier paper']],
   ['NDA Direction', ['One-way', 'Two-way']],
   ['Categories', categories],
@@ -209,7 +214,7 @@ const ai = workbook.addWorksheet('AI Instructions', { views: [{ state: 'frozen',
 ai.mergeCells('A1:C1'); ai.getCell('A1').value = `AI Instructions · Template v${TEMPLATE_VERSION}`; ai.getRow(1).height = 32;
 ai.getCell('A1').font = { name: 'Aptos Display', size: 18, bold: true, color: { argb: 'FF173333' } };
 ai.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF5C400' } }; ai.getCell('A1').alignment = { vertical: 'middle', indent: 1 };
-ai.mergeCells('A2:C2'); ai.getCell('A2').value = 'Use this guide with the Connect Contracts Copilot agent. Keep all three worksheets and return the completed workbook as .xlsx.';
+ai.mergeCells('A2:C2'); ai.getCell('A2').value = 'Attach this workbook to any Microsoft Copilot Chat. The complete prompt is included below; no dedicated agent or special access is required. Return the completed workbook as .xlsx.';
 ai.getCell('A2').font = { name: 'Aptos', size: 10, italic: true, color: { argb: 'FF526260' } }; ai.getCell('A2').alignment = { vertical: 'middle', wrapText: true, indent: 1 }; ai.getRow(2).height = 30;
 ai.getCell('A3').value = 'Template version'; ai.getCell('B3').value = TEMPLATE_VERSION; ai.getCell('C3').value = `AI Instructions version ${AI_INSTRUCTIONS_VERSION} · stop if the version marker is missing or does not match.`;
 for (const cell of ['A3', 'B3', 'C3']) { ai.getCell(cell).font = { name: 'Aptos', size: 10, bold: cell !== 'C3', color: { argb: cell === 'B3' ? 'FF173333' : 'FF526260' } }; ai.getCell(cell).alignment = { vertical: 'middle', wrapText: true }; }
@@ -238,6 +243,40 @@ aiRows.forEach((values, index) => {
   const row = ai.getRow(index + 5);
   values.forEach((value, columnIndex) => { const cell = row.getCell(columnIndex + 1); cell.value = value; cell.font = { name: 'Aptos', size: 10, color: { argb: 'FF19302F' }, ...(columnIndex === 0 ? { bold: true } : {}) }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: index % 2 === 0 ? 'FFFFFFFF' : 'FFF8FAF9' } }; cell.alignment = { vertical: 'top', wrapText: true }; cell.border = { bottom: { style: 'hair', color: { argb: 'FFDDE4E1' } } }; });
   row.height = values[1].length > 280 ? 88 : 58;
+});
+const fullPromptTitleRow = aiRows.length + 6;
+ai.mergeCells(`A${fullPromptTitleRow}:C${fullPromptTitleRow}`);
+ai.getCell(`A${fullPromptTitleRow}`).value = 'Complete prompt for Microsoft Copilot Chat';
+ai.getCell(`A${fullPromptTitleRow}`).font = { name: 'Aptos Display', size: 14, bold: true, color: { argb: 'FF173333' } };
+ai.getCell(`A${fullPromptTitleRow}`).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF1B8' } };
+ai.getCell(`A${fullPromptTitleRow}`).alignment = { vertical: 'middle', indent: 1 };
+ai.getRow(fullPromptTitleRow).height = 28;
+const promptHeaderRow = fullPromptTitleRow + 1;
+['Section', 'Complete prompt text'].forEach((value, index) => {
+  const cell = ai.getCell(promptHeaderRow, index + 1);
+  cell.value = value;
+  cell.font = { name: 'Aptos', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+  cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF264746' } };
+  cell.alignment = { vertical: 'middle', horizontal: index === 1 ? 'left' : 'center', wrapText: true };
+});
+ai.mergeCells(promptHeaderRow, 2, promptHeaderRow, 3);
+const promptBlocks = fullCopilotInstructions.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+promptBlocks.forEach((text, index) => {
+  const rowNumber = promptHeaderRow + 1 + index;
+  const isHeading = /^(?:[A-Z][A-Z\s]+|SOURCE DOCUMENTS|LIMITS)$/.test(text);
+  const section = /^\d+\./.test(text) ? text.match(/^\d+\./)?.[0] ?? `Prompt ${index + 1}` : isHeading ? text : `Prompt ${index + 1}`;
+  const row = ai.getRow(rowNumber);
+  const values = [section, text];
+  ai.mergeCells(rowNumber, 2, rowNumber, 3);
+  values.forEach((value, columnIndex) => {
+    const cell = row.getCell(columnIndex + 1);
+    cell.value = value;
+    cell.font = { name: 'Aptos', size: 10, color: { argb: 'FF19302F' }, ...(columnIndex === 0 ? { bold: true } : {}) };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: index % 2 === 0 ? 'FFFFFFFF' : 'FFF8FAF9' } };
+    cell.alignment = { vertical: 'top', wrapText: true };
+    cell.border = { bottom: { style: 'hair', color: { argb: 'FFDDE4E1' } } };
+  });
+  row.height = Math.min(300, Math.max(30, 22 + Math.ceil(text.length / 140) * 15));
 });
 ai.getColumn(1).width = 26; ai.getColumn(2).width = 110; ai.getColumn(3).width = 48;
 ai.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4 + aiRows.length, column: 3 } };
@@ -268,6 +307,7 @@ for (let row = 4; row <= 503; row += 1) {
 entry.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3, column: headers.length } };
 await mkdir(resolve(root, 'public/templates'), { recursive: true });
 await workbook.xlsx.writeFile(resolve(root, 'public/templates/bulk-contract-creation-template.xlsx'));
-console.log(`Created template with ${headers.length} input columns, ${categoryPairs.length} category/subcategory references, and ${aiRows.length} AI instruction topics.`);
+await writeFile(resolve(root, 'public/templates/contract-creation-ai-instructions.md'), fullCopilotInstructions, 'utf8');
+console.log(`Created template v${TEMPLATE_VERSION} with ${headers.length} input columns, ${categoryPairs.length} category/subcategory references, ${aiRows.length} AI reference topics, and ${promptBlocks.length} complete prompt blocks.`);
 
 

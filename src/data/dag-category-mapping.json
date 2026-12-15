@@ -880,21 +880,6 @@
     "dagType": "Procurement"
   },
   {
-    "category": "Secondary Packaging",
-    "subcategory": "RETURNABLE PALLETS",
-    "dagType": "Procurement"
-  },
-  {
-    "category": "Secondary Packaging",
-    "subcategory": "RETURNABLE KEGS, SPEARS",
-    "dagType": "Procurement"
-  },
-  {
-    "category": "Secondary Packaging",
-    "subcategory": "RETURNABLE CRATES",
-    "dagType": "Procurement"
-  },
-  {
     "category": "Packaging Materials",
     "subcategory": "Steel closures bought from own production plant",
     "dagType": "Procurement"
@@ -1287,16 +1272,6 @@
   {
     "category": "Raw materials",
     "subcategory": "Adjuncts - Barley",
-    "dagType": "Procurement"
-  },
-  {
-    "category": "SD Kit",
-    "subcategory": "Soft Drink Kit bought from own production plant",
-    "dagType": "Procurement"
-  },
-  {
-    "category": "SD Kit",
-    "subcategory": "Soft Drink Kit bought from 3rd Parties",
     "dagType": "Procurement"
   },
   {

@@ -22,10 +22,10 @@ describe("Legal template workbook export", () => {
     await workbook.xlsx.load(data);
 
     const templates = workbook.getWorksheet("Templates");
-    expect(templates?.getCell("J1").text).toBe(legalTemplateWorkbookVersion);
+    expect(templates?.getCell("N1").text).toBe(legalTemplateWorkbookVersion);
     expect(templates?.getRow(3).values).toEqual(expect.arrayContaining(["Clause IDs"]));
     expect(templates?.getRow(3).values).toEqual(expect.arrayContaining(["Buyer Legal Entities"]));
-    expect(templates?.getColumn(9).values).toEqual(expect.arrayContaining([expect.stringMatching(/^CL-/)]));
+    expect(templates?.getColumn(12).values).toEqual(expect.arrayContaining([expect.stringMatching(/^CL-/)]));
     expect(templates?.getColumn(3).values).toContain("Answer type");
     expect(templates?.getColumn(4).values).toContain("Options");
     expect(templates?.getColumn(5).values).toContain("Clause wording");
@@ -41,5 +41,13 @@ describe("Legal template workbook export", () => {
     const exportedCategories = Array.from({ length: categoryRows.length }, (_, index) => [1, 2, 3].map(column => masterData?.getCell(index + 2, column).text ?? ""));
     expect(exportedCategories).toEqual(categoryRows);
     expect(workbook.getWorksheet("AI Instructions")?.getColumn(2).values.join(" ")).toContain("current Contract Creation category selector");
+
+    const instructions = workbook.getWorksheet("AI Instructions");
+    const instructionsText = instructions?.getColumn(2).values.join(" ") ?? "";
+    expect(legalTemplateWorkbookVersion).toBe("2.4.0");
+    expect(instructionsText).toContain("Attach this latest workbook to any Microsoft Copilot Chat");
+    expect(instructionsText).toContain("This Copilot Chat workflow supports workbook version **2.4.0**");
+    expect(instructionsText).toContain("Use Microsoft Copilot Chat; no published or dedicated agent is required.");
+    expect(instructions?.getColumn(1).values).toContain("Copilot Chat prompt, version 2.4.0");
   });
 });

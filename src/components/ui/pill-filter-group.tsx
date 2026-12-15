@@ -14,6 +14,7 @@ export type PillFilterOption<T extends string> = {
   description?: React.ReactNode | undefined;
   tooltip?: React.ReactNode | undefined;
   disabled?: boolean | undefined;
+  action?: React.ReactNode | undefined;
 };
 
 export type PillFilterGroupProps<T extends string> = {
@@ -83,12 +84,10 @@ export function PillFilterGroup<T extends string>({
               {option.description && <Info aria-hidden="true" className="size-3.5 shrink-0 text-current opacity-80" />}
             </ToggleGroupItem>
           );
-          if (!helperText) return item;
+          if (!helperText && !option.action) return item;
 
-          // Put TooltipTrigger on a wrapper so Radix tooltip state never replaces
-          // ToggleGroupItem's `data-state` used by selected styling.
-          return (
-            <Tooltip key={option.value}>
+          const control = helperText ? (
+            <Tooltip>
               <TooltipTrigger asChild>
                 <span className="inline-flex rounded-full" tabIndex={option.disabled ? 0 : undefined}>
                   {item}
@@ -96,6 +95,14 @@ export function PillFilterGroup<T extends string>({
               </TooltipTrigger>
               <TooltipContent id={`${groupId}-option-${index}-help`} side="top" className="max-w-72 text-xs leading-relaxed">{helperText}</TooltipContent>
             </Tooltip>
+          ) : item;
+
+          if (option.action) return <div key={option.value} className="inline-flex items-center gap-1.5">{control}{option.action}</div>;
+
+          // Put TooltipTrigger on a wrapper so Radix tooltip state never replaces
+          // ToggleGroupItem's `data-state` used by selected styling.
+          return (
+            <React.Fragment key={option.value}>{control}</React.Fragment>
           );
         })}
       </ToggleGroup>

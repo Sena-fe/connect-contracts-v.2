@@ -51,6 +51,9 @@ export type PublishedLegalTemplate = {
   zones: string[];
   collaborationModels?: string[];
   buyerLegalEntities?: string[];
+  agreementCoverages?: Array<"Framework" | "Direct Buying">;
+  minimumSpendUsd?: number;
+  maximumSpendUsd?: number;
   questions: ExtraQuestion[];
   clauses: TemplateClauseRule[];
 };
@@ -78,7 +81,7 @@ const msaQuestions: ExtraQuestion[] = [{
   }];
 
 function canonicalContractType(type: string) {
-  if (type.toLowerCase().replace(/[\s-]/g, "") === "shortterm") return "Short-term";
+  if (["shortterm", "shortform"].includes(type.toLowerCase().replace(/[\s-]/g, ""))) return "Short Form";
   return type;
 }
 
@@ -99,6 +102,7 @@ function defaultLegalTemplate(type: string): PublishedLegalTemplate {
     zones: [],
     collaborationModels: [],
     buyerLegalEntities: [],
+    agreementCoverages: [],
     questions: type === "MSA" ? msaQuestions : [],
     clauses,
   };
@@ -113,6 +117,7 @@ const emptyTemplate = (): PublishedLegalTemplate => ({
   zones: [],
   collaborationModels: [],
   buyerLegalEntities: [],
+  agreementCoverages: [],
   questions: [],
   clauses: [],
 });
@@ -138,9 +143,10 @@ export function readLegalTemplates(type: string): PublishedLegalTemplate[] {
       clauses: template.clauses ?? [],
     }));
     if (!templates.length) return [fallback];
-    const hasGlobal = templates.some(template => !template.categories.length && !template.zones.length && !template.collaborationModels?.length && !template.buyerLegalEntities?.length);
+    const isGlobal = (template: PublishedLegalTemplate) => !template.categories.length && !template.zones.length && !template.collaborationModels?.length && !template.buyerLegalEntities?.length && !template.agreementCoverages?.length && template.minimumSpendUsd == null && template.maximumSpendUsd == null;
+    const hasGlobal = templates.some(isGlobal);
     if (!hasGlobal) return [fallback, ...templates];
-    const global = templates.find(template => !template.categories.length && !template.zones.length && !template.collaborationModels?.length && !template.buyerLegalEntities?.length)!;
+    const global = templates.find(isGlobal)!;
     if (!global.clauses.length && global.version <= fallback.version) {
       return templates.map(template => template === global ? { ...template, clauses: fallback.clauses } : template);
     }
@@ -180,28 +186,35 @@ const categoryScopeScore = (value: string, family: string, category: string, sub
   return 0;
 };
 
-function scopeScore(template: PublishedLegalTemplate, family: string, category: string, subcategory: string, zone: string, country: string, model: string, buyerLegalEntities: string[]) {
+export type AgreementCoverage = "Framework" | "Direct Buying";
+
+function scopeScore(template: PublishedLegalTemplate, family: string, category: string, subcategory: string, zone: string, country: string, model: string, buyerLegalEntities: string[], spendUsd?: number, agreementCoverage?: AgreementCoverage) {
   const categoryScores = template.categories.map(value => categoryScopeScore(value, family, category, subcategory));
   if (template.categories.length && categoryScores.every(score => score === 0)) return -1;
   const zoneScores = template.zones.map(value => value === "group:GLOBAL" || value === `group:${zone}` ? 1 : value === `item:${zone}:${country}` ? 2 : 0);
   if (template.zones.length && zoneScores.every(score => score === 0)) return -1;
   if (template.collaborationModels?.length && !template.collaborationModels.some(value => value.toLocaleLowerCase() === model.toLocaleLowerCase())) return -1;
   if (template.buyerLegalEntities?.length && !template.buyerLegalEntities.some(value => buyerLegalEntities.some(entity => entity.toLocaleLowerCase() === value.toLocaleLowerCase()))) return -1;
-  return Math.max(0, ...categoryScores) * 10 + (template.buyerLegalEntities?.length ? 4 : 0) + Math.max(0, ...zoneScores) * 2 + (template.collaborationModels?.length ? 1 : 0);
+  if (template.agreementCoverages?.length && (!agreementCoverage || !template.agreementCoverages.includes(agreementCoverage))) return -1;
+  if ((template.minimumSpendUsd != null || template.maximumSpendUsd != null) && spendUsd == null) return -1;
+  if (template.minimumSpendUsd != null && (spendUsd ?? -1) < template.minimumSpendUsd) return -1;
+  if (template.maximumSpendUsd != null && (spendUsd ?? Number.POSITIVE_INFINITY) > template.maximumSpendUsd) return -1;
+  return Math.max(0, ...categoryScores) * 10 + (template.buyerLegalEntities?.length ? 4 : 0) + Math.max(0, ...zoneScores) * 2 + (template.collaborationModels?.length ? 1 : 0) + (template.agreementCoverages?.length ? 3 : 0) + (template.minimumSpendUsd != null || template.maximumSpendUsd != null ? 6 : 0);
 }
 
-export function legalTemplateAppliesTo(template: PublishedLegalTemplate, category = "", subcategory = "", zone = "", country = "", model = "", buyerLegalEntities: string[] = []) {
+export function legalTemplateAppliesTo(template: PublishedLegalTemplate, category = "", subcategory = "", zone = "", country = "", model = "", buyerLegalEntities: string[] = [], spendUsd?: number, agreementCoverage?: AgreementCoverage) {
   const family = PROCUREMENT_CATEGORY_PACKAGES.find(item => item.package === category)?.family ?? "";
-  return scopeScore(template, family, category, subcategory, zone, country, model, buyerLegalEntities) >= 0;
+  return scopeScore(template, family, category, subcategory, zone, country, model, buyerLegalEntities, spendUsd, agreementCoverage) >= 0;
 }
 
-export function readLegalTemplate(type: string, category = "", subcategory = "", zone = "", country = "", model = "", buyerLegalEntities: string[] = []): PublishedLegalTemplate {
+export function readLegalTemplate(type: string, category = "", subcategory = "", zone = "", country = "", model = "", buyerLegalEntities: string[] = [], spendUsd?: number, agreementCoverage?: AgreementCoverage): PublishedLegalTemplate {
   const templates = readLegalTemplates(type);
-  if (!category && !zone && !model && !buyerLegalEntities.length) return templates.find(template => !template.categories.length && !template.zones.length && !template.collaborationModels?.length && !template.buyerLegalEntities?.length) ?? templates[0]!;
+  const isGlobal = (template: PublishedLegalTemplate) => !template.categories.length && !template.zones.length && !template.collaborationModels?.length && !template.buyerLegalEntities?.length && !template.agreementCoverages?.length && template.minimumSpendUsd == null && template.maximumSpendUsd == null;
+  if (!category && !zone && !model && !buyerLegalEntities.length && !spendUsd && !agreementCoverage) return templates.find(isGlobal) ?? templates[0]!;
   const family = PROCUREMENT_CATEGORY_PACKAGES.find(item => item.package === category)?.family ?? "";
-  const matches = templates.map(template => ({ template, score: scopeScore(template, family, category, subcategory, zone, country, model, buyerLegalEntities) }))
+  const matches = templates.map(template => ({ template, score: scopeScore(template, family, category, subcategory, zone, country, model, buyerLegalEntities, spendUsd, agreementCoverage) }))
     .filter(item => item.score >= 0).sort((left, right) => left.score - right.score);
-  if (!matches.length) return templates.find(template => !template.categories.length && !template.zones.length && !template.collaborationModels?.length && !template.buyerLegalEntities?.length) ?? (type === "MSA" ? DEFAULT_LEGAL_TEMPLATE : emptyTemplate());
+  if (!matches.length) return templates.find(isGlobal) ?? (type === "MSA" ? DEFAULT_LEGAL_TEMPLATE : emptyTemplate());
   const questions = new Map<string, ExtraQuestion>();
   const clauses = new Map<string, TemplateClauseRule>();
   for (const { template } of matches) {
@@ -212,14 +225,14 @@ export function readLegalTemplate(type: string, category = "", subcategory = "",
   return { ...specific, version: Math.max(...matches.map(item => item.template.version)), configured: matches.some(item => item.template.configured), questions: [...questions.values()], clauses: [...clauses.values()] };
 }
 
-export function findLegalTemplate(type: string, categories: string[], zones: string[], collaborationModels: string[] = [], buyerLegalEntities: string[] = []): PublishedLegalTemplate | undefined {
-  return readLegalTemplates(type).find(template => [...template.categories].sort().join("|") === [...categories].sort().join("|") && [...template.zones].sort().join("|") === [...zones].sort().join("|") && [...(template.collaborationModels ?? [])].sort().join("|") === [...collaborationModels].sort().join("|") && [...(template.buyerLegalEntities ?? [])].sort().join("|") === [...buyerLegalEntities].sort().join("|"));
+export function findLegalTemplate(type: string, categories: string[], zones: string[], collaborationModels: string[] = [], buyerLegalEntities: string[] = [], agreementCoverages: AgreementCoverage[] = [], minimumSpendUsd?: number, maximumSpendUsd?: number): PublishedLegalTemplate | undefined {
+  return readLegalTemplates(type).find(template => [...template.categories].sort().join("|") === [...categories].sort().join("|") && [...template.zones].sort().join("|") === [...zones].sort().join("|") && [...(template.collaborationModels ?? [])].sort().join("|") === [...collaborationModels].sort().join("|") && [...(template.buyerLegalEntities ?? [])].sort().join("|") === [...buyerLegalEntities].sort().join("|") && [...(template.agreementCoverages ?? [])].sort().join("|") === [...agreementCoverages].sort().join("|") && template.minimumSpendUsd === minimumSpendUsd && template.maximumSpendUsd === maximumSpendUsd);
 }
 
 export function publishLegalTemplate(type: string, template: PublishedLegalTemplate) {
   if (typeof window === "undefined") return;
   const templates = readLegalTemplates(type);
-  const index = templates.findIndex(item => [...item.categories].sort().join("|") === [...template.categories].sort().join("|") && [...item.zones].sort().join("|") === [...template.zones].sort().join("|") && [...(item.collaborationModels ?? [])].sort().join("|") === [...(template.collaborationModels ?? [])].sort().join("|") && [...(item.buyerLegalEntities ?? [])].sort().join("|") === [...(template.buyerLegalEntities ?? [])].sort().join("|"));
+  const index = templates.findIndex(item => [...item.categories].sort().join("|") === [...template.categories].sort().join("|") && [...item.zones].sort().join("|") === [...template.zones].sort().join("|") && [...(item.collaborationModels ?? [])].sort().join("|") === [...(template.collaborationModels ?? [])].sort().join("|") && [...(item.buyerLegalEntities ?? [])].sort().join("|") === [...(template.buyerLegalEntities ?? [])].sort().join("|") && [...(item.agreementCoverages ?? [])].sort().join("|") === [...(template.agreementCoverages ?? [])].sort().join("|") && item.minimumSpendUsd === template.minimumSpendUsd && item.maximumSpendUsd === template.maximumSpendUsd);
   const next = [...templates];
   if (index < 0) next.push(template);
   else next[index] = template;
