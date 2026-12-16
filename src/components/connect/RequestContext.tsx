@@ -12,6 +12,7 @@ import { normalizeDagSpendToUsd, resolveDagApprovalRoles } from '@/data/dag-refe
 import { closeContractRecord, closeOutState, isClosedContract } from '@/lib/close-out';
 import { obligationsFromExecution } from '@/lib/execution-obligations';
 import { projectObligations } from '@/lib/obligation-lifecycle';
+import { buildDemoLifecycleTracking, emptyLifecycleTracking, recordLifecycleStageCompletion as completeLifecycleStage, recordLifecycleStageStart as startLifecycleStage, type ContractLifecycleStage, type ContractLifecycleTracking, type LifecycleProgressState } from '@/lib/contract-lifecycle';
 import { initialSpendTasks, spendTasksForSession, requestForSpendTask, spendNotification, type SpendTask } from '@/lib/spend-risk';
 import { type IntelligenceAction, type IntelligenceSnapshot, type SupplierRelationship } from "@/data/contracts";
 import { DEMO_PRICE_SHEETS, decideEdition, type PriceSheetRecord, type PriceSheetEdition } from '@/lib/price-sheets';
@@ -77,6 +78,18 @@ function contractDraftForDemo(contract: (typeof CONTRACTS)[number], demoTask: No
   const base=newAuthoringDraft(contract.id);
   return {...base,title:contract.title,templateId:TEMPLATES.find(item=>item.type===contract.type)?.id??base.templateId,supplier:contract.supplier,entity:contract.legalEntity,legalEntities:[contract.legalEntity],value:String(contract.value),start:contract.start,end:contract.end,law:contract.law,paymentDays:String(contract.paymentTerms),personalData:contract.gdpr,category:contract.category,subcategory:contract.subcategory,zone:base.zone??'',country:base.country??'',businessUnit:contract.businessUnit,costCenter:contract.costCenter,origin:contract.documentOrigin==='Supplier paper'?'Supplier paper':'Buyer template',status:contract.stage==='Negotiation'?'Negotiation':'Draft',clauses:draftTemplateClauses(contract.type),demoTask,activity:[`Workflow demo · ${demoTask}`]};
 }
+function lifecycleProgressForStage(stage: string): LifecycleProgressState {
+  if (stage === 'Authoring' || stage === 'Request') return 'Drafting';
+  if (stage === 'Negotiation') return 'Redlining';
+  if (stage === 'Approval') return 'DAG';
+  if (stage === 'Signature') return 'Signing';
+  return 'Completed';
+}
+function lifecycleProgressForDraft(draft: AuthoringDraft): LifecycleProgressState {
+  if (draft.demoTask === 'approvals') return 'DAG';
+  if (draft.demoTask === 'review' || draft.status === 'Negotiation') return 'Redlining';
+  return 'Drafting';
+}
 function demoDocument(id:string,name:string,category:NonNullable<AuthoringDraft['supportingDocuments']>[number]['category']) {
   return {id,name,category,type:'application/pdf',size:384000};
 }
@@ -127,6 +140,9 @@ const RequestContext = createContext<{
   startSpendRequest: (taskId: string) => string | undefined;
   saveRequest: (request: DemoRequest) => void;
   drafts: AuthoringDraft[];
+  lifecycleTracking: Record<string, ContractLifecycleTracking>;
+  recordLifecycleStageStart: (contractId: string, stage: ContractLifecycleStage, occurredAt?: string, actor?: string) => void;
+  recordLifecycleStageCompletion: (contractId: string, stage: ContractLifecycleStage, occurredAt?: string, actor?: string) => void;
   saveDraft: (draft: AuthoringDraft) => void;
   discardDraft: (id: string) => void;
   permanentlyDeleteArchivedDraft: (id: string) => boolean;
@@ -216,6 +232,7 @@ export function RequestProvider({ children }: { children: ReactNode }) {
       const shared = readSupplierReviewDemoSessions().filter(item => item.id !== session.id);
       window.localStorage.setItem(SUPPLIER_REVIEW_DEMO_KEY, JSON.stringify([...shared, session]));
     }
+    if (session.supplierReview) recordLifecycleStageStart(session.id, 'Redlining');
   };
   useEffect(() => {
     const stored = readSupplierReviewDemoSessions();
@@ -263,6 +280,24 @@ export function RequestProvider({ children }: { children: ReactNode }) {
     const imported = readBulkImportedDrafts();
     return [...imported, ...DEMO_WORKFLOW_DRAFTS.filter(draft => !imported.some(item => item.id === draft.id))];
   });
+  const [lifecycleTracking, setLifecycleTracking] = useState<Record<string, ContractLifecycleTracking>>(() => {
+    const seededContracts = CONTRACTS.map(contract => ({ id: contract.id, progress: lifecycleProgressForStage(contract.stage) }));
+    const seededDrafts = DEMO_WORKFLOW_DRAFTS.map(draft => ({ id: draft.id, progress: lifecycleProgressForDraft(draft) }));
+    const seeded = Object.fromEntries([...seededContracts, ...seededDrafts].map(item => [item.id, buildDemoLifecycleTracking(item.id, item.progress, `${DEMO_AS_OF}T12:00:00.000Z`)]));
+    return seeded;
+  });
+  const updateLifecycleTracking = (contractId: string, stage: ContractLifecycleStage, action: 'started' | 'completed', occurredAt = new Date().toISOString(), actor?: string) => {
+    setLifecycleTracking(current => {
+      const existing = current[contractId] ?? emptyLifecycleTracking(contractId, occurredAt);
+      const updated = action === 'started'
+        ? startLifecycleStage(existing, stage, occurredAt, 'system', actor)
+        : completeLifecycleStage(existing, stage, occurredAt, 'system', actor);
+      const next = { ...current, [contractId]: updated };
+      return next;
+    });
+  };
+  const recordLifecycleStageStart = (contractId: string, stage: ContractLifecycleStage, occurredAt?: string, actor?: string) => updateLifecycleTracking(contractId, stage, 'started', occurredAt, actor);
+  const recordLifecycleStageCompletion = (contractId: string, stage: ContractLifecycleStage, occurredAt?: string, actor?: string) => updateLifecycleTracking(contractId, stage, 'completed', occurredAt, actor);
   const [approvalOverrides, setApprovalOverrides] = useState<ApprovalRecord[]>([approvalEvent(DEMO_WORKFLOW_APPROVAL,DEMO_WORKFLOW_APPROVAL.owner,'Contract request submitted for early DAG approvals','The final contract will follow after supplier review.'),approvalEvent(DAG_AND_REVIEW_DEMO_APPROVAL,DAG_AND_REVIEW_DEMO_APPROVAL.owner,'DAG started · supplier and rule-selected reviews active',`${demoDagReviewers.filter(reviewer=>reviewer.status==='Pending').length} rule-selected approvals are pending.`)]);
   const submitNegotiation = (id: string, sessionOverride?: NegotiationSession) => {
     const session = sessionOverride ?? negotiations.find(s => s.id === id);
@@ -343,7 +378,10 @@ export function RequestProvider({ children }: { children: ReactNode }) {
   const importContract = (draft: AuthoringDraft, packet: SignaturePacket) => { saveDraft(draft); saveSignaturePacket(packet, draft.end, draft.start); };
   const saveSignaturePacket = (packet: SignaturePacket, knownEnd?: string, knownStart?: string) => {
     setSignatureOverrides((current) => [packet, ...current.filter((s) => s.id !== packet.id)]);
+    if (packet.status === 'Ready to send') recordLifecycleStageStart(packet.contractId, 'Sign');
     if (packet.status === "Executed") {
+      recordLifecycleStageCompletion(packet.contractId, 'Sign');
+      recordLifecycleStageStart(packet.contractId, 'SAP setup');
       const source = drafts.find((d) => d.id === packet.contractId) ?? CONTRACTS.find((c) => c.id === packet.contractId);
       const end = knownEnd || source?.end || "";
       const start = knownStart || source?.start || "";
@@ -352,6 +390,7 @@ export function RequestProvider({ children }: { children: ReactNode }) {
   };
   const saveApproval = (record: ApprovalRecord) => {
     setApprovalOverrides((current) => [record, ...current.filter((a) => a.id !== record.id)]);
+    recordLifecycleStageStart(record.id, 'DAG');
     if (record.source === "Negotiation")
       setNegotiations((current) =>
         current.map((s) => {
@@ -397,6 +436,8 @@ export function RequestProvider({ children }: { children: ReactNode }) {
       if (draft.bulkImportBatchId || current.some(item => item.id === draft.id && item.bulkImportBatchId)) writeBulkImportedDrafts(next);
       return next;
     });
+    if (!lifecycleTracking[draft.id]) recordLifecycleStageStart(draft.id, 'Draft');
+    if (draft.status === 'Negotiation') recordLifecycleStageStart(draft.id, 'Redlining');
     setPriceSheets(current => current.some(s => s.contractId === draft.id) ? current : [...current, {
       id: `PS-${draft.id}`, contractId: draft.id, title: `${draft.title} · Price sheet`,
       applicability: `Materials and services under ${draft.id}`, dueDate: draft.end,
@@ -511,6 +552,9 @@ export function RequestProvider({ children }: { children: ReactNode }) {
         startSpendRequest,
         saveRequest,
         drafts,
+        lifecycleTracking,
+        recordLifecycleStageStart,
+        recordLifecycleStageCompletion,
         saveDraft,
         discardDraft,
         permanentlyDeleteArchivedDraft,
