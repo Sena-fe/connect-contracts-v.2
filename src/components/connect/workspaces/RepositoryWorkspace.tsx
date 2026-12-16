@@ -179,7 +179,7 @@ function workflowStatusFor(row: Pick<RepositoryRow, "stage" | "end"> & { archive
 function progressTags(status: WorkflowStatus, draft?: AuthoringDraft): string[] {
   if (status === "Redlining") return ["Redlining"];
   if (status === "On Draft") return [draft?.status === "Negotiation" ? "Redlining" : "Drafting"];
-  if (status === "On DAG") return ["Redlining", "In DAG"];
+  if (status === "On DAG") return ["In DAG"];
   if (status === "On Signature") return ["Redlining", "In Signature"];
   return [status];
 }
