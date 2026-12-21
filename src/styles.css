@@ -306,3 +306,45 @@
 .date-input-native::-webkit-calendar-picker-indicator {
   display: none;
 }
+@keyframes obligation-done-strike {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes obligation-done-check {
+  0% { transform: scale(.65); opacity: 0; }
+  65% { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.obligation-done-strike {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  background: currentColor;
+  transform-origin: left center;
+  animation: obligation-done-strike 420ms cubic-bezier(.2,.8,.2,1) both;
+  pointer-events: none;
+}
+
+.obligation-done-check {
+  transform-origin: center;
+  animation: obligation-done-check 480ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+.obligation-target-highlight {
+  animation: obligation-target-highlight 2.4s ease-out both;
+}
+
+@keyframes obligation-target-highlight {
+  0%, 55% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 45%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .obligation-done-strike,
+  .obligation-done-check,
+  .obligation-target-highlight { animation-duration: 1ms; }
+}

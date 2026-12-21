@@ -22,7 +22,7 @@ const input = "h-9 rounded-sm";
 const copilotChatUrl = "https://copilot.cloud.microsoft/";
 const contractTypes = [...new Set(TEMPLATES.map((template) => template.type))];
 const questionTypes = ["Yes / no", "Multiple choice", "Checkboxes", "Dropdown"] as const;
-const agreementCoverageOptions = ["Framework", "Direct Buying"] as const;
+const agreementCoverageOptions: Array<"Framework" | "Direct Buying"> = ["Framework", "Direct Buying"];
 
 const treeLeaves = (items: TreeSelectItem[], path: string[] = []): { id: string; path: string[] }[] => items.flatMap((item) => item.children?.length ? treeLeaves(item.children, [...path, item.label]) : [{ id: item.id, path: [...path, item.label] }]);
 
@@ -337,9 +337,11 @@ export function TemplateWorkspace() {
         const models = split(row["collaboration models"] ?? "");
         const unknownModel = models.find(model => !COLLABORATION_MODELS.some(current => current.toLowerCase() === model.toLowerCase()));
         if (unknownModel) throw new Error(`Unknown Collaboration Model "${unknownModel}". Use a current value from Contract Creation.`);
-        const agreementCoverages = split(row["agreement coverage"] ?? "").map(value => agreementCoverageOptions.find(current => current.toLowerCase() === value.toLowerCase()) ?? value);
-        const unknownCoverage = agreementCoverages.find(value => !agreementCoverageOptions.includes(value as typeof agreementCoverageOptions[number]));
-        if (unknownCoverage) throw new Error(`Unknown Agreement coverage "${unknownCoverage}". Use Framework or Direct Buying.`);
+        const agreementCoverages = split(row["agreement coverage"] ?? "").map(value => {
+          const match = agreementCoverageOptions.find(current => current.toLowerCase() === value.toLowerCase());
+          if (!match) throw new Error(`Unknown Agreement coverage "${value}". Use Framework or Direct Buying.`);
+          return match;
+        });
         if (new Set(agreementCoverages).size !== agreementCoverages.length) throw new Error(`Template ${templateId} repeats an Agreement coverage value.`);
         const parseSpendBound = (value: string | undefined, field: string) => {
           const raw = value?.trim() ?? "";

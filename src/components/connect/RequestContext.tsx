@@ -4,9 +4,9 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { clausesQuery, persistClause } from "@/lib/clauses-db";
-import { applyContractChange, type ContractChange } from '@/lib/contract-changes';
+import { applyContractChange, changeTerms, type ChangeTerms, type ContractChange } from '@/lib/contract-changes';
 import { activateRenewal as applyRenewal, renewalState } from '@/lib/renewal-workspace';
-import { repositoryRows, CONTRACTS, TEMPLATES, DEMO_AS_OF, voidSignaturePacket, withdrawRepositoryWorkflow, requestWithdrawalReview, newRepositoryState, newAuthoringDraft, draftTemplateClauses, activateCurrentApprovalStage } from '@/data/contracts';
+import { repositoryRows, CONTRACTS, TEMPLATES, DEMO_AS_OF, voidSignaturePacket, withdrawRepositoryWorkflow, requestWithdrawalReview, newRepositoryState, newAuthoringDraft, draftTemplateClauses, activateCurrentApprovalStage, nextObligation } from '@/data/contracts';
 import type { PriceAdjustment } from '@/lib/lifecycle-gaps';
 import { normalizeDagSpendToUsd, resolveDagApprovalRoles } from '@/data/dag-reference-data';
 import { closeContractRecord, closeOutState, isClosedContract } from '@/lib/close-out';
@@ -16,7 +16,7 @@ import { buildDemoLifecycleTracking, emptyLifecycleTracking, recordLifecycleStag
 import { initialSpendTasks, spendTasksForSession, requestForSpendTask, spendNotification, type SpendTask } from '@/lib/spend-risk';
 import { type IntelligenceAction, type IntelligenceSnapshot, type SupplierRelationship } from "@/data/contracts";
 import { DEMO_PRICE_SHEETS, decideEdition, type PriceSheetRecord, type PriceSheetEdition } from '@/lib/price-sheets';
-import { DEMO_OUTLINE_AGREEMENTS, oaNotifications, type OutlineAgreement } from '@/lib/outline-agreements';
+import { DEMO_OUTLINE_AGREEMENTS, oaNotifications, type OlaAmendmentUpdate, type OutlineAgreement } from '@/lib/outline-agreements';
 import {
   DEMO_NOTIFICATIONS,
   NOTIFICATION_KINDS,
@@ -125,6 +125,8 @@ const RequestContext = createContext<{
   priceSheets: PriceSheetRecord[];
   outlineAgreements: OutlineAgreement[];
   saveOutlineAgreement: (oa: OutlineAgreement) => void;
+  applyOlaAmendmentTerms: (amendmentId: string) => boolean;
+  applyOlaAmendmentUpdate: (oaId: string, amendmentId: string, spendAllocation: number) => boolean;
   savePriceSheet: (sheet: PriceSheetRecord) => void;
   supplierRelationships: SupplierRelationship[];
   saveSupplierRelationship: (record: SupplierRelationship) => void;
@@ -174,6 +176,7 @@ const RequestContext = createContext<{
   activateContractChange: (change: ContractChange) => boolean;
   obligations: ObligationRecord[];
   saveTrackedObligation: (record: ObligationRecord) => void;
+  deleteTrackedObligation: (id: string) => void;
   notifications: NotificationRecord[];
   saveNotification: (record: NotificationRecord) => void;
   markAllNotificationsRead: () => void;
@@ -187,6 +190,54 @@ export function RequestProvider({ children }: { children: ReactNode }) {
   const [priceSheets, setPriceSheets] = useState(DEMO_PRICE_SHEETS);
   const [outlineAgreements, setOutlineAgreements] = useState<OutlineAgreement[]>(DEMO_OUTLINE_AGREEMENTS);
   const saveOutlineAgreement = (oa: OutlineAgreement) => setOutlineAgreements(cur => cur.some(a => a.id === oa.id) ? cur.map(a => a.id === oa.id ? oa : a) : [oa, ...cur]);
+  const applyOlaAmendmentUpdate = (oaId: string, amendmentId: string, spendAllocation: number) => {
+    const oa = outlineAgreements.find(item => item.id === oaId);
+    const update = oa?.amendmentUpdates?.find(item => item.amendmentId === amendmentId && item.status === 'Pending');
+    if (!oa || !update || !update.termsApplied || !Number.isFinite(spendAllocation)) return false;
+    const alreadyAllocated = outlineAgreements.flatMap(item => item.amendmentUpdates ?? []).filter(item => item.amendmentId === amendmentId && item.status === 'Applied').reduce((sum, item) => sum + (item.spendAllocation ?? 0), 0);
+    const proposedTotal = alreadyAllocated + spendAllocation;
+    if (Math.sign(spendAllocation) !== 0 && Math.sign(spendAllocation) !== Math.sign(update.spendDelta) || Math.abs(proposedTotal) > Math.abs(update.spendDelta) + 0.005 || oa.targetValue + spendAllocation < 0) return false;
+    const nextUpdate = { ...update, status: 'Applied' as const, spendAllocation };
+    const next: OutlineAgreement = {
+      ...oa,
+      targetValue: oa.targetValue + spendAllocation,
+      amendmentUpdates: (oa.amendmentUpdates ?? []).map(item => item.amendmentId === amendmentId ? nextUpdate : item),
+      syncStatus: 'Pending SAP',
+      history: [{ at: update.signedAt, by: 'Contract amendment', text: `${amendmentId} spend allocation confirmed${spendAllocation ? ` · ${spendAllocation > 0 ? '+' : ''}${fmtMoney(spendAllocation)} allocated` : ' · no spend change allocated'}` }, ...oa.history],
+    };
+    saveOutlineAgreement(next);
+    return true;
+  };
+  const applyOlaAmendmentTerms = (amendmentId: string) => {
+    const pending = outlineAgreements.flatMap(agreement => agreement.amendmentUpdates ?? []).find(update => update.amendmentId === amendmentId && update.status === 'Pending' && !update.termsApplied);
+    if (!pending) return false;
+    setOutlineAgreements(current => current.map(agreement => {
+      if (agreement.contractId !== pending.parentContractId) return agreement;
+      const matching = agreement.amendmentUpdates?.find(update => update.amendmentId === amendmentId);
+      if (!matching || matching.status !== 'Pending') return agreement;
+      return {
+        ...agreement,
+        start: pending.start,
+        end: pending.end,
+        paymentTerms: pending.paymentTerms,
+        paymentRunFrequency: pending.paymentRunFrequency,
+        syncStatus: 'Pending SAP',
+        amendmentUpdates: (agreement.amendmentUpdates ?? []).map(update => update.amendmentId !== amendmentId ? update : { ...update, termsApplied: true, ...(Math.abs(update.spendDelta) < 0.005 ? { status: 'Applied' as const, spendAllocation: 0 } : {}) }),
+        history: [{ at: pending.signedAt, by: 'Contract amendment', text: `${amendmentId} dates and payment terms applied to all linked OLAs` }, ...agreement.history],
+      };
+    }));
+    return true;
+  };
+  const queueOlaAmendmentUpdates = (amendmentId: string, parentContractId: string, signedAt: string, before: ChangeTerms, terms: ChangeTerms) => {
+    const linked = outlineAgreements.filter(agreement => agreement.contractId === parentContractId);
+    const spendDelta = terms.value - before.value;
+    const paymentTerms = `${terms.paymentTermMethod ?? 'Net'} ${terms.paymentTerms}`;
+    const paymentChanged = paymentTerms !== `${before.paymentTermMethod ?? 'Net'} ${before.paymentTerms}` || terms.paymentRunFrequency !== before.paymentRunFrequency;
+    if (!linked.length || !(terms.start !== before.start || terms.end !== before.end || paymentChanged || Math.abs(spendDelta) > 0.005)) return;
+    const termsChanged = terms.start !== before.start || terms.end !== before.end || paymentChanged;
+    const update: OlaAmendmentUpdate = { amendmentId, parentContractId, signedAt, beforeStart: before.start, beforeEnd: before.end, beforePaymentTerms: `${before.paymentTermMethod ?? 'Net'} ${before.paymentTerms}`, beforePaymentRunFrequency: before.paymentRunFrequency, start: terms.start, end: terms.end, paymentTerms, paymentRunFrequency: terms.paymentRunFrequency, spendDelta, currency: terms.currency, status: 'Pending', termsApplied: !termsChanged };
+    setOutlineAgreements(current => current.map(agreement => agreement.contractId !== parentContractId ? agreement : { ...agreement, amendmentUpdates: [...(agreement.amendmentUpdates ?? []).filter(item => item.amendmentId !== amendmentId), update] }));
+  };
   const savePriceSheet = (sheet: PriceSheetRecord) => setPriceSheets(current => [sheet, ...current.filter(s => s.id !== sheet.id)]);
   const [supplierRelationships, setSupplierRelationships] = useState<SupplierRelationship[]>([]);
   const saveSupplierRelationship = (record: SupplierRelationship) => setSupplierRelationships(current => [record,...current.filter(s=>s.id!==record.id)]);
@@ -206,8 +257,27 @@ export function RequestProvider({ children }: { children: ReactNode }) {
       ...current.filter((r) => r.contractId !== record.contractId),
     ]);
   const [obligations, setObligations] = useState(DEMO_OBLIGATIONS);
-  const saveTrackedObligation = (record: ObligationRecord) =>
-    setObligations((current) => [record, ...current.filter((o) => o.id !== record.id)]);
+  const saveTrackedObligation = (record: ObligationRecord) => setObligations((current) => {
+    const previous = current.find(item => item.id === record.id);
+    const withoutCurrent = current.filter(item => item.id !== record.id);
+    const next = !previous?.completed && record.completed ? nextObligation(record, withoutCurrent) : null;
+    let descendants = new Set<string>([record.id]);
+    let changed = true;
+    while (changed) { changed = false; for (const item of current) if (item.parentId && descendants.has(item.parentId) && !descendants.has(item.id)) { descendants.add(item.id); changed = true; } }
+    const stateChanged = previous && (previous.pausedAt !== record.pausedAt || previous.cancelledAt !== record.cancelledAt);
+    const updatedOthers = withoutCurrent.map(item => {
+      if (!stateChanged || !descendants.has(item.id)) return item;
+      if (record.cancelledAt) return { ...item, cancelledAt: record.cancelledAt, status: 'Cancelled' };
+      if (record.pausedAt) return { ...item, pausedAt: record.pausedAt, status: 'Paused' };
+      return { ...item, pausedAt: null, status: item.completed ? 'Done' : 'Upcoming' };
+    });
+    return [record, ...(next ? [next] : []), ...updatedOthers];
+  });
+  const deleteTrackedObligation = (id: string) => setObligations(current => {
+    const removed = new Set([id]); let changed = true;
+    while (changed) { changed = false; for (const item of current) if (item.parentId && removed.has(item.parentId) && !removed.has(item.id)) { removed.add(item.id); changed = true; } }
+    return current.filter(item => !removed.has(item.id));
+  });
   const [notificationRecords, setNotifications] = useState(DEMO_NOTIFICATIONS);
   const [spendSeeds] = useState(() => initialSpendTasks(repositoryRows([], DEMO_APPROVAL_RECORDS, DEMO_SIGNATURE_PACKETS, DEMO_NEGOTIATIONS)));
   const saveNotification = (record: NotificationRecord) =>
@@ -382,10 +452,55 @@ export function RequestProvider({ children }: { children: ReactNode }) {
     if (packet.status === "Executed") {
       recordLifecycleStageCompletion(packet.contractId, 'Sign');
       recordLifecycleStageStart(packet.contractId, 'SAP setup');
-      const source = drafts.find((d) => d.id === packet.contractId) ?? CONTRACTS.find((c) => c.id === packet.contractId);
+      const authoringDraft = drafts.find((d) => d.id === packet.contractId);
+      const source = authoringDraft ?? CONTRACTS.find((c) => c.id === packet.contractId);
       const end = knownEnd || source?.end || "";
       const start = knownStart || source?.start || "";
-      setObligations((current) => [...obligationsFromExecution(packet, current, end, start), ...current]);
+      setObligations((current) => [...obligationsFromExecution(packet, current, end, start, authoringDraft), ...current]);
+      const isRenewalDraft = Boolean(authoringDraft?.activity.some(item => /^Renewal amendment created from /i.test(item)));
+      const isLinkedAmendment = Boolean(authoringDraft?.parentId && !isRenewalDraft && TEMPLATES.find(template => template.id === authoringDraft.templateId)?.type === 'Amendment' && packet.content);
+      if (isLinkedAmendment && authoringDraft) {
+        const parent = repositoryRows(drafts, approvals, signaturePackets, negotiations, repositoryRecords).find(row => row.id === authoringDraft.parentId);
+        if (parent) {
+          const priorState = repositoryRecords.find(record => record.id === parent.id) ?? newRepositoryState(parent);
+          const duplicate = priorState.changes?.some(change => change.id === packet.contractId && change.status === 'Applied');
+          if (!duplicate) {
+            const before = changeTerms(parent);
+            const days = Number(authoringDraft.paymentDays);
+            const termType = authoringDraft.termType ?? before.termType;
+            const terms = {
+              ...before,
+              value: Number(authoringDraft.value) || 0,
+              start: authoringDraft.start || before.start,
+              end: termType === 'Perpetual' ? '' : authoringDraft.end || before.end,
+              paymentTerms: Number.isFinite(days) && days >= 0 ? days : before.paymentTerms,
+              paymentTermMethod: authoringDraft.paymentTermMethod ?? before.paymentTermMethod,
+              paymentRunFrequency: authoringDraft.paymentRunFrequency ?? before.paymentRunFrequency,
+              currency: (authoringDraft.currency || before.currency) as typeof before.currency,
+              law: authoringDraft.law || before.law,
+              autoRenew: termType === 'Automatic Renewal',
+              termType,
+              renewalTermMonths: authoringDraft.renewalTermMonths ?? before.renewalTermMonths,
+              renewalLimit: authoringDraft.renewalLimit ?? before.renewalLimit,
+            };
+            const applied: ContractChange = {
+              id: packet.contractId, contractId: parent.id, kind: 'Amendment', status: 'Applied',
+              title: authoringDraft.title || `Amendment · ${parent.id}`,
+              reason: `Executed amendment ${packet.contractId}`,
+              effectiveDate: packet.executionDate || DEMO_AS_OF,
+              baseVersion: parent.version, before, terms,
+              obligations: obligations.filter(item => item.contract.id === parent.id),
+              baselineObligations: obligations.filter(item => item.contract.id === parent.id),
+              legalApproved: true, procurementApproved: true, signed: true,
+              noticeDate: '', noticeReference: '', noticeWaiver: false,
+              events: [{ at: packet.executionDate || DEMO_AS_OF, action: 'Amendment signed and applied', note: `Updated parent agreement ${parent.id} immediately on execution. Revised term: ${terms.start} → ${terms.end || 'Perpetual'}.` }],
+            };
+            saveRepositoryRecord({ ...priorState, changes: [applied, ...(priorState.changes ?? []).filter(change => change.id !== applied.id)], activity: [`Amendment ${packet.contractId} executed · parent ${parent.id} updated immediately · v${parent.version + 1}`, ...priorState.activity] });
+            setDrafts(current => current.map(draft => draft.id !== parent.id ? draft : { ...draft, value: String(terms.value), start: terms.start, end: terms.end, paymentDays: String(terms.paymentTerms), paymentTermMethod: terms.paymentTermMethod, paymentRunFrequency: terms.paymentRunFrequency, currency: terms.currency, law: terms.law, termType: terms.termType, renewalTermMonths: terms.renewalTermMonths, renewalLimit: terms.renewalLimit, activity: [`Amendment ${packet.contractId} applied on execution`, ...draft.activity] }));
+            queueOlaAmendmentUpdates(packet.contractId, parent.id, packet.executionDate || DEMO_AS_OF, before, terms);
+          }
+        }
+      }
     }
   };
   const saveApproval = (record: ApprovalRecord) => {
@@ -495,6 +610,7 @@ export function RequestProvider({ children }: { children: ReactNode }) {
     if (!result) return false;
     saveRepositoryRecord(result.state);
     setObligations(result.obligations);
+    if (stored.kind === 'Amendment') queueOlaAmendmentUpdates(stored.id, row.id, DEMO_AS_OF, stored.before, stored.terms);
     return true;
   };
   const closeContract = (id: string, actor: string) => {
@@ -534,6 +650,8 @@ export function RequestProvider({ children }: { children: ReactNode }) {
         priceSheets,
         outlineAgreements,
         saveOutlineAgreement,
+        applyOlaAmendmentTerms,
+        applyOlaAmendmentUpdate,
         savePriceSheet,
         priceAdjustments,
         savePriceAdjustment,
@@ -583,6 +701,7 @@ export function RequestProvider({ children }: { children: ReactNode }) {
         activateContractChange,
         obligations: projectObligations(obligations, repositoryRows(drafts, approvals, signaturePackets, negotiations, repositoryRecords), repositoryRecords),
         saveTrackedObligation,
+        deleteTrackedObligation,
         notifications,
         saveNotification,
         markAllNotificationsRead,

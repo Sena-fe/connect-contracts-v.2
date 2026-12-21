@@ -212,7 +212,8 @@ export async function createCurrentLegalTemplateWorkbook(library: LibraryClause[
   instructionsSheet.getRow(copilotPromptSectionRow).height = 30;
   for (let index = 0; index < copilotPromptLines.length; index += 1) {
     const row = instructionsSheet.getRow(copilotPromptFirstRow + index);
-    row.height = copilotPromptLines[index].trim() ? Math.min(240, Math.max(14, Math.ceil(copilotPromptLines[index].length / 100) * 14)) : 8;
+    const promptLine = copilotPromptLines[index] ?? "";
+    row.height = promptLine.trim() ? Math.min(240, Math.max(14, Math.ceil(promptLine.length / 100) * 14)) : 8;
     row.getCell(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFFFF" } };
     const cell = row.getCell(2);
     cell.font = { name: "Helvetica Neue", size: 10, color: { argb: "FF1F2933" } };

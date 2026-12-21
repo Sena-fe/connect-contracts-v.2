@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { CalendarDays, Mail, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -184,6 +184,8 @@ export function ContractRemindersManager({
   editors,
   endDate,
   onChange,
+  heading = 'Contract Reminders',
+  allowClauseLink = true,
 }: {
   reminders: ContractReminder[];
   clauses: DraftClause[];
@@ -191,7 +193,10 @@ export function ContractRemindersManager({
   editors: string[];
   endDate: string;
   onChange: (reminders: ContractReminder[]) => void;
+  heading?: string;
+  allowClauseLink?: boolean;
 }) {
+  const headingId = useId();
   const [newTitle, setNewTitle] = useState('');
   const [newDate, setNewDate] = useState('');
   const [linkToClause, setLinkToClause] = useState(false);
@@ -214,9 +219,9 @@ export function ContractRemindersManager({
     setClauseId('');
     setAddOpen(false);
   };
-  return <section aria-labelledby="contract-reminders-heading">
+  return <section aria-labelledby={headingId}>
     <header className="flex flex-wrap items-center justify-between gap-3">
-      <h2 id="contract-reminders-heading" className="text-lg font-semibold">Contract Reminders</h2>
+      <h2 id={headingId} className="text-lg font-semibold">{heading}</h2>
       <Popover open={addOpen} onOpenChange={setAddOpen}>
         <PopoverTrigger asChild><Button type="button" size="sm"><Plus className="size-4" />Add Reminder</Button></PopoverTrigger>
         <PopoverContent align="end" className="w-[min(24rem,calc(100vw-2rem))] space-y-3 p-4">
@@ -224,10 +229,10 @@ export function ContractRemindersManager({
             <Input autoFocus value={newTitle} maxLength={100} onChange={event => setNewTitle(event.target.value)} placeholder="e.g. Insurance certificate renewal" />
           </label>
           <label className="grid gap-1 text-sm font-medium">Reminder date<DateInput value={newDate} onChange={event => setNewDate(event.target.value)} /></label>
-          <div>
+          {allowClauseLink && <div>
             <TertiaryToggleButton label="Link this reminder to a clause" checked={linkToClause} onCheckedChange={checked => { setLinkToClause(checked); if (!checked) setClauseId(''); }} />
-          </div>
-          {linkToClause && <label className="grid gap-1 text-sm font-medium">Clause
+          </div>}
+          {allowClauseLink && linkToClause && <label className="grid gap-1 text-sm font-medium">Clause
             <NativeSelect className="h-10 rounded-sm border bg-background px-3" value={clauseId} onChange={event => setClauseId(event.target.value)}>
               <option value="">Choose a clause</option>
               {clauses.map(clause => <option key={clause.id} value={clause.id}>{clause.name}</option>)}

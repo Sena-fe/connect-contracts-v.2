@@ -22,9 +22,12 @@ import { ContractDocument } from "@/components/connect/ContractDocument";
 import { ContractJourney } from "@/components/connect/ContractJourney";
 import { CloseOutCard } from "@/components/connect/CloseOutCard";
 import { ContractOaSummary, ContractOutlineAgreements } from "@/components/connect/OutlineAgreements";
-import { UpcomingMilestonesCard, type UpcomingMilestone } from "@/components/connect/UpcomingMilestonesCard";
+import { CreateOaWorkflow } from "@/components/connect/OutlineAgreementAuthoring";
+import { MilestoneDateTile, UpcomingMilestonesCard, type UpcomingMilestone } from "@/components/connect/UpcomingMilestonesCard";
 import { ContractRemindersManager } from "@/components/connect/ContractRemindersManager";
-import { createDefaultExpirationReminder, reminderFromField, remindersFromClauses } from "@/lib/contract-reminders";
+import { CreateObligationDialog } from "@/components/connect/workspaces/CreateObligationDialog";
+import { ObligationFields } from "@/components/connect/workspaces/ObligationDetailWorkspace";
+import { createDefaultExpirationReminder, reminderFromField } from "@/lib/contract-reminders";
 import {
   PageHeader,
   Pill,
@@ -56,10 +59,17 @@ import {
   type RepositoryState,
   DEMO_AS_OF,
   type DraftClause,
+  type ObligationRecord,
+  newObligation,
+  saveObligation,
+  completeObligation,
+  nextObligation,
+  setObligationState,
 } from "@/data/contracts";
 import { toast } from "sonner";
 import { newRelatedContractDraft } from "@/lib/contract-creation-start";
 export const Route = createFileRoute("/repository/$id")({
+  validateSearch: (search: Record<string, unknown>): { tab?: string; obligationId?: string; editObligation?: string } => ({ ...(typeof search['tab'] === 'string' ? { tab: search['tab'] } : {}), ...(typeof search['obligationId'] === 'string' ? { obligationId: search['obligationId'] } : {}), ...(typeof search['editObligation'] === 'string' ? { editObligation: search['editObligation'] } : {}) }),
   head: ({ params }) => {
     const title = CONTRACTS.find((c) => c.id === params.id)?.title ?? `Record ${params.id}`;
     return {
@@ -115,6 +125,7 @@ function Detail() {
   return <RecordWorkspace key={id} row={row} />;
 }
 function RecordWorkspace({ row }: { row: RepositoryRow }) {
+  const routeSearch = Route.useSearch();
   const navigate = useNavigate();
   const {
     repositoryRecords,
@@ -140,7 +151,6 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
     const additionalReminders = state.reminders ?? [
       ...(row.draft?.spendAlert ? [reminderFromField('spend', row.draft.spendAlert, row.owner, editors)] : []),
       ...(row.draft?.paymentTermAlert ? [reminderFromField('paymentTerms', row.draft.paymentTermAlert, row.owner, editors)] : []),
-      ...remindersFromClauses(sourceClauses, row.owner, editors),
     ];
     return [expiration, ...additionalReminders];
   });
@@ -154,6 +164,21 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
   const canAmend = ["Active", "Renewal"].includes(row.stage);
   const amendmentRecordCount = state.amendments.length + (state.changes?.length ?? 0);
   const context = useRequests();
+  const [obligationDraft, setObligationDraft] = useState<ObligationRecord | null>(null);
+  const [selectedObligationId, setSelectedObligationId] = useState<string | null>(null);
+  const [highlightedObligationId, setHighlightedObligationId] = useState<string | null>(null);
+  const [completedAnimationId, setCompletedAnimationId] = useState<string | null>(null);
+  const [obligationEditDraft, setObligationEditDraft] = useState<ObligationRecord | null>(null);
+  const [obligationEditReason, setObligationEditReason] = useState('');
+  const [obligationEditErrors, setObligationEditErrors] = useState<string[]>([]);
+  const autoEditObligationRef = useRef('');
+  const contractObligations = context.obligations.filter(obligation => obligation.contract.id === row.id);
+  const obligationUsers = [...new Set([
+    ...CONTRACTS.map(contract => contract.procurementOwner),
+    ...context.drafts.flatMap(draft => [draft.owner, ...(draft.contractEditors ?? [])]),
+    ...context.repositoryRecords.map(record => record.owner),
+    ...context.obligations.flatMap(obligation => [obligation.owner, obligation.reviewer]),
+  ].filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const createLinkedContract = (contractType: "SOW" | "Amendment" | "MSA" | "DPA" | "NDA" | "POC" | "Short Form" | "Order Form", renewal = false) => {
     const draft = newRelatedContractDraft(row.id, contractType, context.library, renewal);
     if (!draft) { toast.error("This contract can’t be used as the source for a linked draft."); return; }
@@ -202,6 +227,28 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
   const lifecycleRecord = ["Active", "Renewal", "Expired"].includes(row.stage);
   const reminderEligible = ["Active", "Renewal"].includes(row.stage);
   const [tab, setTab] = useState(lifecycleRecord ? "overview" : "contract");
+  useEffect(() => {
+    if (routeSearch.tab === 'obligations') setTab('obligations');
+    if (routeSearch.obligationId) setSelectedObligationId(routeSearch.obligationId);
+    if (!routeSearch.editObligation) autoEditObligationRef.current = '';
+    if (routeSearch.editObligation && routeSearch.editObligation !== autoEditObligationRef.current) {
+      autoEditObligationRef.current = routeSearch.editObligation;
+      const item = context.obligations.find(obligation => obligation.id === routeSearch.editObligation);
+      if (item) { setObligationEditDraft(item); setObligationEditReason(''); setObligationEditErrors([]); }
+    }
+  }, [routeSearch.tab, routeSearch.obligationId, routeSearch.editObligation, context.obligations]);
+  useEffect(() => {
+    const targetId = routeSearch.obligationId;
+    if (!targetId || routeSearch.tab !== 'obligations' || selectedObligationId !== targetId) return;
+    const timer = window.setTimeout(() => {
+      const target = document.getElementById(`contract-obligation-${targetId}`);
+      if (!target) return;
+      setHighlightedObligationId(targetId);
+      target.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+      window.setTimeout(() => setHighlightedObligationId(current => current === targetId ? null : current), 2600);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [routeSearch.tab, routeSearch.obligationId, selectedObligationId]);
   const [visibleSummaryTerms, setVisibleSummaryTerms] = useState<string[]>(() => {
     if (typeof window === "undefined") return ["paymentTerms", "governingLaw", "rebate"];
     try {
@@ -368,7 +415,8 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {canAmend && <DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="outline" disabled={state.archived}><FilePlus2 className="size-4" />Create linked contract</Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => createLinkedContract("SOW")}>Statement of Work (SOW)</DropdownMenuItem><DropdownMenuItem onSelect={() => createLinkedContract("Order Form")}>Order Form</DropdownMenuItem><DropdownMenuItem onSelect={() => createLinkedContract("Amendment")}>Amendment</DropdownMenuItem><DropdownMenuItem onSelect={() => createLinkedContract("MSA")}>Master Services Agreement (MSA)</DropdownMenuItem><DropdownMenuItem onSelect={() => createLinkedContract("DPA")}>Data Processing Agreement (DPA)</DropdownMenuItem><DropdownMenuItem onSelect={() => createLinkedContract("NDA")}>NDA</DropdownMenuItem><DropdownMenuItem onSelect={() => createLinkedContract("POC")}>Proof of Concept (POC)</DropdownMenuItem><DropdownMenuItem onSelect={() => createLinkedContract("Short Form")}>Short Form agreement</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}
-            {row.workflowStatus === "Expired" && !state.archived && <Button variant="outline" onClick={() => createLinkedContract("Amendment", true)}><FilePlus2 className="size-4" />Renew</Button>}
+            {!state.archived && ["Active", "Renewal"].includes(row.stage) && <CreateOaWorkflow contractId={row.id} directFromContract trigger={<Button variant="outline"><FilePlus2 className="size-4" />Create outline agreement</Button>} />}
+            {row.stage === "Expired" && !state.archived && <Button variant="outline" onClick={() => createLinkedContract("Amendment", true)}><FilePlus2 className="size-4" />Renew</Button>}
             {!lifecycleRecord && <Button disabled={busy} onClick={review}>{busy?<HandshakeLoader size="sm" />:<Sparkles className="size-4"/>}{busy ? "Reviewing…" : "Review with Connect"}</Button>}
             {["Authoring", "Negotiation", "Approval"].includes(row.stage) && <Button asChild variant="outline"><Link to="/contract-creation" search={{ contractId: row.id, step: row.draft && row.stage === "Authoring" ? "authoring" : "supplier-review" }}><PenTool className="size-4" />Continue in Create</Link></Button>}
             <DropdownMenu modal={false}>
@@ -409,8 +457,8 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
             </HoverCard>
           </div>
           {reminderEligible && <section className="min-w-0 border-t pt-3 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0" aria-label="Next reminders">
-            <div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">Next reminders</p><Button type="button" size="sm" variant="link" className="h-auto px-0 text-xs" onClick={() => setTab("reminders")}>See reminders</Button></div>
-            {upcomingReminders.length ? <ul className="mt-2 space-y-2">{upcomingReminders.slice(0, 2).map(item => <li key={item.id} className="min-w-0"><p className="truncate text-sm font-medium">{item.title}</p><p className="text-xs text-muted-foreground">{dateLabel(item.date)} · {item.detail}</p></li>)}</ul> : <div className="mt-2"><p className="text-xs text-muted-foreground">Create reminders for this contract.</p><Button type="button" size="sm" variant="tertiary" className="mt-1 h-7 px-2 text-xs" onClick={() => setTab("reminders")}>Set up reminders</Button></div>}
+            <div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">Next reminders</p><Button type="button" size="sm" variant="link" className="h-auto px-0 text-xs" onClick={() => setTab("obligations")}>See obligations</Button></div>
+            {upcomingReminders.length ? <ul className="mt-2 space-y-2">{upcomingReminders.slice(0, 2).map(item => <li key={item.id} className="min-w-0"><p className="truncate text-sm font-medium">{item.title}</p><p className="text-xs text-muted-foreground">{dateLabel(item.date)} · {item.detail}</p></li>)}</ul> : <div className="mt-2"><p className="text-xs text-muted-foreground">Create reminders or obligations for this contract.</p><Button type="button" size="sm" variant="tertiary" className="mt-1 h-7 px-2 text-xs" onClick={() => setTab("obligations")}>Open obligations</Button></div>}
           </section>}
           </div>
         </div>
@@ -423,7 +471,7 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
       <Tabs value={tab} onValueChange={setTab}>
         <div className="mb-4 overflow-x-auto">
           <TabsList className="h-auto justify-start gap-2 bg-transparent p-0">
-            {(lifecycleRecord ? [["overview","Overview"],["contract","Contract"],...(reminderEligible ? [["reminders","Reminders"]] : []),["documents","Documents"],["amendments","Amendments"],["outline","Outline agreements"],["activity","Activity"]] : [["contract","Contract"],["overview","Overview"],["documents","Documents"],["amendments","Amendments"],["outline","Outline agreements"],["workflow","Workflow"],["activity","Activity"]]).map(([id, label]) => (
+            {(lifecycleRecord ? [["overview","Overview"],["contract","Contract"],...(reminderEligible ? [["obligations","Obligations"]] : []),["documents","Documents"],["amendments","Amendments"],["outline","Outline agreements"],["activity","Activity"]] : [["contract","Contract"],["overview","Overview"],["documents","Documents"],["amendments","Amendments"],["outline","Outline agreements"],["workflow","Workflow"],["activity","Activity"]]).map(([id, label]) => (
               <TabsTrigger key={id} value={id ?? ""} className="rounded-none border-b-2 border-transparent px-3 py-2 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none">
                 {label}
               </TabsTrigger>
@@ -431,20 +479,41 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
           </TabsList>
         </div>
         <TabsContent value="contract"><ContractDocument row={row} /></TabsContent>
-        {reminderEligible && <TabsContent value="reminders">
-          <section className="max-w-4xl rounded-md border bg-card p-4 sm:p-5">
-            <ContractRemindersManager
-              reminders={contractReminders}
-              clauses={sourceClauses}
-              owner={row.owner}
-              editors={row.draft?.contractEditors ?? []}
-              endDate={row.end}
-              onChange={reminders => {
-                setContractReminders(reminders);
-                saveRepositoryRecord({ ...state, reminders });
-              }}
-            />
+        {reminderEligible && <TabsContent value="obligations">
+          <section className="space-y-5">
+            <header className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-lg font-semibold">Obligations</h2><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Track supplier and buyer commitments, assign an owner, set a due date and configure reminders. Link an obligation to a clause when it helps; a clause is optional.</p></div><Button type="button" onClick={() => { const draft = newObligation(`O-${Date.now().toString(36).toUpperCase()}`, row); setObligationDraft(draft); }}><FilePlus2 className="size-4"/>Add obligation</Button></header>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {[['Open', contractObligations.filter(item => !item.completed && !item.cancelledAt).length], ['Overdue', contractObligations.filter(item => !item.completed && !item.cancelledAt && item.status === 'Overdue').length], ['Completed', contractObligations.filter(item => item.completed).length]].map(([label, count]) => <section key={label} className="rounded-md border bg-card px-4 py-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-semibold tabular-nums">{count}</p></section>)}
+            </div>
+            {contractObligations.length ? <div className="space-y-3">{contractObligations.map(obligation => { const nextOccurrence = contractObligations.find(item => item.parentId === obligation.id); return <article id={`contract-obligation-${obligation.id}`} key={obligation.id} className={`rounded-md border bg-card transition-shadow ${highlightedObligationId === obligation.id ? 'obligation-target-highlight' : ''}`}>
+              <button type="button" aria-expanded={selectedObligationId === obligation.id} onClick={() => setSelectedObligationId(current => current === obligation.id ? null : obligation.id)} className="flex w-full flex-wrap items-center gap-3 p-4 text-left hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <MilestoneDateTile date={obligation.due}/><span className={`min-w-0 flex-1 transition-all duration-300 ${obligation.completed ? 'text-muted-foreground' : ''}`}><span className="block text-xs text-muted-foreground no-underline">{obligation.type}{obligation.clauseRef ? ` · ${obligation.clauseRef}` : ' · Not linked to a clause'}</span><span className="relative mt-1 block text-sm font-semibold">{obligation.detail}{completedAnimationId === obligation.id && <span aria-hidden="true" className="obligation-done-strike"/>}</span><span className="mt-1 block text-xs text-muted-foreground no-underline">Owner: {obligation.owner || 'Not assigned'} · Responsible party: {obligation.party}{obligation.frequency !== 'One-time' ? ` · ${obligation.frequency}` : ''}</span></span>
+                <span className="flex flex-wrap items-center gap-2"><Pill tone={obligation.status === 'Overdue' ? 'unfavorable' : obligation.completed ? 'favorable' : 'neutral'}>{obligation.completed ? 'Occurrence done' : obligation.status}</Pill><Pill>{obligation.priority} priority</Pill>{obligation.completed && nextOccurrence && <Pill tone="neutral">Next · {dateLabel(nextOccurrence.due)}</Pill>}</span>
+              </button>
+              {selectedObligationId === obligation.id && <div className="space-y-4 border-t p-4">
+                <div className="flex flex-wrap gap-2">
+                  {!obligation.completed && !obligation.cancelledAt && <Button type="button" size="sm" onClick={() => { const updated = completeObligation(obligation); const next = nextObligation(updated, context.obligations.filter(item => item.id !== obligation.id)); setCompletedAnimationId(obligation.id); context.saveTrackedObligation(updated); window.setTimeout(() => setCompletedAnimationId(current => current === obligation.id ? null : current), 900); toast.success(next ? `Occurrence marked done · Next due ${next.due}` : 'Occurrence marked done'); }}>Mark as done</Button>}
+                  {!obligation.completed && !obligation.cancelledAt && <Button type="button" size="sm" variant="outline" onClick={() => context.saveTrackedObligation(setObligationState(obligation, obligation.pausedAt ? 'resume' : 'pause', obligation.pausedAt ? 'Resumed by contract owner' : 'Paused by contract owner'))}>{obligation.pausedAt ? 'Resume' : 'Pause'}</Button>}
+                  {!obligation.completed && !obligation.cancelledAt && <Button type="button" size="sm" variant="outline" onClick={() => context.saveTrackedObligation(setObligationState(obligation, 'cancel', 'Cancelled by contract owner'))}>Cancel series</Button>}
+                  {!obligation.completed && !obligation.cancelledAt && <Button type="button" size="sm" variant="outline" onClick={() => { setObligationEditDraft(obligation); setObligationEditReason(''); setObligationEditErrors([]); }}>Edit</Button>}
+                  <Button type="button" size="sm" variant="outline" onClick={() => { if (window.confirm('Delete this obligation and its tracking history?')) context.deleteTrackedObligation(obligation.id); }}>Delete</Button>
+                </div>
+                <dl className="grid gap-3 text-sm sm:grid-cols-2"><div><dt className="text-xs text-muted-foreground">Commitment</dt><dd className="mt-1">{obligation.detail}</dd></div><div><dt className="text-xs text-muted-foreground">Source clause</dt><dd className="mt-1">{obligation.clauseRef || 'Not linked to a clause'}</dd></div><div><dt className="text-xs text-muted-foreground">Accountable owner</dt><dd className="mt-1">{obligation.owner || 'Not assigned'}</dd></div><div><dt className="text-xs text-muted-foreground">Responsible party</dt><dd className="mt-1">{obligation.party}</dd></div></dl>
+                <details className="rounded-md border p-3"><summary className="cursor-pointer text-sm font-semibold">Reminders ({obligation.reminders?.length ?? 0} scheduled)</summary><div className="mt-4"><ContractRemindersManager heading="Obligation reminders" allowClauseLink={false} reminders={obligation.reminders ?? []} clauses={sourceClauses} owner={obligation.owner || row.owner} editors={row.draft?.contractEditors ?? []} endDate={obligation.due} onChange={reminders => context.saveTrackedObligation({ ...obligation, reminders })} /></div></details>
+              </div>}
+            </article>;})}</div> : <section className="rounded-md border border-dashed p-8 text-center"><h3 className="text-sm font-semibold">No obligations recorded</h3><p className="mt-1 text-sm text-muted-foreground">Add a commitment from a contract clause or create one without a clause link.</p><Button type="button" variant="outline" className="mt-4" onClick={() => { const draft = newObligation(`O-${Date.now().toString(36).toUpperCase()}`, row); setObligationDraft(draft); }}>Add first obligation</Button></section>}
+            <section className="rounded-md border bg-card p-4 sm:p-5"><p className="mb-4 max-w-2xl text-sm text-muted-foreground">Use obligations above for clause-related commitments. These reminders cover contract dates and other milestones.</p><ContractRemindersManager heading="Contract reminders" allowClauseLink={false} reminders={contractReminders} clauses={sourceClauses} owner={row.owner} editors={row.draft?.contractEditors ?? []} endDate={row.end} onChange={reminders => { setContractReminders(reminders); saveRepositoryRecord({ ...state, reminders }); }} /></section>
           </section>
+          <CreateObligationDialog value={obligationDraft} contracts={[row]} clauses={sourceClauses} users={obligationUsers} locked onClose={() => setObligationDraft(null)} onCreated={id => { setSelectedObligationId(id); toast.success('Obligation added to this contract'); }} />
+          <Dialog open={!!obligationEditDraft} onOpenChange={open => { if (!open) setObligationEditDraft(null); }}>
+            <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl"><DialogTitle>Edit obligation</DialogTitle><DialogDescription>Changes update the tracking record only. Signed contract terms stay unchanged.</DialogDescription>
+              {obligationEditDraft && <><ObligationFields value={obligationEditDraft} onChange={setObligationEditDraft} contracts={[obligationEditDraft.contract]} clauses={sourceClauses} users={obligationUsers} locked />
+                <label className="mt-3 block text-sm">Reason for change<Textarea value={obligationEditReason} onChange={event => setObligationEditReason(event.target.value)} /></label>
+                {obligationEditErrors.length > 0 && <p role="alert" className="mt-2 text-sm text-destructive">{obligationEditErrors.join(' ')}</p>}
+                <Button className="mt-4" onClick={() => { const previous = contractObligations.find(item => item.id === obligationEditDraft.id); const saved = saveObligation(obligationEditDraft, previous, obligationEditReason); if (!saved) { setObligationEditErrors(['Check the dates and enter a reason when changing the recurrence schedule.']); return; } context.saveTrackedObligation(saved); setObligationEditDraft(null); void navigate({ to: '/repository/$id', params: { id: row.id }, search: { tab: 'obligations', obligationId: obligationEditDraft.id } }); toast.success('Obligation updated'); }}>Save changes</Button>
+              </>}
+            </DialogContent>
+          </Dialog>
         </TabsContent>}
         <TabsContent value="overview">
           {lifecycleRecord ? <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(18rem,0.9fr)]">
@@ -467,8 +536,8 @@ function RecordWorkspace({ row }: { row: RepositoryRow }) {
                 items={milestones.map(milestone => ({ id: `${milestone.label}-${milestone.date}`, date: milestone.date, title: milestone.label, description: dateLabel(milestone.date) })) satisfies UpcomingMilestone[]}
               />
               <section className="rounded-md border bg-card p-4 sm:p-5" aria-labelledby="overview-next-reminders-heading">
-                <header className="flex items-center justify-between gap-3"><h2 id="overview-next-reminders-heading" className="text-sm font-semibold">Next reminders</h2>{reminderEligible && <Button type="button" size="sm" variant="link" className="h-auto px-0 text-xs" onClick={() => setTab("reminders")}>See reminders</Button>}</header>
-                {upcomingReminders.length ? <ul className="mt-3 divide-y">{upcomingReminders.slice(0, 3).map(item => <li key={item.id} className="flex items-baseline justify-between gap-3 py-2 first:pt-0 last:pb-0"><span className="min-w-0 truncate text-sm font-medium">{item.title}<span className="ml-1.5 text-xs font-normal text-muted-foreground">· {item.detail}</span></span><time dateTime={item.date} className="shrink-0 text-xs tabular-nums text-muted-foreground">{dateLabel(item.date)}</time></li>)}</ul> : <div className="mt-3 rounded-sm border border-dashed px-3 py-4 text-center"><p className="text-sm font-medium">No reminders scheduled</p><p className="mt-1 text-xs text-muted-foreground">Create reminders for this contract.</p>{reminderEligible && <Button type="button" size="sm" variant="tertiary" className="mt-2" onClick={() => setTab("reminders")}>Create reminders</Button>}</div>}
+                <header className="flex items-center justify-between gap-3"><h2 id="overview-next-reminders-heading" className="text-sm font-semibold">Next reminders</h2>{reminderEligible && <Button type="button" size="sm" variant="link" className="h-auto px-0 text-xs" onClick={() => setTab("obligations")}>See obligations</Button>}</header>
+                {upcomingReminders.length ? <ul className="mt-3 divide-y">{upcomingReminders.slice(0, 3).map(item => <li key={item.id} className="flex items-baseline justify-between gap-3 py-2 first:pt-0 last:pb-0"><span className="min-w-0 truncate text-sm font-medium">{item.title}<span className="ml-1.5 text-xs font-normal text-muted-foreground">· {item.detail}</span></span><time dateTime={item.date} className="shrink-0 text-xs tabular-nums text-muted-foreground">{dateLabel(item.date)}</time></li>)}</ul> : <div className="mt-3 rounded-sm border border-dashed px-3 py-4 text-center"><p className="text-sm font-medium">No reminders scheduled</p><p className="mt-1 text-xs text-muted-foreground">Create reminders from the Obligations tab.</p>{reminderEligible && <Button type="button" size="sm" variant="tertiary" className="mt-2" onClick={() => setTab("obligations")}>Open obligations</Button>}</div>}
               </section>
             </div>
           </div> : <dl className="grid gap-x-10 gap-y-4 text-sm md:grid-cols-2 xl:grid-cols-3">{terms.map(([label, value]) => <div key={label} className="min-w-0 border-b pb-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 break-words font-medium">{value}</dd></div>)}</dl>}

@@ -43,17 +43,17 @@ export type TemplateClauseRule = {
 };
 
 export type PublishedLegalTemplate = {
-  id?: string;
-  name?: string;
+  id?: string | undefined;
+  name?: string | undefined;
   version: number;
   configured: boolean;
   categories: string[];
   zones: string[];
   collaborationModels?: string[];
   buyerLegalEntities?: string[];
-  agreementCoverages?: Array<"Framework" | "Direct Buying">;
-  minimumSpendUsd?: number;
-  maximumSpendUsd?: number;
+  agreementCoverages?: Array<"Framework" | "Direct Buying"> | undefined;
+  minimumSpendUsd?: number | undefined;
+  maximumSpendUsd?: number | undefined;
   questions: ExtraQuestion[];
   clauses: TemplateClauseRule[];
 };

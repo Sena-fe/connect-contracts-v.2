@@ -24,6 +24,7 @@ import {
   daysUntil,
   type ApprovalRecord,
   type AuthoringDraft,
+  type ObligationRecord,
   type RepositoryRow,
   type SignaturePacket,
   type ContractType,
@@ -45,6 +46,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useConfirm } from "@/components/connect/workspaces/ExecutionKit";
 import { CreateContractMenu } from "@/components/connect/CreateContractMenu";
+import { UpcomingMilestonesCard } from "@/components/connect/UpcomingMilestonesCard";
 import { consumedPct, released, oaStatus } from "@/lib/outline-agreements";
 import { COMPLIANCE_QUESTIONS, RISK_MANAGEMENT_QUESTIONS } from "@/data/dag-reference-data";
 import { DEFAULT_LEGAL_TEMPLATE, readLegalTemplate } from "@/data/legal-templates";
@@ -116,11 +118,11 @@ type DateProperty = "end" | "start";
 type WorkflowStatus = "On Draft" | "Redlining" | "On DAG" | "On Signature" | "Active" | "Expired" | "Archived";
 type ContractTimelineFilter = { startFrom: string; startTo: string; endFrom: string; endTo: string; minMonths: string; maxMonths: string; endingWithin: string };
 const EMPTY_TIMELINE_FILTER: ContractTimelineFilter = { startFrom: "", startTo: "", endFrom: "", endTo: "", minMonths: "", maxMonths: "", endingWithin: "" };
-type ContractualEvent = { id: string; date: string; title: string; description: string };
-function upcomingContractualEvents(row: Pick<RepositoryRow, "id" | "end" | "contract" | "draft">, asOf = DEMO_AS_OF): ContractualEvent[] {
+type ContractualEvent = { id: string; date: string; title: string; description: string; href?: string };
+function upcomingContractualEvents(row: Pick<RepositoryRow, "id" | "end" | "contract" | "draft">, obligations: ObligationRecord[] = [], asOf = DEMO_AS_OF): ContractualEvent[] {
   const termType = row.draft?.termType ?? row.contract?.termType;
-  if (termType === "Perpetual" || !row.end) return [];
-  const events: ContractualEvent[] = [];
+  const events: ContractualEvent[] = obligations.filter(item => item.contract.id === row.id && !item.completed && !item.pausedAt && !item.cancelledAt && item.due >= asOf).map(item => ({ id: `obligation-${item.id}`, date: item.due, title: item.type, description: item.detail, href: `/repository/${encodeURIComponent(row.id)}?tab=obligations&obligationId=${encodeURIComponent(item.id)}` }));
+  if (termType === "Perpetual" || !row.end) return events.sort((a, b) => a.date.localeCompare(b.date));
   const noticeRaw = row.draft?.terminationNoticeDays ?? row.contract?.terminationNoticeDays ?? row.contract?.noticeDays;
   const noticeDays = noticeRaw == null || noticeRaw === "" ? 0 : Number(noticeRaw);
   if (Number.isFinite(noticeDays) && noticeDays > 0) {
@@ -152,12 +154,13 @@ function UpcomingContractEventsCell({ events }: { events: ContractualEvent[] }) 
         <span className="min-w-0 truncate text-muted-foreground">{event.title}</span>
       </li>)}
     </ul>
-    <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="xSmall" className="h-5 px-0 text-[11px] text-primary hover:bg-transparent" onClick={event => event.stopPropagation()}>See all ({events.length})</Button></PopoverTrigger><PopoverContent align="start" className="w-[min(20rem,calc(100vw-2rem))] p-3"><div className="mb-2 flex items-center gap-2"><CalendarDays className="size-4 text-muted-foreground"/><p className="text-sm font-semibold">Upcoming contractual events</p></div><ul className="divide-y">{events.map(event => <li key={event.id} className="flex gap-3 py-2 first:pt-0 last:pb-0"><time dateTime={event.date} className="w-16 shrink-0 pt-0.5 text-xs font-medium tabular-nums text-muted-foreground">{eventDateLabel(event.date, true)}</time><span className="min-w-0"><span className="block text-sm font-medium">{event.title}</span><span className="mt-0.5 block text-xs leading-4 text-muted-foreground">{event.description}</span></span></li>)}</ul></PopoverContent></Popover>
+    <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="xSmall" className="h-5 px-0 text-[11px] text-primary hover:bg-transparent" onClick={event => event.stopPropagation()}>See all ({events.length})</Button></PopoverTrigger><PopoverContent align="start" className="w-[min(22rem,calc(100vw-2rem))] p-2"><div className="mb-1 flex items-center gap-2 px-2 pt-1"><CalendarDays className="size-4 text-muted-foreground"/><p className="text-sm font-semibold">Upcoming contractual events</p></div><UpcomingMilestonesCard showTitle={false} compact className="border-0 shadow-none" items={events.map(event => ({ id: event.id, date: event.date, title: event.title, description: event.description, ...(event.href ? { href: event.href } : {}) }))}/></PopoverContent></Popover>
   </div>;
 }
 const BOARD_STATUSES: WorkflowStatus[] = ["On Draft", "Redlining", "On DAG", "On Signature", "Active", "Expired", "Archived"];
 const REPOSITORY_QUICK_FILTERS = [
   { value: "All", label: "All contracts" },
+  { value: "Copilot", label: "Created with Copilot" },
   { value: "Owned", label: "Owned by me" },
   { value: "Approval", label: "In DAG" },
   { value: "Signature", label: "In signature" },
@@ -341,7 +344,7 @@ export function RepositoryWorkspace() {
   const [confirm, ask] = useConfirm();
   const [actionMenuId, setActionMenuId] = useState<string | null>(null);
   const [relatedMenuId, setRelatedMenuId] = useState<string | null>(null);
-  const [quick, setQuick] = useState<"All" | "Owned" | "Expired" | "Approval" | "Signature" | "Archived">("All"); const { persona } = usePersona();
+  const [quick, setQuick] = useState<"All" | "Copilot" | "Owned" | "Expired" | "Approval" | "Signature" | "Archived">("All"); const { persona } = usePersona();
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [profileTarget, setProfileTarget] = useState<{ type: "supplier" | "owner"; name: string } | null>(null);
   const [repositoryView, setRepositoryView] = useState<RepositoryView>("table");
@@ -371,7 +374,7 @@ export function RepositoryWorkspace() {
   const allRows = repositoryRows(drafts, approvals, signaturePackets, negotiations, repositoryRecords);
   const rows = (persona === "Supplier" ? supplierSharedContracts(allRows) : rowsForPersona(persona, allRows)).map((row) => {
     const record = repositoryRecords.find((r) => r.id === row.id) ?? newRepositoryState(row);
-    const upcomingEvents = upcomingContractualEvents(row);
+    const upcomingEvents = upcomingContractualEvents(row, ctx.obligations);
     const entityCountry = row.legalEntity.split(" · ")[0]?.trim() ?? "";
     const country = row.draft?.country || (entityCountry === "USA" ? "United States" : entityCountry);
     return {
@@ -419,7 +422,7 @@ export function RepositoryWorkspace() {
   const filtered = rows
     .filter(
       (c) =>
-        (quick === "Archived" ? c.archived : !c.archived && (quick === "All" || (quick === "Approval" ? c.workflowStatus === "On DAG" : quick === "Signature" ? c.workflowStatus === "On Signature" : quick === "Owned" ? c.owner === "L. Coelho" : quick === "Expired" ? c.workflowStatus === "Expired" : true))) &&
+        (quick === "Archived" ? c.archived : !c.archived && (quick === "All" || (quick === "Copilot" ? Boolean(c.draft?.createdWithCopilot) : quick === "Approval" ? c.workflowStatus === "On DAG" : quick === "Signature" ? c.workflowStatus === "On Signature" : quick === "Owned" ? c.owner === "L. Coelho" : quick === "Expired" ? c.workflowStatus === "Expired" : true))) &&
         matchesContractCategorySelection(categorySelection, c.category, c.subcategory) &&
         matchesContractZoneSelection(zoneSelection, c.zone, c.country) &&
         (contractTypeFilter === "All" || c.type === contractTypeFilter) &&
@@ -645,6 +648,7 @@ export function RepositoryWorkspace() {
       <Popover open={actionMenuId === row.id} onOpenChange={(open) => setActionMenuId(open ? row.id : null)}>
         <PopoverTrigger asChild><IconButton icon={<Ellipsis className="size-4" />} label="More contract actions" title="More contract actions" className="size-8 shadow-none" /></PopoverTrigger>
         <PopoverContent align="end" className="w-56 p-1">
+          {!row.archived && ["Active", "Renewal"].includes(row.workflowStatus) && <CreateOaWorkflow contractId={row.id} directFromContract trigger={<button type="button" onClick={() => setActionMenuId(null)} className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-muted"><FilePlus2 className="size-4"/><span>Create outline agreement from this contract</span></button>} />}
           {inReview && !hasSigned && menuAction("Withdraw from workflow", <Undo2 className="size-4"/>, () => ask({ title: "Withdraw this contract from workflow?", description: "The workflow will stop and remain in history. No notice or email will be sent. You can archive the record after withdrawal.", confirm: "Withdraw from workflow", destructive: true, run: () => withdrawWorkflow(row) }), true)}
           {inReview && hasSigned && !row.withdrawalReview && menuAction("Request Legal and Procurement review", <Undo2 className="size-4"/>, () => ask({ title: "Route for Legal and Procurement review?", description: "A signer has already signed, so direct withdrawal is blocked. This records a review request in the contract activity; signatures stay unchanged and no message is sent.", confirm: "Request review", run: () => requestSignedWithdrawalReview(row) }), false)}
           {canTerminate && menuAction("Create termination amendment", <FileText className="size-4"/>, () => startRelatedContract(row, "Amendment"), true)}
@@ -780,7 +784,7 @@ export function RepositoryWorkspace() {
         }
       />
       <div className={previewId ? "grid min-w-0 items-start gap-3 grid-cols-[minmax(0,1fr)_minmax(320px,43%)] max-[680px]:grid-cols-1" : "min-w-0"}>
-      <DataTable tableId="repository-procurement-columns-v3" rows={orderedFiltered} rowKey={(c) => c.id} pageSize={15} enableHeaderFilters hideTableMeta empty={repositoryEmpty} filterResetKey={filterResetKey} viewModes={viewModes} activeViewMode={repositoryView} onViewModeChange={(mode) => setRepositoryView(mode as RepositoryView)} viewSettings={viewSettings} customBody={customBody} onVisibleColumnIdsChange={ids=>setVisibleColumnIds(previous=>previous.join('|')===ids.join('|')?previous:ids)} excludedFilterChipIds={["category", "zone"]} renderExpandedRows={(contractRow, visibleColumns) => repositoryView === "table" && (showOutlineAgreements || showSubAgreements) ? <>{showSubAgreements && rows.filter((child) => child.parentAgreement === contractRow.id).map((child) => <tr key={`sub-${child.id}`} role="link" tabIndex={0} aria-label={`Open linked contract ${child.id}`} onClick={event => { if ((event.target as HTMLElement).closest("a,button,input,select,textarea,[role=button]")) return; navigate({ to: "/repository/$id", params: { id: child.id } }); }} onKeyDown={event => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); navigate({ to: "/repository/$id", params: { id: child.id } }); } }} className="cursor-pointer bg-muted/10 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"><td colSpan={visibleColumns.length} className="border-t px-4 py-2.5"><div className="ml-5 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 border-l pl-4 text-xs"><span className="min-w-52 flex-1"><span className="block text-[10px] uppercase tracking-wide text-muted-foreground">Linked contract · {child.type}</span><Link to="/repository/$id" params={{ id: child.id }} className="font-medium hover:text-primary hover:underline">{child.id} · {child.title}</Link></span><span className="min-w-32"><span className="block text-[10px] uppercase tracking-wide text-muted-foreground">Supplier</span>{child.supplier}</span><span className="min-w-28"><span className="block text-[10px] uppercase tracking-wide text-muted-foreground">Status</span>{child.workflowStatus}</span><span className="min-w-28"><span className="block text-[10px] uppercase tracking-wide text-muted-foreground">End date</span>{formatShortDate(child.end)}</span></div></td></tr>)}{showOutlineAgreements && outlineAgreements.filter((agreement) => agreement.contractId === contractRow.id).map((agreement) => {
+      <DataTable tableId="repository-procurement-columns-v3" rows={orderedFiltered} rowKey={(c) => c.id} pageSize={15} enableHeaderFilters hideTableMeta empty={repositoryEmpty} filterResetKey={filterResetKey} viewModes={viewModes} activeViewMode={repositoryView} onViewModeChange={(mode) => setRepositoryView(mode as RepositoryView)} viewSettings={viewSettings} customBody={customBody} onVisibleColumnIdsChange={ids=>setVisibleColumnIds(previous=>previous.join('|')===ids?previous:ids)} excludedFilterChipIds={["category", "zone"]} renderExpandedRows={(contractRow, visibleColumns) => repositoryView === "table" && (showOutlineAgreements || showSubAgreements) ? <>{showSubAgreements && rows.filter((child) => child.parentAgreement === contractRow.id).map((child) => { const amendment = repositoryRecords.find(record => record.id === contractRow.id)?.changes?.find(change => change.id === child.id && change.kind === 'Amendment' && change.status === 'Applied'); const spendDelta = amendment ? amendment.terms.value - amendment.before.value : 0; const endChanged = Boolean(amendment && amendment.terms.end !== amendment.before.end); const childOlas = outlineAgreements.filter(agreement => agreement.contractId === child.id); return <tr key={`sub-${child.id}`} role="link" tabIndex={0} aria-label={`Open linked contract ${child.id}`} onClick={event => { if ((event.target as HTMLElement).closest("a,button,input,select,textarea,[role=button]")) return; navigate({ to: "/repository/$id", params: { id: child.id } }); }} onKeyDown={event => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); navigate({ to: "/repository/$id", params: { id: child.id } }); } }} className="cursor-pointer bg-muted/10 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"><td colSpan={visibleColumns.length} className="border-t px-4 py-2.5"><div className="ml-5 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 border-l pl-4 text-xs"><span className="min-w-52 flex-1"><span className="block text-[10px] uppercase tracking-wide text-muted-foreground">Linked contract · {child.type}</span><Link to="/repository/$id" params={{ id: child.id }} className="font-medium hover:text-primary hover:underline">{child.id} · {child.title}</Link></span><span className="min-w-32"><span className="block text-[10px] uppercase tracking-wide text-muted-foreground">Supplier</span>{child.supplier}</span><span className="min-w-28"><span className="block text-[10px] uppercase tracking-wide text-muted-foreground">Status</span>{child.workflowStatus}</span><span className="min-w-28"><span className="block text-[10px] uppercase tracking-wide text-muted-foreground">End date</span>{formatShortDate(child.end)}</span>{amendment && <span className="min-w-40"><span className="block text-[10px] uppercase tracking-wide text-muted-foreground">Amendment impact</span><span className="font-medium">{spendDelta >= 0 ? '+' : ''}{fmtMoney(spendDelta)} spend</span>{endChanged && <span className="block text-muted-foreground">End date {formatShortDate(amendment.before.end)} → {formatShortDate(amendment.terms.end)}</span>}</span>}{showOutlineAgreements && childOlas.length > 0 && <span className="min-w-48"><span className="block text-[10px] uppercase tracking-wide text-muted-foreground">OLAs linked to this sub-agreement</span>{childOlas.map(agreement => <Link key={agreement.id} to="/outline-agreements/$id" params={{ id: agreement.id }} className="mt-0.5 block font-medium hover:text-primary hover:underline">OLA {agreement.id} · {fmtMoney(released(agreement))} / {fmtMoney(agreement.targetValue)}</Link>)}</span>}</div></td></tr>; })}{showOutlineAgreements && outlineAgreements.filter((agreement) => agreement.contractId === contractRow.id).map((agreement) => {
         const status = oaStatus(agreement);
         const used = released(agreement); const pct = consumedPct(agreement);
         const contractPaymentDays = contractRow.draft?.paymentDays ?? contractRow.contract?.paymentTerms;
@@ -816,7 +820,7 @@ export function RepositoryWorkspace() {
         </div>
       </div>} sortResetKey={ordering} onRowClick={(c) => openPreview(c.id)} onRowOpen={(c) => openPreview(c.id)} rowClassName={(c) => previewId === c.id ? "bg-accent/40" : "hover:bg-muted/40"} columns={[
         { id: "cwNumber", header: "CW Number", locked: true, className: "whitespace-nowrap font-medium tabular-nums", sort: (c) => c.id, filterKind: "text", filterValue: (c) => c.id, cell: (c) => <span>{c.id}</span> },
-        { id: "title", header: "Contract Name", locked: true, sort: (c) => c.title, filterKind: "text", filterValue: (c) => c.title, cell: (c) => <><span className="inline-block min-w-40 whitespace-normal font-medium text-foreground">{c.title}</span><div className="text-xs text-muted-foreground">{c.archived ? "Archived" : c.draft ? "Authored draft" : `v${c.version}`}</div></> },
+        { id: "title", header: "Contract Name", locked: true, sort: (c) => c.title, filterKind: "text", filterValue: (c) => c.title, cell: (c) => <><span className="inline-block min-w-40 whitespace-normal font-medium text-foreground">{c.title}</span><div className="flex items-center gap-1.5 text-xs text-muted-foreground">{c.archived ? "Archived" : c.draft ? "Authored draft" : `v${c.version}`}{c.draft?.createdWithCopilot && <span className="rounded-sm bg-primary-soft px-1.5 py-0.5 font-medium text-primary">Copilot</span>}</div></> },
         { id: "supplier", header: "Supplier", locked: true, sort: (c) => c.supplier, filterKind: "text", filterValue: (c) => c.supplier, cell: (c) => <IdentityAvatar name={c.supplier} size="small" ariaLabel={`Open ${c.supplier} supplier profile`} onClick={(event) => { event.stopPropagation(); setProfileTarget({ type: "supplier", name: c.supplier }); }} className="max-w-56" /> },
         { id: "progress", header: "Progress", sort: (c: Row) => BOARD_STATUSES.indexOf(c.workflowStatus), filterKind: "text", filterValue: (c: Row) => progressTags(c.workflowStatus, c.draft ?? undefined).join(" "), cell: (c: Row) => <RepositoryProgressCell row={c} draft={drafts.find((draft) => draft.id === c.id) ?? undefined} approval={approvals.find((approval) => approval.id === c.id)} packet={signaturePackets.filter((packet) => packet.contractId === c.id && packet.status !== "Voided").at(-1)} supplierReviewComplete={negotiations.find((negotiation) => negotiation.id === c.id)?.status === "Agreed"} /> },
         { id: "waiting", header: "Waiting on", hidden: true, className: "whitespace-nowrap", sort: (c: Row) => c.waiting.party, filterKind: "text", filterValue: (c: Row) => c.waiting.party, cell: (c: Row) => c.waiting.party === "Nobody" ? <span className="text-xs text-muted-foreground">On track</span> : <><span className="text-sm font-medium">{c.waiting.party}</span><div className="text-xs text-muted-foreground">{c.waiting.reason}</div></> },
@@ -832,7 +836,7 @@ export function RepositoryWorkspace() {
           sort: (c: Row) => c[key] as string | number,
           cell: (c: Row) => {
             const value = c[key];
-            if (key === "upcomingEvents") return <UpcomingContractEventsCell events={upcomingContractualEvents(c)} />;
+            if (key === "upcomingEvents") return <UpcomingContractEventsCell events={upcomingContractualEvents(c, ctx.obligations)} />;
             if (key === "value") {
               if (value == null) return "Not set";
               const currency = String(c.currency || "USD").trim().toUpperCase();

@@ -72,7 +72,7 @@ export function buildDemoLifecycleTracking(contractId: string, progress: Lifecyc
   }
 
   if (progress !== 'Completed') {
-    const stage = CONTRACT_LIFECYCLE_STAGES[activeIndex]!;
+    const stage = CONTRACT_LIFECYCLE_STAGES[activeIndex as 0 | 1 | 2 | 3]!;
     events.push({ id: eventId(contractId, stage, 1, 'started'), stage, cycle: 1, action: 'started', occurredAt: cursor, source: 'demo' });
   }
 
@@ -150,8 +150,9 @@ export function lifecycleTotalDays(tracking: ContractLifecycleTracking, through:
 export interface LifecyclePortfolioSummary {
   sampleSize: number;
   stageMedians: Record<ContractLifecycleStage, number | null>;
-  medianTimeToSignature: number | null;
-  medianExecutionReadiness: number | null;
+  averageTimeToSignature: number | null;
+  averageExecutionReadiness: number | null;
+  averageSignedToReadiness: number | null;
 }
 
 function median(values: number[]): number | null {
@@ -161,7 +162,11 @@ function median(values: number[]): number | null {
   return Math.round(sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2);
 }
 
-/** Portfolio medians are calculated from complete per-contract event histories. */
+function average(values: number[]): number | null {
+  return values.length ? Math.round(values.reduce((total, value) => total + value, 0) / values.length) : null;
+}
+
+/** Stage medians and end-to-end averages use complete per-contract event histories. */
 export function lifecyclePortfolioSummary(records: Record<string, ContractLifecycleTracking>): LifecyclePortfolioSummary {
   const completedRecords = Object.values(records).filter(record =>
     CONTRACT_LIFECYCLE_STAGES.every(stage => lifecycleDurations(record).some(duration => duration.stage === stage)),
@@ -173,14 +178,17 @@ export function lifecyclePortfolioSummary(records: Record<string, ContractLifecy
   return {
     sampleSize: completedRecords.length,
     stageMedians,
-    medianTimeToSignature: median(completedRecords.flatMap(record => {
+    averageTimeToSignature: average(completedRecords.flatMap(record => {
       const value = lifecycleTotalDays(record, CONTRACT_LIFECYCLE_STAGES.slice(0, 4));
       return value === null ? [] : [value];
     })),
-    medianExecutionReadiness: median(completedRecords.flatMap(record => {
+    averageExecutionReadiness: average(completedRecords.flatMap(record => {
       const value = lifecycleTotalDays(record, [...CONTRACT_LIFECYCLE_STAGES]);
       return value === null ? [] : [value];
     })),
+    averageSignedToReadiness: average(completedRecords.flatMap(record =>
+      lifecycleDurations(record).filter(duration => duration.stage === 'SAP setup').map(duration => duration.days),
+    )),
   };
 }
 

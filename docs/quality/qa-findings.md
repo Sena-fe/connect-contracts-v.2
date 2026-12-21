@@ -67,3 +67,32 @@ Severity scale (Nielsen): 0 no problem, 1 cosmetic, 2 minor, 3 major, 4 catastro
 - Re-run Impeccable Hardening after resolving the engine download certificate issue.
 - Continue the remaining checklist scenarios; do not infer coverage from this single boundary review.
 - Review the dirty working-tree edits with their author before using them as the basis for new fixes.
+
+## Amendment evolution and linked OLA synchronization — source review (2026-12-18)
+
+This is a source-only review of the requested workflow; no UI execution or amendment mutation was performed.
+
+### Confirmed source behavior and gap
+
+- Severity: 3 (major workflow/data-consistency gap); confidence: high for the inspected code.
+- `src/lib/contract-changes.ts` stores `before` and proposed `terms` snapshots. Applying the change requires both Legal and Procurement approvals, signature for an amendment, and an effective date no later than `DEMO_AS_OF`.
+- `src/data/contracts.ts` overlays an applied amendment's terms onto the original repository contract and increments its version. The original can therefore show its current terms after application, while the saved change keeps its before/after data.
+- No linked OLA update is performed in `applyContractChange` or `RequestContext.activateContractChange`. `OutlineAgreement.amendmentSync` is only a `'Required'` flag; it does not identify changed values, store a before/after OLA snapshot, or represent an approval decision.
+- The contract detail Activity tab renders `ContractAuditWorkspace`; no dedicated spend/term evolution view was observed in that tab. The Contracts table's sub-agreement rows do not yet show amendment deltas.
+- A separate `RepositoryAmendment` state path exists in `src/data/contracts.ts`; its current transition records review status and activity but does not represent signed execution or apply terms. It should not be treated as the same state machine as `ContractChange` without consolidation.
+
+### Product questions before implementation
+
+- The user's desired timing is clear for applying an amendment after approval and signature; whether a signed amendment with a future effective date should update current terms immediately or remain scheduled until that date is not defined in the product rules.
+- If several OLAs are linked, it is not defined how an increase in contract value is allocated among them. Copying the amended contract total to every OLA could overstate aggregate purchasing authority.
+- The user asked for approval before automatically updating affected OLA fields, but the exact approver and whether this reuses the existing OLA DAG/SAP update flow are not yet specified.
+
+### Proposed safe flow for owner review
+
+1. Keep the original contract's currently effective values unchanged while an amendment is Draft, In review, Approved-but-not-signed, or signed with a future effective date.
+2. After required approval and signature (and at the effective date), apply the new contract terms as a new version. Retain an immutable snapshot per amendment and calculate spend delta and duration delta from the prior version.
+3. Show an evolution timeline in Contract Activity and show each amendment's spend/time delta in the sub-agreement row. Present spend as original amount + net amendments = current amount, so the original total is never counted twice.
+4. For each linked OLA, create a pending update containing only fields changed by the signed amendment (end date, approved value change, payment terms). Show a before/after diff for the contract owner to approve, retain OLA history, and route approved updates through the existing OLA/SAP update path. Do not copy the entire contract total to multiple OLAs without an explicit allocation rule.
+5. In the prototype, show an in-product pending-update state only; do not send external email.
+
+No checklist item was marked complete: this review did not exercise the workflow in the UI.

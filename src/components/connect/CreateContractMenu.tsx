@@ -43,7 +43,7 @@ export function CreateContractMenu({ label = 'Create New', size = 'default', var
   function startWithAi() {
     setDialog(null);
     setMenuOpen(false);
-    stageAiCreationContext({});
+    stageAiCreationContext({ createdWithCopilot: true });
     void navigate({ to: '/contract-bulk-import' });
   }
   function importExcel(selected: File | undefined) {
@@ -69,7 +69,7 @@ export function CreateContractMenu({ label = 'Create New', size = 'default', var
         </div>
         <div className="mx-1 my-2 border-t" />
         <p className="px-2 pb-1 pt-1 text-sm font-medium text-muted-foreground">Import existing information</p>
-        <Button type="button" variant="ghost" size="small" onClick={() => { setMenuOpen(false); stageAiCreationContext({ sourceDocumentRequested: true }); void navigate({ to: '/contract-bulk-import' }); }} className="h-auto w-full justify-start gap-3 rounded-md px-3 py-2.5 text-left"><FileText className="size-5 shrink-0 text-muted-foreground" /><span><span className="block text-sm font-medium">Import a document</span><span className="mt-0.5 block text-sm font-normal text-muted-foreground">PDF or Word · get help with AI</span></span></Button>
+        <Button type="button" variant="ghost" size="small" onClick={() => { setMenuOpen(false); stageAiCreationContext({ sourceDocumentRequested: true, createdWithCopilot: true }); void navigate({ to: '/contract-bulk-import' }); }} className="h-auto w-full justify-start gap-3 rounded-md px-3 py-2.5 text-left"><FileText className="size-5 shrink-0 text-muted-foreground" /><span><span className="block text-sm font-medium">Import a document</span><span className="mt-0.5 block text-sm font-normal text-muted-foreground">PDF or Word · get help with AI</span></span></Button>
         <Button type="button" variant="ghost" size="small" onClick={() => { setFile(null); openDialog('excel'); }} className="h-auto w-full justify-start gap-3 rounded-md px-3 py-2.5 text-left"><FileSpreadsheet className="size-5 shrink-0 text-muted-foreground" /><span><span className="block text-sm font-medium">Import from Excel</span><span className="mt-0.5 block text-sm font-normal text-muted-foreground">One or multiple drafts</span></span></Button>
       </PopoverContent>
     </Popover>

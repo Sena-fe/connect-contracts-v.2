@@ -10,13 +10,13 @@ import {
   AlertTriangle,
   Download,
   MessageSquare,
-  CalendarPlus,
   Pencil,
   Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { SearchSelect } from "@/components/connect/SearchSelect";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Pill } from "@/components/connect/primitives";
@@ -25,13 +25,15 @@ import {
   DEMO_AS_OF,
   OBLIGATION_TYPES,
   OBLIGATION_FREQUENCIES,
+  obligationReminderOffsets,
   obligationErrors,
   saveObligation,
   obligationEvidenceErrors,
   submitObligationEvidence,
   reviewObligationEvidence,
   obligationAction,
-  nextObligation,
+  completeObligation,
+  setObligationState,
   simulateAI,
   type ObligationRecord,
 } from "@/data/contracts";
@@ -42,14 +44,52 @@ export function ObligationFields({
   value,
   onChange,
   contracts,
+  clauses = [],
+  users = [],
   locked = false,
 }: {
   value: ObligationRecord;
   onChange: (o: ObligationRecord) => void;
   contracts: ObligationRecord["contract"][];
+  clauses?: { id: string; name: string }[];
+  users?: string[];
   locked?: boolean;
 }) {
-  const set = (key: keyof ObligationRecord, v: string) => onChange({ ...value, [key]: v });
+  const set = (key: keyof ObligationRecord, v: string) => onChange({ ...value, [key]: v, ...(key === 'due' ? { reminders: (value.reminders ?? []).map(reminder => ({ ...reminder, date: v, offsets: obligationReminderOffsets(value.frequency), enabled: true })) } : {}) });
+  const recurring = ['Weekly','Monthly','Quarterly'].includes(value.frequency);
+  const semiAnnual = value.frequency === 'Semi-annual';
+  const setFrequency = (frequency: string) => {
+    const recurringNext = ['Weekly','Monthly','Quarterly'].includes(frequency);
+    const semi = frequency === 'Semi-annual';
+    const { startDate: _oldStartDate, secondDueDate: _oldSecondDueDate, ...baseValue } = value;
+    const nextValue = { ...baseValue, frequency, ...(recurringNext || semi ? { startDate: '' } : {}), ...(semi ? { secondDueDate: '' } : {}), due: recurringNext || semi ? '' : (value.due || value.contract.start) };
+    const offsets = obligationReminderOffsets(frequency);
+    onChange({ ...nextValue, reminders: (value.reminders ?? []).map(reminder => ({ ...reminder, date: nextValue.due || nextValue.startDate || '', offsets, enabled: true })) });
+  };
+  const setStartDate = (date: string) => {
+    const interval = { Weekly: 7 }[value.frequency as 'Weekly'] ?? 0;
+    let due = date;
+    if (interval && date) { const d = new Date(`${date}T00:00:00Z`); d.setUTCDate(d.getUTCDate()+interval); due = d.toISOString().slice(0,10); }
+    else if (date && ['Monthly','Quarterly'].includes(value.frequency)) { const d = new Date(`${date}T00:00:00Z`); const n = value.frequency === 'Monthly' ? 1 : 3; const day = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth()+n); d.setUTCDate(Math.min(day,new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate())); due = d.toISOString().slice(0,10); }
+    onChange({ ...value, startDate: date, due, reminders: (value.reminders ?? []).map(reminder => ({ ...reminder, date: due, offsets: obligationReminderOffsets(value.frequency), enabled: true })) });
+  };
+  const setSourceClause = (name: string) => {
+    const clauseName = name.toLowerCase();
+    const inheritedType = /rebate/.test(clauseName) ? 'Rebate'
+      : /payment|invoice/.test(clauseName) ? 'Payment'
+        : /insurance/.test(clauseName) ? 'Insurance certificate'
+          : /security|cyber/.test(clauseName) ? 'Security'
+            : /data|privacy|dpa/.test(clauseName) ? 'Data'
+              : /sla|service level/.test(clauseName) ? 'SLA report'
+                : /audit/.test(clauseName) ? 'Audit'
+                  : /price/.test(clauseName) ? 'Price review'
+                    : /access/.test(clauseName) ? 'Access review'
+                      : /quality/.test(clauseName) ? 'Quality'
+                        : /confidentiality|nda/.test(clauseName) ? 'Confidentiality'
+                          : /deliverable|scope/.test(clauseName) ? 'Deliverable'
+                            : '';
+    onChange({ ...value, clauseRef: name, ...(inheritedType ? { type: inheritedType } : {}) });
+  };
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <label className="text-sm sm:col-span-2">
@@ -72,10 +112,11 @@ export function ObligationFields({
         </NativeSelect>
       </label>
       <label className="text-sm sm:col-span-2">
-        Commitment
+        Commitment description
         <Textarea
-          aria-label="Commitment"
+          aria-label="Commitment description"
           value={value.detail}
+          placeholder="Describe what must happen, what evidence is expected and when it is due."
           onChange={(e) => set("detail", e.target.value)}
         />
       </label>
@@ -86,7 +127,7 @@ export function ObligationFields({
             aria-label={key === "party" ? "Responsible party" : key}
             className="mt-1 h-10 w-full rounded-sm border bg-background px-3"
             value={value[key]}
-            onChange={(e) => set(key, e.target.value)}
+            onChange={(e) => key === 'frequency' ? setFrequency(e.target.value) : set(key, e.target.value)}
           >
             {(key === "type"
               ? OBLIGATION_TYPES
@@ -99,27 +140,52 @@ export function ObligationFields({
               <option key={v}>{v}</option>
             ))}
           </NativeSelect>
+          {key === 'frequency' && <span className="mt-1 block text-xs text-muted-foreground">One-time commitments use a single due date. Milestone is a dated deliverable type, not a repeat schedule.</span>}
         </label>
       ))}
       {(
         [
           ["clauseRef", "Source clause"],
-          ["owner", "Accountable owner"],
-          ["reviewer", "Evidence reviewer"],
-          ["due", "Due date"],
         ] as const
       ).map(([key, label]) => (
         <label className="text-sm" key={key}>
           {label}
-          <Input
+          <NativeSelect
             aria-label={label}
-            className="mt-1"
-            type={key === "due" ? "date" : "text"}
+            className="mt-1 h-10 w-full rounded-sm border bg-background px-3"
             value={value[key]}
-            onChange={(e) => set(key, e.target.value)}
-          />
+            onChange={(e) => setSourceClause(e.target.value)}
+          >
+            <option value="">No clause linked</option>
+            {value.clauseRef && !clauses.some(clause => clause.name === value.clauseRef) && <option value={value.clauseRef}>{value.clauseRef}</option>}
+            {clauses.map(clause => <option key={clause.id} value={clause.name}>{clause.name}</option>)}
+          </NativeSelect>
+          <span className="mt-1 block text-xs text-muted-foreground">An obligation can be tracked without linking it to a contract clause.</span>
         </label>
       ))}
+      <label className="text-sm">
+        Accountable owner
+        <SearchSelect
+          ariaLabel="Accountable owner"
+          placeholder="Search users by name"
+          emptyLabel="Choose a user"
+          value={value.owner}
+          options={users}
+          onChange={owner => onChange({ ...value, owner, reviewer: owner, ...(value.reminders ? { reminders: value.reminders.map(reminder => ({ ...reminder, recipients: reminder.recipients.length ? reminder.recipients : [owner].filter(Boolean) })) } : {}) })}
+          className="mt-1 w-full"
+        />
+      </label>
+      {recurring ? <label className="text-sm">
+        Start date
+        <Input aria-label="Start date" className="mt-1" type="date" value={value.startDate ?? ''} onChange={(e) => setStartDate(e.target.value)} />
+        <span className="mt-1 block text-xs text-muted-foreground">The first due date is one {value.frequency === 'Weekly' ? 'week' : value.frequency === 'Monthly' ? 'month' : 'quarter'} after this date. It repeats until the agreement ends.</span>
+      </label> : semiAnnual ? <>
+        <label className="text-sm">First due date<Input aria-label="First due date" className="mt-1" type="date" value={value.startDate ?? ''} onChange={(e) => onChange({ ...value, startDate:e.target.value, due:e.target.value, reminders:(value.reminders ?? []).map(reminder => ({...reminder,date:e.target.value,offsets:obligationReminderOffsets(value.frequency),enabled:true})) })} /></label>
+        <label className="text-sm">Second due date<Input aria-label="Second due date" className="mt-1" type="date" value={value.secondDueDate ?? ''} onChange={(e) => set('secondDueDate',e.target.value)} /><span className="mt-1 block text-xs text-muted-foreground">These two dates repeat each year until the agreement ends.</span></label>
+      </> : <label className="text-sm">
+        Due date
+        <Input aria-label="Due date" className="mt-1" type="date" value={value.due} onChange={(e) => set("due", e.target.value)} />
+      </label>}
     </div>
   );
 }
@@ -133,7 +199,7 @@ function download(name: string, text: string, dataUrl = "") {
 }
 
 export function ObligationDetailWorkspace({ id }: { id: string }) {
-  const { obligations, saveTrackedObligation } = useRequests();
+  const { obligations, saveTrackedObligation, deleteTrackedObligation } = useRequests();
   const o = obligations.find((r) => r.id === id);
   const { persona } = usePersona();
   const manage = canAct(persona, "obligation.complete");
@@ -149,6 +215,7 @@ export function ObligationDetailWorkspace({ id }: { id: string }) {
   const [message, setMessage] = useState("");
   const [analysis, setAnalysis] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   if (!o) return <p>Obligation not found.</p>;
   function commit(next: ObligationRecord, success: string) {
     if (next === o) {
@@ -160,7 +227,6 @@ export function ObligationDetailWorkspace({ id }: { id: string }) {
     setMessage(success);
     setNote("");
   }
-  const next = nextObligation(o, obligations);
   return (
     <>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
@@ -182,7 +248,7 @@ export function ObligationDetailWorkspace({ id }: { id: string }) {
         {manage && <Button
           variant="outline"
           size="sm"
-          disabled={!!o.completed}
+          disabled={!!o.completed || !!o.cancelledAt}
           onClick={() => {
             setEdit(o);
             setReason("");
@@ -192,6 +258,10 @@ export function ObligationDetailWorkspace({ id }: { id: string }) {
           <Pencil className="size-4" />
           Edit tracking
         </Button>}
+        {manage && !o.completed && !o.cancelledAt && <Button variant="primary" size="sm" onClick={() => saveTrackedObligation(completeObligation(o))}><Check className="size-4"/>Mark as done</Button>}
+        {manage && !o.completed && !o.cancelledAt && <Button variant="outline" size="sm" onClick={() => saveTrackedObligation(setObligationState(o, o.pausedAt ? 'resume' : 'pause', o.pausedAt ? 'Resumed by accountable owner' : 'Paused by accountable owner'))}>{o.pausedAt ? 'Resume' : 'Pause'}</Button>}
+        {manage && !o.completed && !o.cancelledAt && <Button variant="outline" size="sm" onClick={() => saveTrackedObligation(setObligationState(o, 'cancel', 'Cancelled by accountable owner'))}>Cancel series</Button>}
+        {manage && <Button variant="outline" size="sm" onClick={() => setConfirmDelete(true)}>Delete</Button>}
         <Button
           variant="outline"
           size="sm"
@@ -218,13 +288,15 @@ export function ObligationDetailWorkspace({ id }: { id: string }) {
             {[
               ["Agreement", o.contract.title],
               ["Supplier", o.contract.supplier],
-              ["Source clause", o.clauseRef],
+              ["Source clause", o.clauseRef || "Not linked to a clause"],
               ["Accountable owner", o.owner],
               ["Evidence reviewer", o.reviewer],
               ["Responsible party", o.party],
               ["Frequency", o.frequency],
+              ["Start date", o.startDate || "Not set"],
               ["Original due date", o.originalDue],
               ["Current due date", o.due],
+              ["Second annual due date", o.secondDueDate || "Not applicable"],
               ["Completed", o.completed ?? "Not completed"],
               ["Evidence status", o.review],
               ["Reporting date", DEMO_AS_OF],
@@ -458,29 +530,7 @@ export function ObligationDetailWorkspace({ id }: { id: string }) {
               Reopen
             </Button>}
           </div>
-          {manage && o.completed && (
-            <div className="mt-6 border-t pt-4">
-              <Button
-                disabled={!next}
-                onClick={() => {
-                  if (next) {
-                    saveTrackedObligation(next);
-                    setMessage(`Next occurrence ${next.id} registered, due ${next.due}.`);
-                  }
-                }}
-              >
-                <CalendarPlus className="size-4" />
-                Create next occurrence
-              </Button>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {next
-                  ? `Next due: ${next.due}`
-                  : obligations.some((r) => r.parentId === o.id)
-                    ? "The next occurrence is already registered."
-                    : "No further occurrence within this agreement term."}
-              </p>
-            </div>
-          )}
+          {manage && o.completed && o.frequency !== 'One-time' && <p className="mt-6 border-t pt-4 text-sm text-muted-foreground">{obligations.find(record => record.parentId === o.id) ? `The next occurrence is scheduled for ${obligations.find(record => record.parentId === o.id)?.due}.` : 'The recurring series has ended with this agreement term.'}</p>}
         </TabsContent>
         <TabsContent value="history">
           {o.events.map((e) => (
@@ -549,6 +599,13 @@ export function ObligationDetailWorkspace({ id }: { id: string }) {
               </Button>
             </>
           )}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <DialogContent>
+          <DialogTitle>Delete this obligation?</DialogTitle>
+          <DialogDescription>This removes the obligation, its history and any future occurrences in its series. It does not change the signed contract.</DialogDescription>
+          <div className="mt-4 flex justify-end gap-2"><Button variant="outline" onClick={() => setConfirmDelete(false)}>Keep obligation</Button><Button variant="destructive" onClick={() => { deleteTrackedObligation(o.id); setConfirmDelete(false); }}>Delete obligation</Button></div>
         </DialogContent>
       </Dialog>
     </>

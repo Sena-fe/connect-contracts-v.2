@@ -19,7 +19,7 @@ import { compareOaPaymentTerms, consumedPct, linkOa, linesTotal, nextOaId, oaErr
 import { CreateOaWorkflow } from '@/components/connect/OutlineAgreementAuthoring';
 
 const contractById = (id: string | null) => (id ? CONTRACTS.find(c => c.id === id) ?? null : null);
-const agreementDisplayStatus = (row: OutlineAgreement) => row.amendmentSync === 'Required' ? 'Amendment update needed' : consumedPct(row) >= 90 && consumedPct(row) < 100 ? 'High consumption' : oaStatus(row);
+const agreementDisplayStatus = (row: OutlineAgreement) => row.amendmentSync === 'Required' || row.amendmentUpdates?.some(update => update.status === 'Pending') ? 'Amendment update needed' : consumedPct(row) >= 90 && consumedPct(row) < 100 ? 'High consumption' : oaStatus(row);
 export const oaContract = contractById;
 export function oaContext(oa: OutlineAgreement, drafts: AuthoringDraft[] = []) {
   const contract = contractById(oa.contractId);
@@ -91,9 +91,9 @@ function SupplierProfileCell({ supplier, rows }: { supplier: string; rows: Outli
 }
 
 export function OaPaymentTermsMatch({ agreementTerms, contractDays, contractBasis, showContractDetail = false }: {
-  agreementTerms?: string;
-  contractDays?: number | string;
-  contractBasis?: string;
+  agreementTerms?: string | undefined;
+  contractDays?: number | string | undefined;
+  contractBasis?: string | undefined;
   showContractDetail?: boolean;
 }) {
   const comparison = compareOaPaymentTerms(agreementTerms, contractDays, contractBasis);
@@ -266,20 +266,43 @@ export function LinkOaDialog({ contractId, trigger }: { contractId: string; trig
 
 /** Contract-page section: all OAs under this contract with roll-up. */
 export function ContractOutlineAgreements({ contractId, value }: { contractId: string; value: number }) {
-  const { outlineAgreements } = useRequests();
+  const { outlineAgreements, applyOlaAmendmentTerms, applyOlaAmendmentUpdate } = useRequests();
+  const [amendmentAllocations, setAmendmentAllocations] = useState<Record<string, string>>({});
   const rows = outlineAgreements.filter(a => a.contractId === contractId);
   const total = rows.reduce((s, a) => s + a.targetValue, 0);
+  const pendingTermsUpdate = rows.flatMap(row => row.amendmentUpdates ?? []).find(update => update.status === 'Pending' && !update.termsApplied);
   return (
     <section className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">{rows.length} outline agreement{rows.length === 1 ? '' : 's'}</p><p className="mt-0.5 text-xs text-muted-foreground">{fmtMoney(rows.reduce((s, a) => s + released(a), 0))} released of {fmtMoney(total)} target · {fmtMoney(value)} contract spend</p></div><div className="flex gap-2"><LinkOaDialog contractId={contractId} /><CreateOaWorkflow contractId={contractId} trigger={<Button size="sm"><Plus className="size-3.5" />Add outline agreement</Button>} /></div></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">{rows.length} outline agreement{rows.length === 1 ? '' : 's'}</p><p className="mt-0.5 text-xs text-muted-foreground">{fmtMoney(rows.reduce((s, a) => s + released(a), 0))} released of {fmtMoney(total)} target · {fmtMoney(value)} contract spend</p></div><div className="flex gap-2"><LinkOaDialog contractId={contractId} /><CreateOaWorkflow contractId={contractId} directFromContract trigger={<Button size="sm"><Plus className="size-3.5" />Add outline agreement</Button>} /></div></div>
       {value > 0 && total > value && <p className="text-xs text-primary">Linked targets exceed the contract committed value.</p>}
+      {pendingTermsUpdate && <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-primary/30 bg-primary-soft/30 p-3"><p className="text-xs">Amendment <span className="font-semibold">{pendingTermsUpdate.amendmentId}</span> changes dates or payment terms. Apply those changes to every OLA linked to this contract.</p><Button size="sm" onClick={() => { if (!applyOlaAmendmentTerms(pendingTermsUpdate.amendmentId)) { toast.error('This OLA update is no longer pending.'); return; } toast.success('Dates and payment terms updated on all linked OLAs.'); }}>Apply to all linked OLAs</Button></div>}
       {rows.length ? <div className="space-y-2">{rows.map(row => {
         const pct = consumedPct(row); const status = agreementDisplayStatus(row);
-        return <Link key={row.id} to="/outline-agreements/$id" params={{id:row.id}} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 rounded-md border bg-card p-3 transition-colors hover:bg-muted/30 sm:p-4">
-          <span className="min-w-0"><span className="block truncate text-sm font-medium">{row.description}</span><span className="mt-0.5 block text-xs text-muted-foreground">{row.id} · {row.type} contract</span></span>
-          <span className="justify-self-end"><Tag appearance="outline" tone={status==='Active'?'positive':status==='Consumed'||status==='Expired'?'danger':status==='High consumption'?'warning':'neutral'}>{status}</Tag></span>
-          <span className="col-span-2 grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-4"><span className="min-w-0"><span className="flex justify-between gap-2 text-xs tabular-nums"><span className="truncate">{fmtMoney(released(row))} / {fmtMoney(row.targetValue)}</span><span className="shrink-0 font-semibold">{pct}%</span></span><span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted"><span className={`block h-full ${pct>=100?'bg-unfavorable':pct>=90?'bg-primary':'bg-favorable'}`} style={{width:`${Math.min(100,pct)}%`}}/></span></span><span className="min-w-0 text-xs text-muted-foreground"><span className="block text-[10px] font-medium uppercase tracking-wide">Validity</span><span className="block truncate">{row.start} → {row.end}</span></span></span>
-        </Link>;
+        return <div key={row.id} className="space-y-2">
+          <Link to="/outline-agreements/$id" params={{id:row.id}} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 rounded-md border bg-card p-3 transition-colors hover:bg-muted/30 sm:p-4">
+            <span className="min-w-0"><span className="block truncate text-sm font-medium">{row.description}</span><span className="mt-0.5 block text-xs text-muted-foreground">{row.id} · {row.type} contract</span></span>
+            <span className="justify-self-end"><Tag appearance="outline" tone={status==='Active'?'positive':status==='Consumed'||status==='Expired'?'danger':status==='High consumption'?'warning':'neutral'}>{status}</Tag></span>
+            <span className="col-span-2 grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-4"><span className="min-w-0"><span className="flex justify-between gap-2 text-xs tabular-nums"><span className="truncate">{fmtMoney(released(row))} / {fmtMoney(row.targetValue)}</span><span className="shrink-0 font-semibold">{pct}%</span></span><span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted"><span className={`block h-full ${pct>=100?'bg-unfavorable':pct>=90?'bg-primary':'bg-favorable'}`} style={{width:`${Math.min(100,pct)}%`}}/></span></span><span className="min-w-0 text-xs text-muted-foreground"><span className="block text-[10px] font-medium uppercase tracking-wide">Validity</span><span className="block truncate">{row.start} → {row.end}</span></span></span>
+          </Link>
+          {(row.amendmentUpdates ?? []).map(update => {
+            const linkedCount = rows.length;
+            const defaultAllocation = linkedCount === 1 ? update.spendDelta : 0;
+            const allocation = Number(amendmentAllocations[`${row.id}:${update.amendmentId}`] ?? defaultAllocation);
+            const appliedAllocation = outlineAgreements.flatMap(item => item.amendmentUpdates ?? []).filter(item => item.amendmentId === update.amendmentId && item.status === 'Applied').reduce((sum, item) => sum + (item.spendAllocation ?? 0), 0);
+            const unallocated = update.spendDelta - appliedAllocation;
+            return <div key={update.amendmentId} className={`rounded-md border p-3 ${update.status === 'Pending' ? 'border-primary/30 bg-primary-soft/30' : 'bg-muted/20'}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">{update.status === 'Pending' ? 'Amendment update to review' : 'Amendment update applied'}</p><Tag appearance="outline" size="small" tone={update.status === 'Pending' ? 'warning' : 'positive'}>{update.status}</Tag></div>
+              <p className="mt-1 text-xs text-muted-foreground">{update.amendmentId} · {update.termsApplied ? 'Dates and payment terms are applied across the linked OLAs.' : 'Dates and payment terms will apply across all linked OLAs.'} Allocate any spend change to this OLA.</p>
+              <div className="mt-2 grid gap-1 text-xs sm:grid-cols-2"><p><span className="font-medium">Validity:</span> {update.beforeStart} → {update.beforeEnd} <span className="text-muted-foreground">to</span> {update.start} → {update.end || 'Perpetual'}</p><p><span className="font-medium">Payment terms:</span> {update.beforePaymentTerms || 'Not recorded'}{update.beforePaymentRunFrequency ? ` · ${update.beforePaymentRunFrequency}` : ''} <span className="text-muted-foreground">to</span> {update.paymentTerms || 'Not recorded'}{update.paymentRunFrequency ? ` · ${update.paymentRunFrequency}` : ''}</p></div>
+              {update.status === 'Pending' && <div className="mt-3 flex flex-wrap items-end gap-2 border-t pt-3">
+                <label className="grid min-w-40 flex-1 gap-1 text-xs font-medium">Spend change allocated to this OLA · {update.currency}<Input aria-label={`Spend change allocation for ${row.id}`} type="number" step="0.01" disabled={!update.termsApplied} value={amendmentAllocations[`${row.id}:${update.amendmentId}`] ?? String(defaultAllocation)} onChange={event => setAmendmentAllocations(current => ({ ...current, [`${row.id}:${update.amendmentId}`]: event.target.value }))}/></label>
+                <span className="pb-2 text-xs text-muted-foreground">Remaining to allocate: {fmtMoney(unallocated)} {update.currency}</span>
+                <Button size="sm" disabled={!update.termsApplied} onClick={() => { if (!applyOlaAmendmentUpdate(row.id, update.amendmentId, allocation)) { toast.error('That allocation exceeds the amendment amount still available.'); return; } toast.success(`${row.id} updated from amendment ${update.amendmentId}.`); }}>Apply spend allocation</Button>
+              </div>}
+              {update.status === 'Applied' && <p className="mt-2 text-xs text-muted-foreground">Updated dates and payment terms · {update.spendAllocation ? `${fmtMoney(update.spendAllocation, update.currency)} spend change applied` : 'no spend allocated'} · pending SAP sync.</p>}
+            </div>;
+          })}
+        </div>;
       })}</div> : <div className="rounded-md border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">No outline agreements are linked yet. Create one or link a standalone agreement.</div>}
     </section>
   );
@@ -291,7 +314,7 @@ export function ContractOaSummary({ contractId, value }: { contractId: string; v
   const target = rows.reduce((sum, row) => sum + row.targetValue, 0);
   const releasedValue = rows.reduce((sum, row) => sum + released(row), 0);
   const pct = target ? Math.round(releasedValue / target * 100) : 0;
-  const issue = rows.some(row => row.amendmentSync === 'Required');
+  const issue = rows.some(row => row.amendmentSync === 'Required' || row.amendmentUpdates?.some(update => update.status === 'Pending'));
   const consumed = rows.some(row => oaStatus(row) === 'Consumed');
   const label = issue ? 'Amendment update needed' : consumed ? 'Consumed' : rows.length ? 'On track' : 'No agreements linked';
   return <div className="border-t px-4 py-3 sm:col-span-2 xl:col-span-5">

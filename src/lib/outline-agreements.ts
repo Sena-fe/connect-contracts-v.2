@@ -15,10 +15,28 @@ export interface OaClause { id: string; title: string; text: string; approval: O
 export interface OaRelease { id: string; date: string; reference: string; amount: number; by: string }
 export interface OaParty { role: string; name: string; contact: string }
 export interface OaEvent { at: string; by: string; text: string }
+export interface OlaAmendmentUpdate {
+  amendmentId: string;
+  parentContractId: string;
+  signedAt: string;
+  beforeStart: string;
+  beforeEnd: string;
+  beforePaymentTerms: string;
+  beforePaymentRunFrequency?: string;
+  start: string;
+  end: string;
+  paymentTerms: string;
+  paymentRunFrequency?: string;
+  spendDelta: number;
+  currency: string;
+  status: 'Pending' | 'Applied';
+  termsApplied?: boolean;
+  spendAllocation?: number;
+}
 export interface OutlineAgreement {
   id: string; supplier: string; contractId: string | null; type: OaType; description: string;
   start: string; end: string; targetValue: number; currency: string;
-  lines: OaLine[]; clauses?: OaClause[]; parties?: OaParty[]; plant?: string; supplierId?: string; purchasingOrg?: string; purchasingGroup?: string; companyCode?: string; category?: string; subcategory?: string; zone?: string; country?: string; incoterms?: string; paymentTerms?: string; lifecycleStatus?: 'Draft'; syncStatus?: 'Pending Approval' | 'Pending SAP'; sourceKind?: 'scratch' | 'copy' | 'ai'; amendmentSync?: 'Required'; releases: OaRelease[]; history: OaEvent[];
+  lines: OaLine[]; clauses?: OaClause[]; parties?: OaParty[]; plant?: string; supplierId?: string; purchasingOrg?: string; purchasingGroup?: string; companyCode?: string; category?: string; subcategory?: string; zone?: string; country?: string; incoterms?: string; paymentTerms?: string; paymentRunFrequency?: string; lifecycleStatus?: 'Draft'; syncStatus?: 'Pending Approval' | 'Pending SAP'; sourceKind?: 'scratch' | 'copy' | 'ai'; amendmentSync?: 'Required'; amendmentUpdates?: OlaAmendmentUpdate[]; releases: OaRelease[]; history: OaEvent[];
 }
 type ContractLike = Pick<Contract, 'id' | 'supplier' | 'start' | 'end' | 'value'>;
 
@@ -218,6 +236,8 @@ function seed(): OutlineAgreement[] {
   });
   const standalone: [string, number, number, string, string][] = [['Wayne Packaging', 2_100_000, 0.4, '2026-01-01', 'Spot buys without a framework contract'], ['Hooli Cloud', 380_000, 0.2, '2026-02-01', 'Burst cloud capacity'], ['Vandelay Imports', 1_750_000, 0.1, '2026-03-01', 'Imported hop pellets spot buys'], ['Acme Logistics', 640_000, 0.55, '2025-07-01', 'Peak-season freight lanes'], ['Stark Industrial', 220_000, 0.95, '2026-01-15', 'Forklift maintenance call-offs'], ['Tyrell Components', 95_000, 0, '2026-09-01', 'Shrink sleeve label trial']];
   standalone.forEach(([s, t, p, st, d]) => list.push(build(n++, s, null, st, dateAdd(st, 364), t, p, i++, d)));
+  const sowWithActiveParent = CONTRACTS.find(contract => contract.type === 'SOW' && contract.stage === 'Active' && contract.parentId && CONTRACTS.some(parent => parent.id === contract.parentId && ['Active', 'Renewal'].includes(parent.stage)));
+  if (sowWithActiveParent) list.push(build(n++, sowWithActiveParent.supplier, sowWithActiveParent.id, sowWithActiveParent.start, sowWithActiveParent.end, Math.round(sowWithActiveParent.value * 0.45), 0.97, i++, `SOW delivery releases · ${sowWithActiveParent.supplier}`));
   return list;
 }
 export const DEMO_OUTLINE_AGREEMENTS: OutlineAgreement[] = seed();

@@ -1,4 +1,4 @@
-import { CONTRACTS, draftTemplateClauses, newAuthoringDraft, TEMPLATES, type AuthoringDraft, type Clause, type ContractType } from '@/data/contracts';
+import { CONTRACTS, draftTemplateClauses, newAuthoringDraft, TEMPLATES, type AuthoringDraft, type Clause, type ContractType, type DraftContent } from '@/data/contracts';
 import { collaborationModelFor } from '@/data/dag-reference-data';
 
 export type ContractCreationStarter =
@@ -83,9 +83,21 @@ export function consumeContractCreation(): ContractCreationStarter | null {
 }
 
 let pendingBulkImport: File | null = null;
+export type AiCreationFlow = 'creation' | 'supplier-paper' | 'word-redlining';
+export type AiCreationContext = {
+  draft?: AuthoringDraft;
+  sourceDocumentRequested?: boolean;
+  createdWithCopilot?: boolean;
+  flow?: AiCreationFlow;
+  baselineExportId?: string;
+  baselineVersion?: number;
+  baselineContent?: DraftContent;
+};
+let pendingAiCreationContext: AiCreationContext | null = null;
 
 export function stageBulkContractImport(file: File) {
   pendingBulkImport = file;
+  pendingAiCreationContext = null;
 }
 
 export function consumeBulkContractImport() {
@@ -105,9 +117,6 @@ export function consumeAiSourceDocument() {
   pendingAiSourceDocument = null;
   return file;
 }
-
-export type AiCreationContext = { draft?: AuthoringDraft; sourceDocumentRequested?: boolean };
-let pendingAiCreationContext: AiCreationContext | null = null;
 
 export function stageAiCreationContext(context: AiCreationContext) {
   pendingAiCreationContext = context;

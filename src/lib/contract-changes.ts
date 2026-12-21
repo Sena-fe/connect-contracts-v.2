@@ -1,7 +1,7 @@
 import type { Contract, ObligationRecord, RepositoryRow, RepositoryState } from '@/data/contracts';
 import { DEMO_AS_OF, newRepositoryState, obligationStatus } from '@/data/contracts';
 
-export type ChangeTerms = Pick<Contract, 'title' | 'value' | 'start' | 'end' | 'paymentTerms' | 'law' | 'liabilityCap' | 'autoRenew' | 'noticeDays' | 'renewalTermMonths' | 'terminationNoticeDays' | 'termType' | 'renewalLimit'>;
+export type ChangeTerms = Pick<Contract, 'title' | 'value' | 'start' | 'end' | 'paymentTerms' | 'paymentTermMethod' | 'paymentRunFrequency' | 'currency' | 'law' | 'liabilityCap' | 'autoRenew' | 'noticeDays' | 'renewalTermMonths' | 'terminationNoticeDays' | 'termType' | 'renewalLimit'>;
 export interface ContractChange {
   id: string; contractId: string; kind: 'Amendment' | 'Termination'; status: 'Draft' | 'In review' | 'Approved' | 'Applied' | 'Cancelled';
   title: string; reason: string; effectiveDate: string; baseVersion: number;
@@ -14,7 +14,7 @@ export interface ContractChange {
 }
 export function changeTerms(row: RepositoryRow): ChangeTerms {
   const termType=row.contract?.termType??row.draft?.termType??(row.contract?.autoRenew?'Automatic Renewal':'Fixed Term');
-  return { title: row.title, value: row.value, start: row.start, end: row.end, paymentTerms: row.contract?.paymentTerms ?? Number(row.draft?.paymentDays ?? 60), law: row.contract?.law ?? row.draft?.law ?? '', liabilityCap: row.contract?.liabilityCap || '12 months fees', autoRenew: termType==='Automatic Renewal', noticeDays: row.contract?.noticeDays ?? 90, renewalTermMonths: row.contract?.renewalTermMonths ?? row.draft?.renewalTermMonths ?? 12, terminationNoticeDays: row.contract?.terminationNoticeDays ?? 90, termType, renewalLimit: row.contract?.renewalLimit ?? row.draft?.renewalLimit ?? null };
+  return { title: row.title, value: row.value, start: row.start, end: row.end, paymentTerms: row.contract?.paymentTerms ?? Number(row.draft?.paymentDays ?? 60), paymentTermMethod: row.contract?.paymentTermMethod ?? row.draft?.paymentTermMethod, paymentRunFrequency: row.contract?.paymentRunFrequency ?? row.draft?.paymentRunFrequency, currency: row.currency || 'USD', law: row.contract?.law ?? row.draft?.law ?? '', liabilityCap: row.contract?.liabilityCap || '12 months fees', autoRenew: termType==='Automatic Renewal', noticeDays: row.contract?.noticeDays ?? 90, renewalTermMonths: row.contract?.renewalTermMonths ?? row.draft?.renewalTermMonths ?? 12, terminationNoticeDays: row.contract?.terminationNoticeDays ?? 90, termType, renewalLimit: row.contract?.renewalLimit ?? row.draft?.renewalLimit ?? null };
 }
 export function newContractChange(row: RepositoryRow, obligations: ObligationRecord[], id: string, kind: ContractChange['kind']): ContractChange {
   const terms = changeTerms(row);
@@ -67,7 +67,9 @@ export function transitionContractChange(change: ContractChange, row: Repository
   return event({ ...next, status: next.legalApproved && next.procurementApproved ? 'Approved' : 'In review' }, `${action === 'legal' ? 'Legal' : 'Procurement'} approved · simulated`, action === 'legal' && change.noticeWaiver ? 'Notice exception approved' : '');
 }
 export function applyContractChange(change: ContractChange, row: RepositoryRow, state: RepositoryState, currentObligations: ObligationRecord[]): { state: RepositoryState; obligations: ObligationRecord[] } | null {
-  if (state.archived || change.status !== 'Approved' || !change.legalApproved || !change.procurementApproved || change.kind === 'Amendment' && !change.signed || change.effectiveDate > DEMO_AS_OF || changeErrors(change, row).length) return null;
+  // An executed amendment changes the agreement record as soon as it is signed.
+  // Its revised dates may begin later; that does not defer the signed amendment itself.
+  if (state.archived || change.status !== 'Approved' || !change.legalApproved || !change.procurementApproved || change.kind === 'Amendment' && !change.signed || change.kind === 'Termination' && change.effectiveDate > DEMO_AS_OF || changeErrors(change, row).length) return null;
   if (change.kind === 'Termination') {
     if (!change.noticeReference.trim() || !dateValid(change.noticeDate) || change.noticeDate > DEMO_AS_OF || change.noticeDate > change.effectiveDate) return null;
     const noticeDays = (Date.parse(change.effectiveDate) - Date.parse(change.noticeDate)) / 86400000;
