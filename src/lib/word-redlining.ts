@@ -59,31 +59,147 @@ function zipStored(entries: { name: string; text: string }[]): Uint8Array {
   return result;
 }
 
-export function contractDocxBlob(content: DraftContent, contractId: string, version: number): Blob {
+function previewHtmlToWord(html: string): string {
+  const parsed = new DOMParser().parseFromString(`<div id="preview-root">${html}</div>`, 'text/html');
+  const root = parsed.getElementById('preview-root');
+  if (!root) return '';
+
+  const run = (text: string, bold = false, italic = false): string => {
+    if (!text) return '';
+    const properties = bold || italic ? `<w:rPr>${bold ? '<w:b/>' : ''}${italic ? '<w:i/>' : ''}</w:rPr>` : '';
+    return text.split(/\r?\n/).map((line, index) => `${index ? '<w:r><w:br/></w:r>' : ''}<w:r>${properties}<w:t xml:space="preserve">${escapeXml(line)}</w:t></w:r>`).join('');
+  };
+  const inline = (node: Node, bold = false, italic = false): string => {
+    if (node.nodeType === Node.TEXT_NODE) return run(node.textContent ?? '', bold, italic);
+    if (!(node instanceof HTMLElement)) return '';
+    if (node.hidden || node.getAttribute('aria-hidden') === 'true') return '';
+    if (node.tagName === 'IMG') return run(node.getAttribute('alt') ?? '', bold, italic);
+    const nextBold = bold || ['B', 'STRONG'].includes(node.tagName) || /font-semibold|font-bold/.test(node.className);
+    const nextItalic = italic || ['I', 'EM'].includes(node.tagName);
+    if (node.tagName === 'BR') return '<w:r><w:br/></w:r>';
+    return Array.from(node.childNodes).map((child, index) => `${index > 0 && ['DIV', 'P'].includes(node.tagName) ? '<w:r><w:br/></w:r>' : ''}${inline(child, nextBold, nextItalic)}`).join('');
+  };
+  const paragraph = (element: HTMLElement, opts: { heading?: number; pageBreak?: boolean; baseFont?: string } = {}): string => {
+    const classes = element.className;
+    const style = element.style;
+    const fontName = style.fontFamily?.split(',')[0]?.replace(/["']/g, '').trim() || (/font-serif/.test(classes) ? 'Georgia' : /font-sans/.test(classes) ? 'Arial' : opts.baseFont);
+    const computedSize = Number.parseFloat(style.fontSize);
+    const fontSize = computedSize ? Math.round(computedSize * 1.5) : /text-\[10px\]/.test(classes) ? 16 : /text-xs/.test(classes) ? 18 : /text-sm/.test(classes) ? 20 : /text-base/.test(classes) ? 22 : /text-lg/.test(classes) ? 24 : /text-xl/.test(classes) ? 30 : /text-2xl/.test(classes) ? 36 : undefined;
+    const before = Number.parseFloat(style.marginTop || style.paddingTop || '0') * 15;
+    const after = Number.parseFloat(style.marginBottom || style.paddingBottom || '0') * 15;
+    const lineHeight = Number.parseFloat(style.lineHeight);
+    const alignment = style.textAlign || (/text-center/.test(classes) ? 'center' : /text-right/.test(classes) ? 'right' : /text-justify/.test(classes) ? 'justify' : '');
+    const properties = [
+      opts.heading ? `<w:pStyle w:val="Heading${opts.heading}"/>` : '',
+      opts.pageBreak ? '<w:pageBreakBefore/>' : '',
+      alignment ? `<w:jc w:val="${alignment === 'justify' ? 'both' : alignment}"/>` : '',
+      before || after || lineHeight ? `<w:spacing${before || after ? ` w:before="${Math.round(before)}" w:after="${Math.round(after)}"` : ''}${lineHeight ? ` w:line="${Math.round(lineHeight * 15)}" w:lineRule="auto"` : ''}/>` : /mt-1|mb-1/.test(classes) ? '<w:spacing w:before="60" w:after="60"/>' : /mt-2|mb-2/.test(classes) ? '<w:spacing w:before="120" w:after="120"/>' : /mt-3|mb-3/.test(classes) ? '<w:spacing w:before="180" w:after="180"/>' : '',
+      /tabular-nums/.test(classes) ? '<w:tabs><w:tab w:val="right" w:pos="720"/></w:tabs><w:ind w:left="720" w:hanging="720"/>' : /pl-6/.test(classes) ? '<w:ind w:left="720"/>' : /pl-5/.test(classes) ? '<w:ind w:left="600"/>' : /pl-4/.test(classes) ? '<w:ind w:left="480"/>' : '',
+      fontName ? `<w:rPr><w:rFonts w:ascii="${fontName}" w:hAnsi="${fontName}"/>${fontSize ? `<w:sz w:val="${fontSize}"/>` : ''}${Number(style.fontWeight) >= 600 || /font-bold|font-semibold|font-medium/.test(classes) || Boolean(opts.heading) ? '<w:b/>' : ''}${style.fontStyle === 'italic' || /italic/.test(classes) ? '<w:i/>' : ''}</w:rPr>` : '',
+    ].filter(Boolean).join('');
+    const baseBold = /font-bold|font-semibold|font-medium/.test(classes) || Boolean(opts.heading);
+    const baseItalic = /italic/.test(classes);
+    const children = Array.from(element.childNodes).map((child, index) => `${/tabular-nums/.test(classes) && index === 1 ? '<w:r><w:tab/></w:r>' : ''}${inline(child, baseBold, baseItalic)}`).join('');
+    return `<w:p>${properties ? `<w:pPr>${properties}</w:pPr>` : ''}${children || '<w:r><w:t></w:t></w:r>'}</w:p>`;
+  };
+  const cell = (element: HTMLElement, baseFont: string): string => {
+    const content = paragraph(element, { baseFont });
+    return `<w:tc><w:tcPr><w:tcMar><w:top w:w="80" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/><w:start w:w="100" w:type="dxa"/><w:end w:w="100" w:type="dxa"/></w:tcMar></w:tcPr>${content}</w:tc>`;
+  };
+  const table = (element: HTMLElement, baseFont: string): string => {
+    const rows = Array.from((element as HTMLTableElement).rows);
+    const renderedRows = rows.map(row => `<w:tr>${Array.from(row.children).map(item => cell(item as HTMLElement, baseFont)).join('')}</w:tr>`).join('');
+    const columnCount = Math.max(1, rows[0]?.children.length ?? 1);
+    const widths = Array.from({ length: columnCount }, (_, index) => {
+      const percent = rows[0]?.children[index]?.getAttribute('class')?.match(/w-\[(\d+)%\]/)?.[1];
+      const totalPx = Number.parseFloat(element.style.width);
+      const px = Number.parseFloat((rows[0]?.children[index] as HTMLElement | undefined)?.style.width || '');
+      return percent ? Math.round(9000 * Number(percent) / 100) : totalPx && px ? Math.round(9000 * px / totalPx) : Math.floor(9000 / columnCount);
+    });
+    const grid = `<w:tblGrid>${widths.map(width => `<w:gridCol w:w="${width}"/>`).join('')}</w:tblGrid>`;
+    return `<w:tbl><w:tblPr><w:tblW w:w="9000" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="AAB2BD"/><w:left w:val="single" w:sz="4" w:color="AAB2BD"/><w:bottom w:val="single" w:sz="4" w:color="AAB2BD"/><w:right w:val="single" w:sz="4" w:color="AAB2BD"/><w:insideH w:val="single" w:sz="4" w:color="AAB2BD"/><w:insideV w:val="single" w:sz="4" w:color="AAB2BD"/></w:tblBorders></w:tblPr>${grid}${renderedRows}</w:tbl>`;
+  };
+  function render(element: HTMLElement, pageBreak = false, baseFont = 'Georgia'): string[] {
+    if (element.hidden || element.getAttribute('aria-hidden') === 'true') return [];
+    if (element.tagName === 'TABLE') return [table(element, baseFont)];
+    if (/^H[1-6]$/.test(element.tagName)) return [paragraph(element, { heading: Number(element.tagName.slice(1)), pageBreak, baseFont })];
+    if (element.tagName === 'P') return [paragraph(element, { pageBreak, baseFont })];
+    if (element.tagName === 'DIV' && /grid-cols-/.test(element.className) && element.children.length) {
+      const columnCount = Number(element.className.match(/grid-cols-(\d+)/)?.[1] ?? 2);
+      const children = Array.from(element.children);
+      const rows: string[] = [];
+      for (let index = 0; index < children.length; index += columnCount) {
+        rows.push(`<w:tr>${children.slice(index, index + columnCount).map(child => cell(child as HTMLElement, baseFont)).join('')}</w:tr>`);
+      }
+      const tracks = (element.style.gridTemplateColumns || '').match(/[\d.]+px/g)?.map(value => Number.parseFloat(value)) ?? [];
+      const totalTrackWidth = tracks.reduce((sum, value) => sum + value, 0);
+      const grid = `<w:tblGrid>${Array.from({ length: columnCount }, (_, index) => `<w:gridCol w:w="${totalTrackWidth ? Math.round(9000 * (tracks[index] ?? 0) / totalTrackWidth) : Math.floor(9000 / columnCount)}"/>`).join('')}</w:tblGrid>`;
+      return [`<w:tbl><w:tblPr><w:tblW w:w="9000" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="AAB2BD"/><w:left w:val="single" w:sz="4" w:color="AAB2BD"/><w:bottom w:val="single" w:sz="4" w:color="AAB2BD"/><w:right w:val="single" w:sz="4" w:color="AAB2BD"/><w:insideH w:val="single" w:sz="4" w:color="AAB2BD"/><w:insideV w:val="single" w:sz="4" w:color="AAB2BD"/></w:tblBorders></w:tblPr>${grid}${rows.join('')}</w:tbl>`];
+    }
+    if (element.tagName === 'OL' || element.tagName === 'UL') {
+      const items = Array.from(element.children).filter(child => child.tagName === 'LI');
+      const alpha = /lower-alpha/.test(element.className);
+      return items.map((item, index) => {
+        const ordinal = alpha ? String.fromCharCode(97 + (index % 26)) : String(index + 1);
+        const marker = element.tagName === 'UL' ? '•' : alpha ? `${ordinal})` : `${ordinal}.`;
+        return `<w:p><w:pPr>${pageBreak && index === 0 ? '<w:pageBreakBefore/>' : ''}<w:ind w:left="360" w:hanging="240"/></w:pPr><w:r><w:t xml:space="preserve">${marker} </w:t></w:r>${Array.from(item.childNodes).map(child => inline(child)).join('')}</w:p>`;
+      });
+    }
+    if (element.tagName === 'LI') return [`<w:p>${pageBreak ? '<w:pPr><w:pageBreakBefore/></w:pPr>' : ''}<w:r><w:t xml:space="preserve">• </w:t></w:r>${Array.from(element.childNodes).map(child => inline(child)).join('')}</w:p>`];
+    if (element.tagName === 'DIV' && element.classList.contains('flex') && Array.from(element.children).every(child => child.tagName === 'SPAN')) return [paragraph(element, { pageBreak, baseFont })];
+    const children = Array.from(element.children).flatMap((child, index) => render(child as HTMLElement, pageBreak && index === 0, baseFont));
+    if (children.length) {
+      const hasBottomBorder = Number.parseFloat(element.style.borderBottomWidth) > 0 && element.style.borderBottomStyle !== 'none';
+      const hasTopBorder = Number.parseFloat(element.style.borderTopWidth) > 0 && element.style.borderTopStyle !== 'none';
+      const rule = '<w:p><w:pPr><w:spacing w:before="40" w:after="40"/><w:pBdr><w:bottom w:val="single" w:sz="4" w:color="AAB2BD"/></w:pBdr></w:pPr><w:r><w:t></w:t></w:r></w:p>';
+      return [...(hasTopBorder ? [rule] : []), ...children, ...(hasBottomBorder ? [rule] : [])];
+    }
+    return element.textContent?.trim() ? [paragraph(element, { pageBreak, baseFont })] : [];
+  }
+
+  const pages = Array.from(root.querySelectorAll(':scope > article[aria-label^="Contract preview page"]'));
+  const targets = pages.length ? pages : [root];
+  return targets.flatMap((page, index) => [
+    ...(index > 0 ? ['<w:p><w:pPr><w:pageBreakBefore/></w:pPr><w:r><w:t></w:t></w:r></w:p>'] : []),
+    ...Array.from(page.children).flatMap(child => render(child as HTMLElement, false, /\[font-family:Arial,sans-serif\]/.test((page as HTMLElement).className) ? 'Arial' : 'Georgia')),
+  ]).join('');
+}
+
+export function contractDocxBlob(content: DraftContent, contractId: string, version: number, previewHtml?: string): Blob {
+  const translated = (key: string, fallback: string) => content.bilingualLanguage ? content.bilingualTranslations?.[key] || fallback : fallback;
+  const language = content.bilingualLanguage;
+  const labels = language === 'pt-BR'
+    ? { type: 'Tipo de contrato', supplier: 'Fornecedor', parent: 'Contrato principal', entity: 'Entidade compradora', effective: 'Data de vigência', end: 'Data final', spend: 'Valor do contrato', commercial: 'Condições comerciais', basis: 'Base do valor', due: 'Base do vencimento', run: 'Frequência de pagamento', structure: 'Estrutura de pagamento', term: 'Condições de vigência', termType: 'Tipo de prazo', renewal: 'Prazo de renovação', limit: 'Limite de renovações', notice: 'Prazo de aviso', schedule: 'Cronograma de pagamento', law: 'Lei aplicável', scope: 'Escopo e entregáveis', payment: 'Condições de pagamento', pricing: 'Detalhes de preço' }
+    : language === 'es'
+      ? { type: 'Tipo de contrato', supplier: 'Proveedor', parent: 'Contrato principal', entity: 'Entidad compradora', effective: 'Fecha de vigencia', end: 'Fecha de finalización', spend: 'Valor del contrato', commercial: 'Condiciones comerciales', basis: 'Base del valor', due: 'Base de vencimiento', run: 'Frecuencia de pago', structure: 'Estructura de pago', term: 'Condiciones del plazo', termType: 'Tipo de plazo', renewal: 'Plazo de renovación', limit: 'Límite de renovaciones', notice: 'Plazo de aviso', schedule: 'Calendario de pagos', law: 'Ley aplicable', scope: 'Alcance y entregables', payment: 'Condiciones de pago', pricing: 'Detalles de precios' }
+      : { type: 'Agreement type', supplier: 'Supplier', parent: 'Parent agreement', entity: 'Buyer entity', effective: 'Effective date', end: 'End date', spend: 'Contract spend', commercial: 'Commercial settings', basis: 'Value basis', due: 'Due date basis', run: 'Payment run frequency', structure: 'Payment structure', term: 'Term settings', termType: 'Term type', renewal: 'Renewal term', limit: 'Renewal limit', notice: 'Notice period', schedule: 'Payment schedule', law: 'Governing law', scope: 'Scope & Deliverables', payment: 'Payment Terms', pricing: 'Pricing details' };
+  const scopeText = translated('scope', clausePlainText(content.scope));
+  const paymentText = content.paymentTermsClause ? translated('payment-terms', clausePlainText(content.paymentTermsClause)) : '';
   const sections = [wordParagraph(content.title || 'Contract draft', 'Title'), wordParagraph(`Contract ID: ${contractId} · version ${version}`),
-    wordParagraph(`Agreement type: ${TEMPLATES.find(template=>template.id===content.templateId)?.type??content.templateId}`), wordParagraph(`Supplier: ${content.supplier || 'Not specified'}`),
-    ...(content.parentId ? [wordParagraph(`Parent agreement: ${content.parentId}`)] : []),
-    wordParagraph(`Buyer entity: ${(content.legalEntities?.length ? content.legalEntities : [content.entity]).filter(Boolean).join(', ') || 'Not specified'}`),
-    wordParagraph(`Effective date: ${content.start || 'Not specified'} · End date: ${content.end || 'Not specified'}`),
-    wordParagraph(`Contract spend: ${content.value || '0'} ${content.currency || 'USD'}`),
-    wordParagraph(`Commercial settings: Value basis: ${content.valueBasis || 'Not set'} · Due date basis: ${content.paymentTermMethod || 'Not set'} · Payment run frequency: ${content.paymentRunFrequency || 'Not set'} · Payment structure: ${content.paymentTiers?.mode || 'single-term'}`),
-    wordParagraph(`Term settings: Term type: ${content.termType || 'Fixed Term'} · Renewal term: ${content.termType === 'Automatic Renewal' ? `${content.renewalTermMonths ?? 12} months` : 'Not applicable'} · Renewal limit: ${content.termType === 'Automatic Renewal' ? content.renewalLimit == null ? 'Unlimited' : String(content.renewalLimit) : 'Not applicable'} · Notice period: ${content.terminationNoticeDays || 'Not set'} days`),
-    wordParagraph(`Payment schedule: mode=${content.paymentTiers?.mode ?? 'single-term'}${content.paymentTiers ? `; ${content.paymentTiers.tiers.map(tier => `${tier.label} | ${tier.percent} | ${tier.days}`).join('; ')}` : ''}`),
-    wordParagraph(`Governing law: ${content.law || 'Not specified'}`),
-    wordParagraph('Scope & Deliverables', 'Heading1'), wordParagraph(clausePlainText(content.scope) || 'No scope has been added.')];
-  if (content.paymentTermsClause) {
-    sections.push(wordParagraph('Payment Terms', 'Heading1'), wordParagraph(clausePlainText(content.paymentTermsClause)));
+    wordParagraph(`${labels.type}: ${TEMPLATES.find(template=>template.id===content.templateId)?.type??content.templateId}`), wordParagraph(`${labels.supplier}: ${content.supplier || 'Not specified'}`),
+    ...(content.parentId ? [wordParagraph(`${labels.parent}: ${content.parentId}`)] : []),
+    wordParagraph(`${labels.entity}: ${(content.legalEntities?.length ? content.legalEntities : [content.entity]).filter(Boolean).join(', ') || 'Not specified'}`),
+    wordParagraph(`${labels.effective}: ${content.start || 'Not specified'} · ${labels.end}: ${content.end || 'Not specified'}`),
+    wordParagraph(`${labels.spend}: ${content.value || '0'} ${content.currency || 'USD'}`),
+    wordParagraph(`${labels.commercial}: ${labels.basis}: ${content.valueBasis || 'Not set'} · ${labels.due}: ${content.paymentTermMethod || 'Not set'} · ${labels.run}: ${content.paymentRunFrequency || 'Not set'} · ${labels.structure}: ${content.paymentTiers?.mode || 'single-term'}`),
+    wordParagraph(`${labels.term}: ${labels.termType}: ${content.termType || 'Fixed Term'} · ${labels.renewal}: ${content.termType === 'Automatic Renewal' ? `${content.renewalTermMonths ?? 12} months` : 'Not applicable'} · ${labels.limit}: ${content.termType === 'Automatic Renewal' ? content.renewalLimit == null ? 'Unlimited' : String(content.renewalLimit) : 'Not applicable'} · ${labels.notice}: ${content.terminationNoticeDays || 'Not set'} days`),
+    wordParagraph(`${labels.schedule}: mode=${content.paymentTiers?.mode ?? 'single-term'}${content.paymentTiers ? `; ${content.paymentTiers.tiers.map(tier => `${tier.label} | ${tier.percent} | ${tier.days}`).join('; ')}` : ''}`),
+    wordParagraph(`${labels.law}: ${content.law || 'Not specified'}`),
+    wordParagraph(labels.scope, 'Heading1'), wordParagraph(scopeText || 'No scope has been added.')];
+  if (paymentText) {
+    sections.push(wordParagraph(labels.payment, 'Heading1'), wordParagraph(paymentText));
   }
   for (const clause of content.clauses) {
     if (clause.name.trim().toLowerCase() === 'payment terms' && content.paymentTermsClause) continue;
-    sections.push(wordParagraph(clause.name, 'Heading1'), wordParagraph(clausePlainText(clause.text)));
+    sections.push(wordParagraph(translated(`title:${clause.id}`, clause.name), 'Heading1'), wordParagraph(translated(clause.id, clausePlainText(clause.text))));
   }
   if (content.pricingVolume) {
-    sections.push(wordParagraph('Pricing details', 'Heading1'));
+    sections.push(wordParagraph(labels.pricing, 'Heading1'));
     sections.push(wordParagraph(content.pricingVolume.columns.map(column => column.label).join(' | ')));
-    for (const row of content.pricingVolume.rows) sections.push(wordParagraph(row.join(' | ')));
+    for (const row of content.pricingVolume.rows) sections.push(wordParagraph(translated('pricing-table', row.join(' | '))));
   }
-  const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="${WORD_NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${sections.join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const previewSections = previewHtml ? previewHtmlToWord(previewHtml) : '';
+  const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="${WORD_NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${previewSections || sections.join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="${WORD_NS}"><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:rPr><w:sz w:val="22"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/></w:pPr><w:rPr><w:b/><w:sz w:val="36"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="300" w:after="100"/></w:pPr><w:rPr><w:b/><w:sz w:val="28"/></w:rPr></w:style></w:styles>`;
   const entries = [
     { name: '[Content_Types].xml', text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>' },

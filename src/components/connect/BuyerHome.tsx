@@ -19,10 +19,11 @@ import { useRequests } from '@/components/connect/RequestContext';
 import { CreateContractMenu } from '@/components/connect/CreateContractMenu';
 import { TreeMultiSelect } from '@/components/connect/TreeMultiSelect';
 import { CONTRACT_CATEGORY_GROUPS, CONTRACT_ZONE_GROUPS, matchesContractCategorySelection, matchesContractZoneSelection } from '@/data/contract-setup-options';
-import { CONTRACTS, CONTRACT_TYPES, DEMO_AS_OF, completeObligation, nextObligation, repositoryRows, consoleReport, renewalNotice, type ApprovalRecord, type ContractType, type ObligationRecord, type SignaturePacket } from '@/data/contracts';
+import { CONTRACTS, CONTRACT_TYPES, DEMO_AS_OF, completeObligation, nextObligation, newObligation, repositoryRows, consoleReport, renewalNotice, type ApprovalRecord, type ContractType, type ObligationRecord, type SignaturePacket } from '@/data/contracts';
 import { consumedPct, released as releasedOlaValue } from '@/lib/outline-agreements';
 import { CONTRACT_LIFECYCLE_STAGES, lifecyclePortfolioSummary, type ContractLifecycleTracking } from '@/lib/contract-lifecycle';
 import { PortfolioAnalytics } from '@/components/connect/PortfolioAnalytics';
+import { CreateObligationDialog } from '@/components/connect/workspaces/CreateObligationDialog';
 import { toast } from 'sonner';
 
 export type WorkItem = {
@@ -242,7 +243,7 @@ function SixMonthRenewalTimeline({ events, filters, onFiltersChange }: { events:
         return <Card key={monthKey(month)} orientation="vertical" hasBorder className="w-[min(82vw,20rem)] min-w-[min(82vw,20rem)] snap-start">
           <div className="border-b px-4 py-3"><h3 className="text-sm font-semibold">{labels.format(month)}</h3><p className="mt-0.5 text-xs text-muted-foreground">{items.length} {items.length === 1 ? 'event' : 'events'}</p></div>
           <CardContent className="p-0">
-            {items.length ? <ul className="divide-y">{items.map(event => <li key={event.id}><Link to={event.href as never} className="flex min-w-0 items-start gap-3 px-4 py-3 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span className={`mt-1.5 size-2 shrink-0 rounded-full ${event.kind === 'notice' ? 'bg-primary' : event.kind === 'contract-end' ? 'bg-destructive' : event.kind === 'obligation' ? 'bg-primary' : event.kind === 'signature' ? 'bg-warning' : 'bg-favorable'}`} aria-hidden="true"/><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{event.title}</span><span className="mt-0.5 block truncate text-xs text-muted-foreground">{event.supplier}</span></span><time dateTime={event.date} className="shrink-0 text-xs tabular-nums text-muted-foreground">{new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${event.date}T00:00:00Z`))}</time></Link></li>)}</ul> : <p className="px-4 py-5 text-sm text-muted-foreground">No tracked dates this month.</p>}
+            {items.length ? <ul className="divide-y">{items.map(event => <li key={event.id}><Link to={event.href as never} className="flex min-w-0 items-start gap-3 px-4 py-3 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><MilestoneDateTile date={event.date} compact/><span className="min-w-0 flex-1 pt-0.5"><span className="block truncate text-sm font-medium">{event.title}</span><span className="mt-0.5 block truncate text-xs text-muted-foreground">{event.supplier}</span></span></Link></li>)}</ul> : <p className="px-4 py-5 text-sm text-muted-foreground">No tracked dates this month.</p>}
           </CardContent>
         </Card>;
       })}
@@ -397,6 +398,7 @@ export function BuyerHome({ initialView = 'overview' }: { initialView?: HomeView
   const ctx = useRequests();
   const [homeView, setHomeView] = useState<HomeView>(initialView);
   const [obligationsTab, setObligationsTab] = useState<'timeline' | 'tracking'>('timeline');
+  const [newObligationDraft, setNewObligationDraft] = useState<ObligationRecord | null>(null);
   const [timelineFilters, setTimelineFilters] = useState<TimelineEventFilter[]>(DEFAULT_TIMELINE_FILTERS);
   const [categorySelection, setCategorySelection] = useState<string[]>([]);
   const [zoneSelection, setZoneSelection] = useState<string[]>([]);
@@ -451,6 +453,7 @@ export function BuyerHome({ initialView = 'overview' }: { initialView?: HomeView
   const openObligations = ctx.obligations.filter(item => rowIds.has(item.contract.id) && !item.completed && !item.pausedAt && !item.cancelledAt && item.contract.stage !== 'Closed');
   const daysUntilDate = (date: string) => Math.floor((Date.parse(`${date}T00:00:00Z`) - today) / 86400000);
   const activeContracts = rows.filter(row => ['Active', 'Renewal'].includes(row.stage) && row.contract);
+  const obligationContracts = allRows.filter(row => ['Active', 'Renewal'].includes(row.stage) && row.contract).map(row => row as ObligationRecord['contract']);
   const contractNoticeEvents: RenewalTimelineEvent[] = activeContracts.flatMap(row => {
     const contract = row.contract!;
     const notice = renewalNotice(contract);
@@ -509,7 +512,7 @@ export function BuyerHome({ initialView = 'overview' }: { initialView?: HomeView
 
     <section id="my-work-panel-obligations" aria-label="Obligations" hidden={homeView !== 'obligations'} style={{ display: homeView === 'obligations' ? 'flex' : 'none' }} className="flex flex-col gap-4">
       <Tabs value={obligationsTab} onValueChange={value => setObligationsTab(value as 'timeline' | 'tracking')} className="space-y-3">
-        <TabsList aria-label="Obligations views"><TabsTrigger value="timeline">Timeline</TabsTrigger><TabsTrigger value="tracking">Tracking</TabsTrigger></TabsList>
+        <div className="flex flex-wrap items-center justify-between gap-2"><TabsList aria-label="Obligations views"><TabsTrigger value="timeline">Timeline</TabsTrigger><TabsTrigger value="tracking">Tracking</TabsTrigger></TabsList><Button type="button" variant="primary" size="small" onClick={() => { const contract = obligationContracts[0]; if (!contract) { toast.error('An active contract is required to create an obligation.'); return; } setNewObligationDraft(newObligation(`OBL-${Date.now()}`, contract)); }}><FilePlus2 className="size-4"/>Create obligation</Button></div>
         <TabsContent value="timeline"><SixMonthRenewalTimeline events={renewalTimelineEvents} filters={timelineFilters} onFiltersChange={setTimelineFilters} /></TabsContent>
         <TabsContent value="tracking" className="space-y-3">
           <div className="grid gap-2 sm:grid-cols-3">
@@ -525,5 +528,6 @@ export function BuyerHome({ initialView = 'overview' }: { initialView?: HomeView
         </TabsContent>
       </Tabs>
     </section>
+    <CreateObligationDialog value={newObligationDraft} contracts={obligationContracts} users={ownerOptions} onClose={() => setNewObligationDraft(null)} onCreated={() => { setHomeView('obligations'); setObligationsTab('tracking'); toast.success('Obligation created'); }} />
   </div>;
 }

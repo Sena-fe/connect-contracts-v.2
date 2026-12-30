@@ -16,6 +16,7 @@ Connect Contracts is the standalone contract lifecycle experience extracted from
 - Contract type includes POC (Proof of Concept). “No contract” is a document-source option alongside Our paper and Supplier paper, rather than a separate Create New workflow.
 - Early task previews show a live draft contract assembled from entered information; legal clauses appear as the user configures the clause task.
 - Commercial Terms and Scope & Clauses share one task. Commercial terms remain structured fields for downstream tracking. The task navigator stays compact and displays progress while fields are completed.
+- The current MSA format is the default for all MSA templates, including SaaS-specific templates: cover sheet, Schedule 1 Commercial Terms, optional Schedule 2 Sample SOW or Software Order, party signature blocks, then Schedule 3 General Standard Terms. SaaS retains its template-specific Legal Library wording inside this shared structure.
 - Before DAG start, the DAG and Signature task shows editable role/band approvers from the selected rule alongside the start requirements. The buyer can choose people, and suggestions are saved by category and zone; deselecting a person from one DAG does not remove the saved suggestion. Only roles returned by a matching DAG rule are included; no generic approver role is added.
 - DAG approval route, country/zone and Collaboration Model reference data, conversion snapshot, and applicability rules are recorded in [the DAG approval logic document](docs/dag-approval-logic.md). This is prototype policy and data, not a live approval or FX integration.
 - DAG generation uses only matched roles from the selected reference rules; the former generic USD 1M Finance threshold and personal-data-triggered Privacy / Information Security route are removed. Legacy demo classifications without a matching current rule must be corrected before DAG can start.
@@ -35,5 +36,7 @@ Connect Contracts is the standalone contract lifecycle experience extracted from
 - Supplier and clause library experiences use the Supabase integration.
 - Prototype actions must not send real emails, execute contracts, or imply that simulated data is persisted.
 - Contract authoring, negotiation, approvals, and signatures use snapshots and workflow gates; executed seed records are immutable.
+- Framework agreements use the selected parent supplier/group as the counterparty; a specific supplier is not required in DAG or supplier redlining. Direct Buying still requires a specific supplier.
+- Outline Agreements show Owner 1 from the linked legal contract and Owner 2 from the implementation/Ops team. Standalone Outline Agreements use the implementation owner only.
 
 This document records known repository context, not unapproved V2 requirements. Update TBD items only from decisions made by the product owner.

@@ -1,0 +1,2711 @@
+[
+  {
+    "title": "Definitions",
+    "paragraphs": [
+      {
+        "text": "1.1 The following capitalised terms shall have the meanings defined below:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "1.1 The following capitalised terms shall have the meanings defined below:"
+          }
+        ]
+      },
+      {
+        "text": "AB InBev Affiliate: means any AB InBev Group member that enters into a Software Order with the Service Provider.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "AB InBev Affiliate: means any AB InBev Group member that enters into a Software Order with the Service Provider."
+          }
+        ]
+      },
+      {
+        "text": "AB InBev Data: means all data, information, text, images, sounds, works and materials of any kind which: (i) may be uploaded to, stored within or processed by the Software by or on behalf of an AB InBev Affiliate or any Authorised User or by any person or application using the AB InBev Affiliate’s account or (ii) are otherwise provided to a Service Provider by or on behalf of the relevant AB InBev Affiliate for the purposes of the provision or management of the Software or Services;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "AB InBev Data: means all data, information, text, images, sounds, works and materials of any kind which: (i) may be uploaded to, stored within or processed by the Software by or on behalf of an AB InBev Affiliate or any Authorised User or by any person or application using the AB InBev Affiliate’s account or (ii) are otherwise provided to a Service Provider by or on behalf of the relevant AB InBev Affiliate for the purposes of the provision or management of the Software or Services;"
+          }
+        ]
+      },
+      {
+        "text": "AB InBev Group: means Anheuser Busch InBev SA/NV and any operating company owned or controlled (directly or indirectly) by Anheuser Busch InBev SA/NV, including AB InBev; AB InBev's Better World Policies: means all policies for ethical and responsible trading published by AB InBev, the AB InBev Affiliates or the AB InBev Group from time to time currently at https://www.ab-inbev.com/our-policies.html.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "AB InBev Group: means Anheuser Busch InBev SA/NV and any operating company owned or controlled (directly or indirectly) by Anheuser Busch InBev SA/NV, including AB InBev; AB InBev's Better World Policies: means all policies for ethical and responsible trading published by AB InBev, the AB InBev Affiliates or the AB InBev Group from time to time currently at https://www.ab-inbev.com/our-policies.html."
+          }
+        ]
+      },
+      {
+        "text": "Agreement or Master Agreement: means this Master Agreement (Software as a Service), including all Schedules;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Agreement or Master Agreement: means this Master Agreement (Software as a Service), including all Schedules;"
+          }
+        ]
+      },
+      {
+        "text": "Applicable Laws: means all local, regional, national and international laws, rules, regulations, administrative standards and orders including those imposed by any governmental or regulatory authority and any local regulatory requirements (including as specified for a country in the Commercial Terms or Software Order), and all applicable industry standards which apply from time to time to the supply or use of the Software;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Applicable Laws: means all local, regional, national and international laws, rules, regulations, administrative standards and orders including those imposed by any governmental or regulatory authority and any local regulatory requirements (including as specified for a country in the Commercial Terms or Software Order), and all applicable industry standards which apply from time to time to the supply or use of the Software;"
+          }
+        ]
+      },
+      {
+        "text": "Authorised Representative: means those persons named as authorised representatives for the parties in this Agreement or relevant Software Order, in each case with authority to bind the relevant parties they represent;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Authorised Representative: means those persons named as authorised representatives for the parties in this Agreement or relevant Software Order, in each case with authority to bind the relevant parties they represent;"
+          }
+        ]
+      },
+      {
+        "text": "Authorised Users: means any employees, workers, agents, consultants or contractors of the relevant AB InBev Affiliate who use or have access to the Software;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Authorised Users: means any employees, workers, agents, consultants or contractors of the relevant AB InBev Affiliate who use or have access to the Software;"
+          }
+        ]
+      },
+      {
+        "text": "Business Day: means a day on which banks are open for over-the-counter banking business, except a Saturday, Sunday, or any public holiday in the case of this Agreement, in the Canton of Zug, Switzerland and in the case of any Software Order, the principal place of business of the relevant AB InBev Affiliate;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Business Day: means a day on which banks are open for over-the-counter banking business, except a Saturday, Sunday, or any public holiday in the case of this Agreement, in the Canton of Zug, Switzerland and in the case of any Software Order, the principal place of business of the relevant AB InBev Affiliate;"
+          }
+        ]
+      },
+      {
+        "text": "Charges: means the charges set out in, adjusted, or calculated in accordance with this Agreement and in particular, the Commercial Terms;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Charges: means the charges set out in, adjusted, or calculated in accordance with this Agreement and in particular, the Commercial Terms;"
+          }
+        ]
+      },
+      {
+        "text": "Commercial Terms: means the SaaS commercial terms agreed in Schedule 1, including any country specific terms (which shall only apply to Software Orders from AB InBev Affiliates in those countries) together with any more detailed operational terms agreed in a Software Order; (Data) Controller, process, (Data) Processor and Personal Data shall have the meanings set out in the General Data Protection Regulation (EU) 2016/679 (“GDPR”) and all other applicable laws and regulations. For the avoidance of doubt, references to “Data Processor” shall be understood to be the equivalent of “service provider”, as such term is defined in the California Consumer Privacy Act and similar data protection laws, where such entity is processing data on behalf of and at the direction of the controller or owner of the Personal Data;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Commercial Terms: means the SaaS commercial terms agreed in Schedule 1, including any country specific terms (which shall only apply to Software Orders from AB InBev Affiliates in those countries) together with any more detailed operational terms agreed in a Software Order; (Data) Controller, process, (Data) Processor and Personal Data shall have the meanings set out in the General Data Protection Regulation (EU) 2016/679 (“GDPR”) and all other applicable laws and regulations. For the avoidance of doubt, references to “Data Processor” shall be understood to be the equivalent of “service provider”, as such term is defined in the California Consumer Privacy Act and similar data protection laws, where such entity is processing data on behalf of and at the direction of the controller or owner of the Personal Data;"
+          }
+        ]
+      },
+      {
+        "text": "Downtime: means any period of time when the Software is not available to the relevant AB InBev Affiliate excluding any periods when the Software is not functional or available as a result of:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Downtime: means any period of time when the Software is not available to the relevant AB InBev Affiliate excluding any periods when the Software is not functional or available as a result of:"
+          }
+        ]
+      },
+      {
+        "text": "(i) any maintenance or delivery of scheduled Updates carried out in accordance with the Commercial Terms or otherwise agreed between the parties; or",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(i) any maintenance or delivery of scheduled Updates carried out in accordance with the Commercial Terms or otherwise agreed between the parties; or"
+          }
+        ]
+      },
+      {
+        "text": "(ii) an Excluded Event",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(ii) an Excluded Event"
+          }
+        ]
+      },
+      {
+        "text": "Excluded Event: means (i) gross negligence of an Authorised User of the Software or erroneous or incorrectly prepared AB InBev Data; or (ii) failure to access or use the Software in accordance with the terms of this Agreement;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Excluded Event: means (i) gross negligence of an Authorised User of the Software or erroneous or incorrectly prepared AB InBev Data; or (ii) failure to access or use the Software in accordance with the terms of this Agreement;"
+          }
+        ]
+      },
+      {
+        "text": "Financial Year: the period from 1 January of one calendar year to 31 December of the next, inclusive;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Financial Year: the period from 1 January of one calendar year to 31 December of the next, inclusive;"
+          }
+        ]
+      },
+      {
+        "text": "Force Majeure Event: means fire, flood or acts of God, war, hostilities, serious civil disorder, terrorist attack or revolution.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Force Majeure Event: means fire, flood or acts of God, war, hostilities, serious civil disorder, terrorist attack or revolution."
+          }
+        ]
+      },
+      {
+        "text": "Good Industry Standards: means the exercise of the degree of skill, care, prudence, efficiency, foresight and timeliness and in accordance with the quality control and assessment procedures as would be expected from a leading company within the industry which provides access to software the same as or similar to the Software or services the same as or similar to the Services;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Good Industry Standards: means the exercise of the degree of skill, care, prudence, efficiency, foresight and timeliness and in accordance with the quality control and assessment procedures as would be expected from a leading company within the industry which provides access to software the same as or similar to the Software or services the same as or similar to the Services;"
+          }
+        ]
+      },
+      {
+        "text": "Hosting Services: means the hosting arrangements for the Software and AB InBev Data provided by a Service Provider or a third-party hosting provider;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Hosting Services: means the hosting arrangements for the Software and AB InBev Data provided by a Service Provider or a third-party hosting provider;"
+          }
+        ]
+      },
+      {
+        "text": "Insolvency Event: means the commencement of, or any application, order, resolution or appointment being made for a distress, execution, composition, or arrangement with creditors, insolvency proceedings, winding up, dissolution, administration, liquidation, receivership (administrative or otherwise), bankruptcy, the suspension of payments, any form of seizure not lifted within two months, a moratorium of indebtedness, or any similar proceedings in any jurisdiction;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Insolvency Event: means the commencement of, or any application, order, resolution or appointment being made for a distress, execution, composition, or arrangement with creditors, insolvency proceedings, winding up, dissolution, administration, liquidation, receivership (administrative or otherwise), bankruptcy, the suspension of payments, any form of seizure not lifted within two months, a moratorium of indebtedness, or any similar proceedings in any jurisdiction;"
+          }
+        ]
+      },
+      {
+        "text": "Intellectual Property: means all intellectual property rights in any part of the world including copyright, patents, design rights, trade and service marks, rights in business and trade names and get-up, rights in domain names, database rights, rights in confidential information and know-how, and (in each case) whether or not registered or registerable and rights of a similar or corresponding character and in all applications and rights to apply for protection of any of the foregoing;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Intellectual Property: means all intellectual property rights in any part of the world including copyright, patents, design rights, trade and service marks, rights in business and trade names and get-up, rights in domain names, database rights, rights in confidential information and know-how, and (in each case) whether or not registered or registerable and rights of a similar or corresponding character and in all applications and rights to apply for protection of any of the foregoing;"
+          }
+        ]
+      },
+      {
+        "text": "Losses and Loss: all losses, liabilities, damages, costs, expenses (including legal fees), disbursements, costs of investigation, litigation, settlement, judgment, interest and penalties whether arising in contract, tort (including negligence), breach of statutory duty, misrepresentation or otherwise;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Losses and Loss: all losses, liabilities, damages, costs, expenses (including legal fees), disbursements, costs of investigation, litigation, settlement, judgment, interest and penalties whether arising in contract, tort (including negligence), breach of statutory duty, misrepresentation or otherwise;"
+          }
+        ]
+      },
+      {
+        "text": "Malicious Software: means any software program or code intended to destroy, interfere with, corrupt or have a disruptive effect on program files, data or other information, executable code or application software macros, whether or not its operation is immediate or delayed, and whether such software program or code is introduced wilfully, negligently or without knowledge of its existence;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Malicious Software: means any software program or code intended to destroy, interfere with, corrupt or have a disruptive effect on program files, data or other information, executable code or application software macros, whether or not its operation is immediate or delayed, and whether such software program or code is introduced wilfully, negligently or without knowledge of its existence;"
+          }
+        ]
+      },
+      {
+        "text": "Records: means all records and information relevant to this Agreement and/or Software Orders including those concerning (i) the Software or the performance of the Services, (ii) the Service Levels (iii) the calculation of Charges and sums charged to AB InBev Affiliates and any other records specifically required by Applicable Laws and/or the Commercial Terms;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Records: means all records and information relevant to this Agreement and/or Software Orders including those concerning (i) the Software or the performance of the Services, (ii) the Service Levels (iii) the calculation of Charges and sums charged to AB InBev Affiliates and any other records specifically required by Applicable Laws and/or the Commercial Terms;"
+          }
+        ]
+      },
+      {
+        "text": "Service Credits: means the sums payable by a Service Provider or deductible from any amounts due to a Service Provider from the AB InBev Affiliate in respect of a failure by a Service Provider to provide the Services in accordance with the Service Levels, as specified in this Agreement and/or the relevant Software Order;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Service Credits: means the sums payable by a Service Provider or deductible from any amounts due to a Service Provider from the AB InBev Affiliate in respect of a failure by a Service Provider to provide the Services in accordance with the Service Levels, as specified in this Agreement and/or the relevant Software Order;"
+          }
+        ]
+      },
+      {
+        "text": "Service Levels: means the service levels set out or referred to in the Commercial Terms or otherwise agreed in a relevant Software Order;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Service Levels: means the service levels set out or referred to in the Commercial Terms or otherwise agreed in a relevant Software Order;"
+          }
+        ]
+      },
+      {
+        "text": "Service Provider: means the Service Provider for the purposes of this Agreement and the relevant member of the Service Provider Group for the purposes of any Software Orders, in each case as the context requires;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Service Provider: means the Service Provider for the purposes of this Agreement and the relevant member of the Service Provider Group for the purposes of any Software Orders, in each case as the context requires;"
+          }
+        ]
+      },
+      {
+        "text": "Service Provider Group: means the Service Provider, its ultimate holding company and any company owned or controlled (directly or indirectly) by that holding company;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Service Provider Group: means the Service Provider, its ultimate holding company and any company owned or controlled (directly or indirectly) by that holding company;"
+          }
+        ]
+      },
+      {
+        "text": "Service Provider Personnel: means all employees, agents, consultants and contractors of a Service Provider and/or its subcontractors;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Service Provider Personnel: means all employees, agents, consultants and contractors of a Service Provider and/or its subcontractors;"
+          }
+        ]
+      },
+      {
+        "text": "Services: means the Support Services and any Hosting Services;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Services: means the Support Services and any Hosting Services;"
+          }
+        ]
+      },
+      {
+        "text": "SONIA: Sterling Overnight Index Average published by the Bank of England;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "SONIA: Sterling Overnight Index Average published by the Bank of England;"
+          }
+        ]
+      },
+      {
+        "text": "Software: means the web-based software application or platform as referenced in the Software Order and made available by a Service Provider via the website set out in the Software Order;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Software: means the web-based software application or platform as referenced in the Software Order and made available by a Service Provider via the website set out in the Software Order;"
+          }
+        ]
+      },
+      {
+        "text": "Software Order: means a written subscription order or statement of work substantially in the form set out at Schedule 2, completed and agreed between the parties pursuant to Standard Term 3, incorporating the terms and conditions of this Agreement, and pursuant to which the Service Provider shall provide access to the Software and Services to the relevant AB InBev Affiliate;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Software Order: means a written subscription order or statement of work substantially in the form set out at Schedule 2, completed and agreed between the parties pursuant to Standard Term 3, incorporating the terms and conditions of this Agreement, and pursuant to which the Service Provider shall provide access to the Software and Services to the relevant AB InBev Affiliate;"
+          }
+        ]
+      },
+      {
+        "text": "Specifications: means any specifications and other information provided with or made available on or in respect of the Software which explains the Software’s features or functionality, including any information set out or referred to in the Commercial Terms;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Specifications: means any specifications and other information provided with or made available on or in respect of the Software which explains the Software’s features or functionality, including any information set out or referred to in the Commercial Terms;"
+          }
+        ]
+      },
+      {
+        "text": "Standard Terms: means these terms and conditions;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Standard Terms: means these terms and conditions;"
+          }
+        ]
+      },
+      {
+        "text": "Subcontractor: each of Service Provider’s agents, suppliers, contractors and sub-contractors of any tier providing goods and or services to Service Provider directly or indirectly in connection with the Software;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Subcontractor: each of Service Provider’s agents, suppliers, contractors and sub-contractors of any tier providing goods and or services to Service Provider directly or indirectly in connection with the Software;"
+          }
+        ]
+      },
+      {
+        "text": "Sub-processor: means any sub-processor of personal data, including in relation to Hosting Services, of a Service Provider approved by AB InBev and the relevant AB InBev Affiliate from time to time, as identified in the Commercial Terms, a Software Order or otherwise agreed between the parties in writing;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Sub-processor: means any sub-processor of personal data, including in relation to Hosting Services, of a Service Provider approved by AB InBev and the relevant AB InBev Affiliate from time to time, as identified in the Commercial Terms, a Software Order or otherwise agreed between the parties in writing;"
+          }
+        ]
+      },
+      {
+        "text": "Support Services: means the support services set out or referred to in the Commercial Terms;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Support Services: means the support services set out or referred to in the Commercial Terms;"
+          }
+        ]
+      },
+      {
+        "text": "Term: means the duration of this Agreement, as set out in the Commercial Terms, including all extensions to it;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Term: means the duration of this Agreement, as set out in the Commercial Terms, including all extensions to it;"
+          }
+        ]
+      },
+      {
+        "text": "Update: means any modification, update or upgrade to the Software provided by or on behalf of a Service Provider for the purpose of fixing a bug or error, for providing enhanced functionality;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Update: means any modification, update or upgrade to the Software provided by or on behalf of a Service Provider for the purpose of fixing a bug or error, for providing enhanced functionality;"
+          }
+        ]
+      },
+      {
+        "text": "Uptime: means the relevant uptime guarantee of the Software as set out in the Commercial Terms;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "Uptime: means the relevant uptime guarantee of the Software as set out in the Commercial Terms;"
+          }
+        ]
+      },
+      {
+        "text": "User Subscription: means a subscription for one Authorised User to access and use the Software pursuant to a Software Order;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "User Subscription: means a subscription for one Authorised User to access and use the Software pursuant to a Software Order;"
+          }
+        ]
+      },
+      {
+        "text": "VAT: means any tax which is computed by reference to all or part of turnover or sales and includes, value added tax, sales tax or (as the case may be) goods and services tax, in each case together with any related interest penalties, fines and charges.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "VAT: means any tax which is computed by reference to all or part of turnover or sales and includes, value added tax, sales tax or (as the case may be) goods and services tax, in each case together with any related interest penalties, fines and charges."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Relationship Management",
+    "paragraphs": [
+      {
+        "text": "2.1 The Service Provider acknowledges and agrees that this is a central framework agreement, and that AB InBev may manage Software Orders and exercise rights under them on behalf of AB InBev Affiliates.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "2.1 The Service Provider acknowledges and agrees that this is a central framework agreement, and that AB InBev may manage Software Orders and exercise rights under them on behalf of AB InBev Affiliates."
+          }
+        ]
+      },
+      {
+        "text": "2.2 The Service Provider and AB InBev will each nominate person(s) as \"Relationship Manager(s)\" to assist governing the central and local relationships. The Service Provider's Relationship Manager shall attend regular meetings with AB InBev's Relationship Manager as required by AB InBev or the AB InBev Affiliate to discuss any matters concerning this Agreement or Software Orders, including on an urgent basis, where required.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "2.2 The Service Provider and AB InBev will each nominate person(s) as \"Relationship Manager(s)\" to assist governing the central and local relationships. The Service Provider's Relationship Manager shall attend regular meetings with AB InBev's Relationship Manager as required by AB InBev or the AB InBev Affiliate to discuss any matters concerning this Agreement or Software Orders, including on an urgent basis, where required."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Software Order Process",
+    "paragraphs": [
+      {
+        "text": "3.1 AB InBev and any AB InBev Affiliate may place Software Orders on a Service Provider to request access to the Software and Services, from time to time, during the Term. Software Orders create separate legally binding contracts between the relevant AB InBev Affiliate and Service Provider on and incorporating the terms of this Agreement. By signing this Agreement, the Service Provider agrees to be bound by the Software Orders, which the Service Provider must fulfil without any further requirement for acceptance or acknowledgement.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "3.1 AB InBev and any AB InBev Affiliate may place Software Orders on a Service Provider to request access to the Software and Services, from time to time, during the Term. Software Orders create separate legally binding contracts between the relevant AB InBev Affiliate and Service Provider on and incorporating the terms of this Agreement. By signing this Agreement, the Service Provider agrees to be bound by the Software Orders, which the Service Provider must fulfil without any further requirement for acceptance or acknowledgement."
+          }
+        ]
+      },
+      {
+        "text": "3.2 Neither AB InBev, nor any AB InBev Affiliate, warrants or represents that it, or they, will require any particular volume of User Subscriptions or will place any Software Orders. AB InBev and AB InBev Affiliates are entitled to procure software and services which are similar to the Software and Services from any third party.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "3.2 Neither AB InBev, nor any AB InBev Affiliate, warrants or represents that it, or they, will require any particular volume of User Subscriptions or will place any Software Orders. AB InBev and AB InBev Affiliates are entitled to procure software and services which are similar to the Software and Services from any third party."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Access To The Software And Services",
+    "paragraphs": [
+      {
+        "text": "4.1 The Service Provider hereby grants to the relevant AB InBev Affiliate named in a Software Order a non-exclusive, transferable, sub-licensable right for its Authorised Users to access and use the Software for the duration of the Software Order in accordance with the terms of the Software Order and this Agreement for its own internal business purposes.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "4.1 The Service Provider hereby grants to the relevant AB InBev Affiliate named in a Software Order a non-exclusive, transferable, sub-licensable right for its Authorised Users to access and use the Software for the duration of the Software Order in accordance with the terms of the Software Order and this Agreement for its own internal business purposes."
+          }
+        ]
+      },
+      {
+        "text": "4.2 Unless agreed otherwise in writing, the Service Provider must not grant access to the Software and Services unless and until AB InBev has issued a Purchase Order to the Service Provider in connection with such access. If the Service Provider fails to comply with the foregoing, then, without limiting any other rights or remedies, AB InBev or the respective AB InBev Affiliate shall not be required to pay the Service Provider for access to the Software and Services which relates to the period of time prior to the issue of a Purchase Order.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "4.2 Unless agreed otherwise in writing, the Service Provider must not grant access to the Software and Services unless and until AB InBev has issued a Purchase Order to the Service Provider in connection with such access. If the Service Provider fails to comply with the foregoing, then, without limiting any other rights or remedies, AB InBev or the respective AB InBev Affiliate shall not be required to pay the Service Provider for access to the Software and Services which relates to the period of time prior to the issue of a Purchase Order."
+          }
+        ]
+      },
+      {
+        "text": "4.3 Under the terms of this Agreement, Service Provider shall provide access to the Software and Services to the relevant AB InBev Affiliate(s) in accordance with the requirements specified in the Software Orders made pursuant to this Agreement.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "4.3 Under the terms of this Agreement, Service Provider shall provide access to the Software and Services to the relevant AB InBev Affiliate(s) in accordance with the requirements specified in the Software Orders made pursuant to this Agreement."
+          }
+        ]
+      },
+      {
+        "text": "4.4 The Service Provider guarantees the Uptime of the Software and the continuity and availability of the Services to the AB InBev Affiliates in accordance with the Commercial Terms.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "4.4 The Service Provider guarantees the Uptime of the Software and the continuity and availability of the Services to the AB InBev Affiliates in accordance with the Commercial Terms."
+          }
+        ]
+      },
+      {
+        "text": "4.5",
+        "level": -1,
+        "runs": [
+          {
+            "text": "4.5"
+          }
+        ]
+      },
+      {
+        "text": "4.6",
+        "level": -1,
+        "runs": [
+          {
+            "text": "4.6"
+          }
+        ]
+      },
+      {
+        "text": "(a) use reasonable endeavours to ensure that Authorised Users’ access codes are kept secure and confidential;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) use reasonable endeavours to ensure that Authorised Users’ access codes are kept secure and confidential;"
+          }
+        ]
+      },
+      {
+        "text": "(b) procure its Authorised Users' compliance with the terms of this Agreement;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) procure its Authorised Users' compliance with the terms of this Agreement;"
+          }
+        ]
+      },
+      {
+        "text": "(c) use reasonable endeavours to ensure that the Software is used only in a proper manner and for lawful purposes in accordance with this Agreement;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(c) use reasonable endeavours to ensure that the Software is used only in a proper manner and for lawful purposes in accordance with this Agreement;"
+          }
+        ]
+      },
+      {
+        "text": "(d) not copy, create derivative works based on, disassemble, decompile, or reverse engineer the whole or any part or element of the Software, except as may be allowed by Applicable Law; and",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(d) not copy, create derivative works based on, disassemble, decompile, or reverse engineer the whole or any part or element of the Software, except as may be allowed by Applicable Law; and"
+          }
+        ]
+      },
+      {
+        "text": "(e) not make any copies of, disseminate, or use any Specifications in any way except for making them available to Authorised Users to assist with the proper use of the Software under this Agreement.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(e) not make any copies of, disseminate, or use any Specifications in any way except for making them available to Authorised Users to assist with the proper use of the Software under this Agreement."
+          }
+        ]
+      },
+      {
+        "text": "4.7",
+        "level": -1,
+        "runs": [
+          {
+            "text": "4.7"
+          }
+        ]
+      },
+      {
+        "text": "4.8",
+        "level": -1,
+        "runs": [
+          {
+            "text": "4.8"
+          }
+        ]
+      },
+      {
+        "text": "4.9 The Service Provider acknowledges and agrees that payment of any additional Charges as specified in the Commercial Terms shall be the sole and exclusive remedy available to the Service Provider in connection with any use by Authorised Users in excess of the total number of User Subscriptions purchased by ABI InBev or the relevant AB InBev Affiliate.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "4.9 The Service Provider acknowledges and agrees that payment of any additional Charges as specified in the Commercial Terms shall be the sole and exclusive remedy available to the Service Provider in connection with any use by Authorised Users in excess of the total number of User Subscriptions purchased by ABI InBev or the relevant AB InBev Affiliate."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Ab Inbev Obligations",
+    "paragraphs": [
+      {
+        "text": "5.1 Each relevant AB InBev Affiliate shall:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "5.1 Each relevant AB InBev Affiliate shall:"
+          }
+        ]
+      },
+      {
+        "text": "(a) provide the Service Provider with reasonable co-operation, assistance and access to information, as may be required by the Service Provider to enable it to carry out its obligations under this Agreement and relevant Software Orders;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) provide the Service Provider with reasonable co-operation, assistance and access to information, as may be required by the Service Provider to enable it to carry out its obligations under this Agreement and relevant Software Orders;"
+          }
+        ]
+      },
+      {
+        "text": "(b) notify the Service Provider as soon as reasonably practicable upon becoming aware of any unauthorised access to the Software;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) notify the Service Provider as soon as reasonably practicable upon becoming aware of any unauthorised access to the Software;"
+          }
+        ]
+      },
+      {
+        "text": "(c) be responsible for its own network connections, telecommunications links (including access to the internet) and systems used to access and use the Software from time to time;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(c) be responsible for its own network connections, telecommunications links (including access to the internet) and systems used to access and use the Software from time to time;"
+          }
+        ]
+      },
+      {
+        "text": "(d) not knowingly use the Software to receive, store or transmit material or data that is obscene, threatening, offensive, discriminatory, defamatory or is otherwise unlawful; and",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(d) not knowingly use the Software to receive, store or transmit material or data that is obscene, threatening, offensive, discriminatory, defamatory or is otherwise unlawful; and"
+          }
+        ]
+      },
+      {
+        "text": "(e) not deliberately access, store or transmit any Malicious Software in the course of its use of the Software.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(e) not deliberately access, store or transmit any Malicious Software in the course of its use of the Software."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Timescales",
+    "paragraphs": [
+      {
+        "text": "6.1 The Service Provider shall provide live access to the Software and the Support Services in accordance with any agreed timescales set forth in the Commercial Terms and/or any Software Order.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "6.1 The Service Provider shall provide live access to the Software and the Support Services in accordance with any agreed timescales set forth in the Commercial Terms and/or any Software Order."
+          }
+        ]
+      },
+      {
+        "text": "6.2 The Service Provider shall ensure that the relevant AB InBev Affiliate is informed of any material problem which may affect the ability to meet any timescales and/or performance of the Support Services as soon as the Service Provider becomes aware of any such problem.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "6.2 The Service Provider shall ensure that the relevant AB InBev Affiliate is informed of any material problem which may affect the ability to meet any timescales and/or performance of the Support Services as soon as the Service Provider becomes aware of any such problem."
+          }
+        ]
+      },
+      {
+        "text": "6.3 In the event of non-compliance with the agreed timescales, Service Provider shall be liable for Losses incurred by the AB InBev Affiliate(s) in connection with such non-compliance. In such event, and without prejudice to any other rights or remedies available under the Applicable Law or this Agreement to obtain full compensation for the incurred Losses, the relevant AB InBev Affiliate is entitled to:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "6.3 In the event of non-compliance with the agreed timescales, Service Provider shall be liable for Losses incurred by the AB InBev Affiliate(s) in connection with such non-compliance. In such event, and without prejudice to any other rights or remedies available under the Applicable Law or this Agreement to obtain full compensation for the incurred Losses, the relevant AB InBev Affiliate is entitled to:"
+          }
+        ]
+      },
+      {
+        "text": "(a) apply a reduction of the Charges at the rate specified in the Commercial Terms or otherwise agreed in a relevant Software Order; and",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) apply a reduction of the Charges at the rate specified in the Commercial Terms or otherwise agreed in a relevant Software Order; and"
+          }
+        ]
+      },
+      {
+        "text": "(b) notify the release of the relevant AB InBev Affiliate suffering such late performance from all further obligations under this Agreement.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) notify the release of the relevant AB InBev Affiliate suffering such late performance from all further obligations under this Agreement."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Personnel",
+    "paragraphs": [
+      {
+        "text": "7.1 The Service Provider undertakes to involve only personnel who are professionally trained and duly motivated and have the appropriate skills and expertise for the performance of the Services. The Service Provider Personnel of the Service Provider involved in performing the Services remain at all times under the sole responsibility, guidance, authority and supervision of the Service Provider.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "7.1 The Service Provider undertakes to involve only personnel who are professionally trained and duly motivated and have the appropriate skills and expertise for the performance of the Services. The Service Provider Personnel of the Service Provider involved in performing the Services remain at all times under the sole responsibility, guidance, authority and supervision of the Service Provider."
+          }
+        ]
+      },
+      {
+        "text": "7.2 The Service Provider shall not utilize child, slave, prisoner, or any other form of forced or involuntary labour, or engage in abusive employment or corrupt business practices, in the provision of the Software or performance of any Services under this Agreement or otherwise.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "7.2 The Service Provider shall not utilize child, slave, prisoner, or any other form of forced or involuntary labour, or engage in abusive employment or corrupt business practices, in the provision of the Software or performance of any Services under this Agreement or otherwise."
+          }
+        ]
+      },
+      {
+        "text": "7.3 The Service Provider covenants and agrees that, in performing its obligations under this Agreement, in carrying out any transactions contemplated hereby, and in obtaining any governmental approvals required in connection herewith, neither the Service Provider nor its respective officers, directors, employees, and agents will offer, pay, promise or authorize payment of anything of value to any government official, political party or political candidate in violation of any anti-bribery or anti - corruption laws binding on such person or in effect in any jurisdiction where such action is taken.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "7.3 The Service Provider covenants and agrees that, in performing its obligations under this Agreement, in carrying out any transactions contemplated hereby, and in obtaining any governmental approvals required in connection herewith, neither the Service Provider nor its respective officers, directors, employees, and agents will offer, pay, promise or authorize payment of anything of value to any government official, political party or political candidate in violation of any anti-bribery or anti - corruption laws binding on such person or in effect in any jurisdiction where such action is taken."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Hosting Services",
+    "paragraphs": [
+      {
+        "text": "8.1 The Hosting Services will be provided by the Service Provider unless a third party hosting provider is listed in the Commercial Terms or otherwise notified by the Service Provider at or prior to the Effective Date.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "8.1 The Hosting Services will be provided by the Service Provider unless a third party hosting provider is listed in the Commercial Terms or otherwise notified by the Service Provider at or prior to the Effective Date."
+          }
+        ]
+      },
+      {
+        "text": "8.2 If a third party is used to provide Hosting Services, the Service Provider shall not change the Hosting Provider without notifying AB InBev. The Service Provider shall at all times ensure that any Hosting Provider is reputable and has entered into an agreement with the relevant third party in respect of the Hosting Services containing confidentiality, security and data protection provisions at least as stringent as those contained in this Agreement.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "8.2 If a third party is used to provide Hosting Services, the Service Provider shall not change the Hosting Provider without notifying AB InBev. The Service Provider shall at all times ensure that any Hosting Provider is reputable and has entered into an agreement with the relevant third party in respect of the Hosting Services containing confidentiality, security and data protection provisions at least as stringent as those contained in this Agreement."
+          }
+        ]
+      },
+      {
+        "text": "8.3 For the avoidance of doubt, the Service Provider is responsible for all acts or omissions of any third-party providing Hosting Services.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "8.3 For the avoidance of doubt, the Service Provider is responsible for all acts or omissions of any third-party providing Hosting Services."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Usage Data",
+    "paragraphs": [
+      {
+        "text": "9.1 The relevant AB InBev Affiliate acknowledges that the Software may collect information about its users including their user ID, the number and frequency of logins, details of the accessing device and usage statistics (“Usage Data”).  Unless agreed otherwise between the parties, and subject to Standard Term 9.2, all rights in and to the Usage Data derived from the operation of the Software shall be the property of the AB InBev Affiliate and the Service Provider shall promptly supply the same to the relevant AB InBev Affiliate in a format requested by the AB InBev Affiliate from time to time.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "9.1 The relevant AB InBev Affiliate acknowledges that the Software may collect information about its users including their user ID, the number and frequency of logins, details of the accessing device and usage statistics (“Usage Data”).  Unless agreed otherwise between the parties, and subject to Standard Term 9.2, all rights in and to the Usage Data derived from the operation of the Software shall be the property of the AB InBev Affiliate and the Service Provider shall promptly supply the same to the relevant AB InBev Affiliate in a format requested by the AB InBev Affiliate from time to time."
+          }
+        ]
+      },
+      {
+        "text": "9.2 Nothing in this Agreement shall prevent the Service Provider from accessing and using Usage Data (including to identify unauthorised use or calculate any payments due) provided that the Service Provider shall not disclose any Usage Data to any third parties without the relevant AB InBev Affiliate’s written consent.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "9.2 Nothing in this Agreement shall prevent the Service Provider from accessing and using Usage Data (including to identify unauthorised use or calculate any payments due) provided that the Service Provider shall not disclose any Usage Data to any third parties without the relevant AB InBev Affiliate’s written consent."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Records, Audit, And Inspection",
+    "paragraphs": [
+      {
+        "text": "10.1 The Service Provider shall keep complete, accurate and up to date Records during this Agreement and for at least 6 years following its termination.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "10.1 The Service Provider shall keep complete, accurate and up to date Records during this Agreement and for at least 6 years following its termination."
+          }
+        ]
+      },
+      {
+        "text": "10.2 AB InBev or any AB InBev Affiliate may perform audits:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "10.2 AB InBev or any AB InBev Affiliate may perform audits:"
+          }
+        ]
+      },
+      {
+        "text": "(a) at any time;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) at any time;"
+          }
+        ]
+      },
+      {
+        "text": "(b) with or without notice; and",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) with or without notice; and"
+          }
+        ]
+      },
+      {
+        "text": "(c) using personnel of AB InBev or any AB InBev Affiliate or its/their appointed representatives (who may be third parties).",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(c) using personnel of AB InBev or any AB InBev Affiliate or its/their appointed representatives (who may be third parties)."
+          }
+        ]
+      },
+      {
+        "text": "10.3 The purpose of any audit under this Standard Term 10 will be to allow AB InBev or any AB InBev Affiliate to:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "10.3 The purpose of any audit under this Standard Term 10 will be to allow AB InBev or any AB InBev Affiliate to:"
+          }
+        ]
+      },
+      {
+        "text": "(a) assess compliance of the quality standards and processes used by the Service Provider with the requirements of this Agreement, any Software Order and Applicable Laws,",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) assess compliance of the quality standards and processes used by the Service Provider with the requirements of this Agreement, any Software Order and Applicable Laws,"
+          }
+        ]
+      },
+      {
+        "text": "(b) allow the verification of any sums invoiced to any AB InBev Affiliate, and",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) allow the verification of any sums invoiced to any AB InBev Affiliate, and"
+          }
+        ]
+      },
+      {
+        "text": "(c) otherwise ensure compliance with this Agreement and Software Orders.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(c) otherwise ensure compliance with this Agreement and Software Orders."
+          }
+        ]
+      },
+      {
+        "text": "10.4 Any audit under this Standard Term 10 may include any or all of the facilities used for the provision of Software and Services together with any Records.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "10.4 Any audit under this Standard Term 10 may include any or all of the facilities used for the provision of Software and Services together with any Records."
+          }
+        ]
+      },
+      {
+        "text": "10.5 The Service Provider shall cooperate fully and provide access to Records (or provide copies) upon first request as well as reasonable access to personnel and facilities, in order to enable AB InBev to exercise its rights as set out in this Standard Term.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "10.5 The Service Provider shall cooperate fully and provide access to Records (or provide copies) upon first request as well as reasonable access to personnel and facilities, in order to enable AB InBev to exercise its rights as set out in this Standard Term."
+          }
+        ]
+      },
+      {
+        "text": "10.6 Should any audit or any inspection show that:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "10.6 Should any audit or any inspection show that:"
+          }
+        ]
+      },
+      {
+        "text": "(a) the Service Provider has breached the terms of this Agreement or any Software Order, then the Service Provider shall rectify the breach immediately; and/or",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) the Service Provider has breached the terms of this Agreement or any Software Order, then the Service Provider shall rectify the breach immediately; and/or"
+          }
+        ]
+      },
+      {
+        "text": "(b) the AB InBev Affiliate has been overcharged, then the Service Provider shall reimburse the AB InBev Affiliate the amount of any overcharge together with interest at the rate referred to in Standard Term 11.6, within 10 (ten) days of such finding, and the Service Provider shall reimburse the AB InBev Affiliate for the costs of any audit and inspection.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) the AB InBev Affiliate has been overcharged, then the Service Provider shall reimburse the AB InBev Affiliate the amount of any overcharge together with interest at the rate referred to in Standard Term 11.6, within 10 (ten) days of such finding, and the Service Provider shall reimburse the AB InBev Affiliate for the costs of any audit and inspection."
+          }
+        ]
+      },
+      {
+        "text": "10.7 Where any costs are to be reimbursed under Standard Term 10.6:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "10.7 Where any costs are to be reimbursed under Standard Term 10.6:"
+          }
+        ]
+      },
+      {
+        "text": "(a) the reimbursed costs shall include both third party costs and internal management time and overheads; and",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) the reimbursed costs shall include both third party costs and internal management time and overheads; and"
+          }
+        ]
+      },
+      {
+        "text": "(b) the Service Provider shall reimburse the costs to the AB InBev Affiliate within 10 (ten) days of request.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) the Service Provider shall reimburse the costs to the AB InBev Affiliate within 10 (ten) days of request."
+          }
+        ]
+      },
+      {
+        "text": "10.8 The Service Provider must ensure that any Sub-Processor assists the relevant AB InBev Affiliate and AB InBev (in so far as it is reasonable) in the exercise of their rights under this Standard Term 10.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "10.8 The Service Provider must ensure that any Sub-Processor assists the relevant AB InBev Affiliate and AB InBev (in so far as it is reasonable) in the exercise of their rights under this Standard Term 10."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Charges And Payment Terms",
+    "paragraphs": [
+      {
+        "text": "11.1 Charges are firm and valid for the Term and shall only become payable when access to the Software has been granted in accordance with this Agreement, unless otherwise specified in the Commercial Terms.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "11.1 Charges are firm and valid for the Term and shall only become payable when access to the Software has been granted in accordance with this Agreement, unless otherwise specified in the Commercial Terms."
+          }
+        ]
+      },
+      {
+        "text": "11.2 Each AB InBev Affiliate shall pay the Charges in accordance with the payment terms in the Commercial Terms, provided that (i) the relevant Authorised Users have been granted access to the Software and Services and the Software is functioning in accordance with the Specification and (ii) the invoice specifies the correct Software Order number, any relevant PO number supplied by the relevant AB InBev Affiliate and any other information which may be required pursuant to the Commercial Terms.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "11.2 Each AB InBev Affiliate shall pay the Charges in accordance with the payment terms in the Commercial Terms, provided that (i) the relevant Authorised Users have been granted access to the Software and Services and the Software is functioning in accordance with the Specification and (ii) the invoice specifies the correct Software Order number, any relevant PO number supplied by the relevant AB InBev Affiliate and any other information which may be required pursuant to the Commercial Terms."
+          }
+        ]
+      },
+      {
+        "text": "11.3 Where Applicable Laws require shorter payment terms than those set out in the Commercial Terms or a Software Order, then, notwithstanding anything contained in this Agreement, the payment terms for any relevant Software Order will be varied to comply with the relevant Applicable Laws solely in the jurisdictions in which the relevant Applicable Laws require such variation but otherwise the payment terms set out in the Commercial Terms or a Software Order shall apply in any other jurisdictions in which Applicable Laws do not require varied payment terms.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "11.3 Where Applicable Laws require shorter payment terms than those set out in the Commercial Terms or a Software Order, then, notwithstanding anything contained in this Agreement, the payment terms for any relevant Software Order will be varied to comply with the relevant Applicable Laws solely in the jurisdictions in which the relevant Applicable Laws require such variation but otherwise the payment terms set out in the Commercial Terms or a Software Order shall apply in any other jurisdictions in which Applicable Laws do not require varied payment terms."
+          }
+        ]
+      },
+      {
+        "text": "11.4 Charges are payable in the local currency specified in the Commercial Terms and are inclusive of all applicable taxes (including any withholding tax) but exclusive of VAT which, if due, must be charged at the prevailing rate on a valid VAT invoice, in accordance with Applicable Law.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "11.4 Charges are payable in the local currency specified in the Commercial Terms and are inclusive of all applicable taxes (including any withholding tax) but exclusive of VAT which, if due, must be charged at the prevailing rate on a valid VAT invoice, in accordance with Applicable Law."
+          }
+        ]
+      },
+      {
+        "text": "11.5 The Charges and any additional charges specified in the Commercial Terms or relevant Software Order are the only amounts which an AB InBev Affiliate will be required to pay the Service Provider under or in connection with this Agreement or any Software Order for access to and use of the Software and supply of the Services.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "11.5 The Charges and any additional charges specified in the Commercial Terms or relevant Software Order are the only amounts which an AB InBev Affiliate will be required to pay the Service Provider under or in connection with this Agreement or any Software Order for access to and use of the Software and supply of the Services."
+          }
+        ]
+      },
+      {
+        "text": "11.6 If a party does not pay a sum of money by the end of the agreed payment period, the other party may give notice in writing that the amount is overdue. Thirty-five (35) Business Days after receipt of notice, unless the payment is disputed in good faith by the AB InBev Affiliate, the payee may charge interest on any unpaid and undisputed amount at the rate of 2% above SONIA from the time that payment is due to the time of payment, the rate of interest is fixed on the first day payment is overdue.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "11.6 If a party does not pay a sum of money by the end of the agreed payment period, the other party may give notice in writing that the amount is overdue. Thirty-five (35) Business Days after receipt of notice, unless the payment is disputed in good faith by the AB InBev Affiliate, the payee may charge interest on any unpaid and undisputed amount at the rate of 2% above SONIA from the time that payment is due to the time of payment, the rate of interest is fixed on the first day payment is overdue."
+          }
+        ]
+      },
+      {
+        "text": "11.7 An AB InBev Affiliate may set-off and deduct from the sums due to the Service Provider pursuant to any Software Order any sums (whether liquidated or not) owed by the Service Provider to it (or to any other AB InBev Affiliate, to AB InBev or any other member of the AB InBev Group) irrespective of whether the liability to pay those sums arose under or in connection with the Software Order.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "11.7 An AB InBev Affiliate may set-off and deduct from the sums due to the Service Provider pursuant to any Software Order any sums (whether liquidated or not) owed by the Service Provider to it (or to any other AB InBev Affiliate, to AB InBev or any other member of the AB InBev Group) irrespective of whether the liability to pay those sums arose under or in connection with the Software Order."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Warranties",
+    "paragraphs": [
+      {
+        "text": "12.1 The Service Provider undertakes, warrants, and represents that:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "12.1 The Service Provider undertakes, warrants, and represents that:"
+          }
+        ]
+      },
+      {
+        "text": "(a) all statements made by the Service Provider in response to any tender issued by AB InBev or any relevant AB InBev Affiliate or other request for information issued by AB InBev or any relevant AB InBev Affiliate for the procurement of Software access and Services (a \"Tender\") are true and accurate and not misleading and it will advise AB InBev or any relevant AB InBev Affiliate of any fact of which it becomes aware which would render such statements untrue, inaccurate or misleading;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) all statements made by the Service Provider in response to any tender issued by AB InBev or any relevant AB InBev Affiliate or other request for information issued by AB InBev or any relevant AB InBev Affiliate for the procurement of Software access and Services (a \"Tender\") are true and accurate and not misleading and it will advise AB InBev or any relevant AB InBev Affiliate of any fact of which it becomes aware which would render such statements untrue, inaccurate or misleading;"
+          }
+        ]
+      },
+      {
+        "text": "(b) the Service Provider has all required skills, experience, licences and permits required to provide access to the Software and perform the Services in accordance with this Agreement;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) the Service Provider has all required skills, experience, licences and permits required to provide access to the Software and perform the Services in accordance with this Agreement;"
+          }
+        ]
+      },
+      {
+        "text": "(c) it will act at all times in good faith and promote and protect the best interests of the AB InBev Group and in particular shall not allow the Service Provider's interests to conflict with the duties and obligations that it owes to AB InBev and any AB InBev Affiliate arising out of, in connection with or relating to this Agreement or under any Applicable Laws;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(c) it will act at all times in good faith and promote and protect the best interests of the AB InBev Group and in particular shall not allow the Service Provider's interests to conflict with the duties and obligations that it owes to AB InBev and any AB InBev Affiliate arising out of, in connection with or relating to this Agreement or under any Applicable Laws;"
+          }
+        ]
+      },
+      {
+        "text": "(d) the Software will perform as described in the Specifications and any Tender and, without prejudice to the AB InBev Affiliate's other rights and remedies available under Applicable Law or this Agreement, where such performance is not achieved the Service Provider shall at the AB InBev Affiliate's option (i) address such nonperformance by provision of the Services to ensure the Software performs substantially as described in the Specifications or any Tender, or (ii) provide an alternative means of achieving the required performance, in each case at its own cost.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(d) the Software will perform as described in the Specifications and any Tender and, without prejudice to the AB InBev Affiliate's other rights and remedies available under Applicable Law or this Agreement, where such performance is not achieved the Service Provider shall at the AB InBev Affiliate's option (i) address such nonperformance by provision of the Services to ensure the Software performs substantially as described in the Specifications or any Tender, or (ii) provide an alternative means of achieving the required performance, in each case at its own cost."
+          }
+        ]
+      },
+      {
+        "text": "(e) the Software will be made available, and all Services shall be performed:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(e) the Software will be made available, and all Services shall be performed:"
+          }
+        ]
+      },
+      {
+        "text": "(i) with due skill, care and diligence and in accordance with Good Industry Standards and to such standard of quality as it is reasonable for the AB InBev Affiliate to expect in all the circumstances from an experienced and professional provider of the Services;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(i) with due skill, care and diligence and in accordance with Good Industry Standards and to such standard of quality as it is reasonable for the AB InBev Affiliate to expect in all the circumstances from an experienced and professional provider of the Services;"
+          }
+        ]
+      },
+      {
+        "text": "(ii) using suitable and sufficient resources including relevant personnel who are suitably skilled, experienced and qualified;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(ii) using suitable and sufficient resources including relevant personnel who are suitably skilled, experienced and qualified;"
+          }
+        ]
+      },
+      {
+        "text": "(iii) in conformity with the Specifications;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(iii) in conformity with the Specifications;"
+          }
+        ]
+      },
+      {
+        "text": "(iv) to meet or exceed the Service Levels;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(iv) to meet or exceed the Service Levels;"
+          }
+        ]
+      },
+      {
+        "text": "(v) in a manner that will not infringe any Intellectual Property rights or proprietary right of any nature or description; and",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(v) in a manner that will not infringe any Intellectual Property rights or proprietary right of any nature or description; and"
+          }
+        ]
+      },
+      {
+        "text": "(vi) in full compliance with all Applicable Laws;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(vi) in full compliance with all Applicable Laws;"
+          }
+        ]
+      },
+      {
+        "text": "(f) it will not include any free or open-source software in the Software without AB InBev or any relevant AB InBev Affiliate's prior written consent; and",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(f) it will not include any free or open-source software in the Software without AB InBev or any relevant AB InBev Affiliate's prior written consent; and"
+          }
+        ]
+      },
+      {
+        "text": "(g) it will take all prudent steps in accordance with Good Industry Standards to avoid introducing any Malicious Software, whether knowingly or not, into any equipment (including any computer hardware or software) which is either owned or used by the AB InBev Affiliate or any other member of the AB InBev Group or any of their third party service providers (including any successor supplier(s) providing any services to the AB InBev Affiliate or any other member of the AB InBev Group) or used by the Service Provider to provide the Services or to discharge any of its other obligations pursuant to this Agreement.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(g) it will take all prudent steps in accordance with Good Industry Standards to avoid introducing any Malicious Software, whether knowingly or not, into any equipment (including any computer hardware or software) which is either owned or used by the AB InBev Affiliate or any other member of the AB InBev Group or any of their third party service providers (including any successor supplier(s) providing any services to the AB InBev Affiliate or any other member of the AB InBev Group) or used by the Service Provider to provide the Services or to discharge any of its other obligations pursuant to this Agreement."
+          }
+        ]
+      },
+      {
+        "text": "12.2 The Service Provider agrees that it shall monitor, measure, and regularly report to AB InBev its performance in accordance with the Service Levels.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "12.2 The Service Provider agrees that it shall monitor, measure, and regularly report to AB InBev its performance in accordance with the Service Levels."
+          }
+        ]
+      },
+      {
+        "text": "12.3 Each party warrants and represents to the other that:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "12.3 Each party warrants and represents to the other that:"
+          }
+        ]
+      },
+      {
+        "text": "(a) it has all necessary authority, power and capacity to enter into and perform this Agreement and relevant Software Orders and that all necessary actions have been taken to enter into it properly and lawfully;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) it has all necessary authority, power and capacity to enter into and perform this Agreement and relevant Software Orders and that all necessary actions have been taken to enter into it properly and lawfully;"
+          }
+        ]
+      },
+      {
+        "text": "(b) this Agreement is validly executed by its Authorised Representative;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) this Agreement is validly executed by its Authorised Representative;"
+          }
+        ]
+      },
+      {
+        "text": "(c) it has and will maintain and comply with all consents and licences necessary for it to enter into and perform this Agreement and relevant Software Orders; and",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(c) it has and will maintain and comply with all consents and licences necessary for it to enter into and perform this Agreement and relevant Software Orders; and"
+          }
+        ]
+      },
+      {
+        "text": "(d) its entry into and performance of this Agreement or any Software Orders does not and will not conflict with any of its contractual obligations or with any Applicable Laws.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(d) its entry into and performance of this Agreement or any Software Orders does not and will not conflict with any of its contractual obligations or with any Applicable Laws."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Remedies",
+    "paragraphs": [
+      {
+        "text": "13.1 At any time upon AB InBev's request, the Service Provider shall certify in writing its compliance with this Agreement.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "13.1 At any time upon AB InBev's request, the Service Provider shall certify in writing its compliance with this Agreement."
+          }
+        ]
+      },
+      {
+        "text": "13.2 Service Provider shall be liable for all Losses incurred by the AB InBev Affiliate(s) due to any shortcomings by the Service Provider in respect of Standard Term 12. If such shortcomings occur, and without prejudice to any other rights or remedies available under Applicable Law or this Agreement to obtain full compensation for the incurred Losses, the AB InBev Affiliate(s) shall be entitled, at their option, to:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "13.2 Service Provider shall be liable for all Losses incurred by the AB InBev Affiliate(s) due to any shortcomings by the Service Provider in respect of Standard Term 12. If such shortcomings occur, and without prejudice to any other rights or remedies available under Applicable Law or this Agreement to obtain full compensation for the incurred Losses, the AB InBev Affiliate(s) shall be entitled, at their option, to:"
+          }
+        ]
+      },
+      {
+        "text": "(a) require the Service Provider to remedy any shortcomings by Service Provider in respect of Standard Term 12, without any additional expense charged to the AB InBev Affiliate(s) and take all remedial action at its cost that is reasonable to rectify or to prevent further failures; and",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) require the Service Provider to remedy any shortcomings by Service Provider in respect of Standard Term 12, without any additional expense charged to the AB InBev Affiliate(s) and take all remedial action at its cost that is reasonable to rectify or to prevent further failures; and"
+          }
+        ]
+      },
+      {
+        "text": "(b) apply a deduction from the Charges which is commensurate with the specific shortcoming and its consequences;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) apply a deduction from the Charges which is commensurate with the specific shortcoming and its consequences;"
+          }
+        ]
+      },
+      {
+        "text": "(c) be released from all further obligations under this Agreement or relevant Software Order.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(c) be released from all further obligations under this Agreement or relevant Software Order."
+          }
+        ]
+      },
+      {
+        "text": "13.3 To the extent that Service Credits apply to a failure to meet or exceed the Service Levels, the Service Provider shall issue a credit of the Service Credits against the next invoice to be submitted to the AB InBev Affiliate, or (if no invoice is due to be issued) the Service Provider shall, within twenty (20) Business Days of the failure giving rise to the Service Credits, issue a credit note for such Service Credits against the previous invoice and a refund of the amount of such Service Credits.  The payment of Service Credits shall be without prejudice to AB InBev's other rights or remedies available under the Applicable Law or this Agreement.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "13.3 To the extent that Service Credits apply to a failure to meet or exceed the Service Levels, the Service Provider shall issue a credit of the Service Credits against the next invoice to be submitted to the AB InBev Affiliate, or (if no invoice is due to be issued) the Service Provider shall, within twenty (20) Business Days of the failure giving rise to the Service Credits, issue a credit note for such Service Credits against the previous invoice and a refund of the amount of such Service Credits.  The payment of Service Credits shall be without prejudice to AB InBev's other rights or remedies available under the Applicable Law or this Agreement."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Intellectual Property",
+    "paragraphs": [
+      {
+        "text": "14.1 Notwithstanding any other provision of this Agreement but subject to Standard Term 14.2, all Intellectual Property in the Software and Specifications or arising from the Services (“Service Provider IPRs”) belong to the Service Provider and/or its licensors exclusively and the AB InBev Affiliate shall have the right of access and use granted in accordance with the terms of this Agreement.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "14.1 Notwithstanding any other provision of this Agreement but subject to Standard Term 14.2, all Intellectual Property in the Software and Specifications or arising from the Services (“Service Provider IPRs”) belong to the Service Provider and/or its licensors exclusively and the AB InBev Affiliate shall have the right of access and use granted in accordance with the terms of this Agreement."
+          }
+        ]
+      },
+      {
+        "text": "14.2 Subject to Standard Term 14.3, the Service Provider shall not acquire any right, title or interest in any Intellectual Property of the AB InBev Affiliate or any other member of the AB InBev Group including in:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "14.2 Subject to Standard Term 14.3, the Service Provider shall not acquire any right, title or interest in any Intellectual Property of the AB InBev Affiliate or any other member of the AB InBev Group including in:"
+          }
+        ]
+      },
+      {
+        "text": "(a) any AB InBev Data and any other materials or know-how provided by the AB InBev Affiliate or any other member of the AB InBev Group to the Service Provider in connection with this Agreement (“AB InBev IPR”);",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) any AB InBev Data and any other materials or know-how provided by the AB InBev Affiliate or any other member of the AB InBev Group to the Service Provider in connection with this Agreement (“AB InBev IPR”);"
+          }
+        ]
+      },
+      {
+        "text": "(b) any AB InBev Group software or systems, together the \"AB InBev Materials\", including any modifications or adaptations of such AB InBev Materials.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) any AB InBev Group software or systems, together the \"AB InBev Materials\", including any modifications or adaptations of such AB InBev Materials."
+          }
+        ]
+      },
+      {
+        "text": "14.3 The AB InBev Affiliate grants (or will procure that the relevant member of the AB InBev Group grants) the Service Provider a royalty-free, world-wide and non-exclusive licence to use such AB InBev Materials as may be provided to the Service Provider by the AB InBev Affiliate solely for the purpose of the Service Provider performing its obligations under this Agreement or relevant Software Order for the duration that it is required for such purposes and for no longer than the Term.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "14.3 The AB InBev Affiliate grants (or will procure that the relevant member of the AB InBev Group grants) the Service Provider a royalty-free, world-wide and non-exclusive licence to use such AB InBev Materials as may be provided to the Service Provider by the AB InBev Affiliate solely for the purpose of the Service Provider performing its obligations under this Agreement or relevant Software Order for the duration that it is required for such purposes and for no longer than the Term."
+          }
+        ]
+      },
+      {
+        "text": "14.4 On expiry or termination for any reason of this Agreement the Service Provider shall immediately refrain from further use of the AB InBev Materials or any other AB InBev Intellectual Property.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "14.4 On expiry or termination for any reason of this Agreement the Service Provider shall immediately refrain from further use of the AB InBev Materials or any other AB InBev Intellectual Property."
+          }
+        ]
+      },
+      {
+        "text": "14.5 AB InBev shall indemnify and keep the Service Provider indemnified against any Losses incurred by them arising from any claim that the Service Provider’s use of any AB InBev IPR in accordance with the terms of this Agreement and relevant Software Order infringes the Intellectual Property rights of any third party, provided the Service Provider promptly notifies AB InBev of any such claim, provides full conduct of proceedings to AB InBev, provides any reasonable assistance upon demand and does not make any offer or admission in respect of any such claim.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "14.5 AB InBev shall indemnify and keep the Service Provider indemnified against any Losses incurred by them arising from any claim that the Service Provider’s use of any AB InBev IPR in accordance with the terms of this Agreement and relevant Software Order infringes the Intellectual Property rights of any third party, provided the Service Provider promptly notifies AB InBev of any such claim, provides full conduct of proceedings to AB InBev, provides any reasonable assistance upon demand and does not make any offer or admission in respect of any such claim."
+          }
+        ]
+      },
+      {
+        "text": "14.6 The Service Provider warrants that the AB InBev Affiliate’s use of the Software and Specifications and the receipt of the Services, in accordance with the terms of this Agreement will not infringe any third party’s Intellectual Property.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "14.6 The Service Provider warrants that the AB InBev Affiliate’s use of the Software and Specifications and the receipt of the Services, in accordance with the terms of this Agreement will not infringe any third party’s Intellectual Property."
+          }
+        ]
+      },
+      {
+        "text": "14.7 The Service Provider shall on demand indemnify the AB InBev Affiliate and other members of the AB InBev Group in full against all Losses incurred by them arising from any claim of infringement or alleged infringement of any Intellectual Property in relation to the Software or Services and/or the use or possession by the AB InBev Affiliate or any other member of the AB InBev Group of any Specifications (together the “Indemnified Intellectual Property Rights”).",
+        "level": -1,
+        "runs": [
+          {
+            "text": "14.7 The Service Provider shall on demand indemnify the AB InBev Affiliate and other members of the AB InBev Group in full against all Losses incurred by them arising from any claim of infringement or alleged infringement of any Intellectual Property in relation to the Software or Services and/or the use or possession by the AB InBev Affiliate or any other member of the AB InBev Group of any Specifications (together the “Indemnified Intellectual Property Rights”)."
+          }
+        ]
+      },
+      {
+        "text": "14.8 The AB InBev Affiliate agrees that:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "14.8 The AB InBev Affiliate agrees that:"
+          }
+        ]
+      },
+      {
+        "text": "(a) it will notify the Service Provider of any claim of infringement or alleged infringement of any Indemnified Intellectual Property Rights;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) it will notify the Service Provider of any claim of infringement or alleged infringement of any Indemnified Intellectual Property Rights;"
+          }
+        ]
+      },
+      {
+        "text": "(b) it will provide the Service Provider with any reasonable assistance required by the Service Provider at the Service Provider's cost regarding any such claim; and",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) it will provide the Service Provider with any reasonable assistance required by the Service Provider at the Service Provider's cost regarding any such claim; and"
+          }
+        ]
+      },
+      {
+        "text": "(c) it will not, without first consulting the Service Provider, make an admission relating to such claim.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(c) it will not, without first consulting the Service Provider, make an admission relating to such claim."
+          }
+        ]
+      },
+      {
+        "text": "14.9 The Service Provider shall not settle or compromise any claim of infringement or alleged infringement of any Indemnified Intellectual Property Rights without the AB InBev Affiliate's prior written consent (not to be unreasonably withheld or delayed).",
+        "level": -1,
+        "runs": [
+          {
+            "text": "14.9 The Service Provider shall not settle or compromise any claim of infringement or alleged infringement of any Indemnified Intellectual Property Rights without the AB InBev Affiliate's prior written consent (not to be unreasonably withheld or delayed)."
+          }
+        ]
+      },
+      {
+        "text": "14.10 If at any time an allegation of infringement of Indemnified Intellectual Property Rights is made or if, in the AB InBev Affiliate's reasonable opinion, such an allegation is likely to be made, the Service Provider shall promptly at the AB InBev Affiliate’s option and at the Service Provider’s expense:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "14.10 If at any time an allegation of infringement of Indemnified Intellectual Property Rights is made or if, in the AB InBev Affiliate's reasonable opinion, such an allegation is likely to be made, the Service Provider shall promptly at the AB InBev Affiliate’s option and at the Service Provider’s expense:"
+          }
+        ]
+      },
+      {
+        "text": "(a) procure for the AB InBev Affiliate and other members of the AB InBev Group the right to continue using the Software and Services; or",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) procure for the AB InBev Affiliate and other members of the AB InBev Group the right to continue using the Software and Services; or"
+          }
+        ]
+      },
+      {
+        "text": "(b) modify or replace the Software so as to make it non-infringing provided the performance and functionality of such modification or replacement is at least equivalent to the performance and functionality of the original item.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) modify or replace the Software so as to make it non-infringing provided the performance and functionality of such modification or replacement is at least equivalent to the performance and functionality of the original item."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Liability",
+    "paragraphs": [
+      {
+        "text": "15.1 As AB InBev is entering into this Agreement to establish a framework pursuant to which relevant AB InBev Affiliates may procure access to the Software and Services under separate Software Orders, AB InBev shall have no liability under or in connection with this Agreement save to the extent AB InBev itself enters into Software Orders and without limiting the foregoing any liability shall be several, and not joint, on AB InBev International or AmBev Luxembourg as applicable.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "15.1 As AB InBev is entering into this Agreement to establish a framework pursuant to which relevant AB InBev Affiliates may procure access to the Software and Services under separate Software Orders, AB InBev shall have no liability under or in connection with this Agreement save to the extent AB InBev itself enters into Software Orders and without limiting the foregoing any liability shall be several, and not joint, on AB InBev International or AmBev Luxembourg as applicable."
+          }
+        ]
+      },
+      {
+        "text": "15.2 Subject to Standard Terms 15.4 and 15.6, each AB InBev Affiliate’s liability to the Service Provider is limited to payment of the Charges and any agreed additional charges due to the Service Provider for access to the Software and Services under the relevant Software Order.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "15.2 Subject to Standard Terms 15.4 and 15.6, each AB InBev Affiliate’s liability to the Service Provider is limited to payment of the Charges and any agreed additional charges due to the Service Provider for access to the Software and Services under the relevant Software Order."
+          }
+        ]
+      },
+      {
+        "text": "15.3 Subject to Standard Terms 15.4, 15.5 and 15.6, the Service Provider’s liability in respect of a Software Order shall be limited in each Financial Year of the Term to an amount equal to the greater of (i) 300% of the total Charges and any additional charges payable to such Service Provider in respect of the access to the Software and Services in such Financial Year under that Software Order and (ii) $5,000,000.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "15.3 Subject to Standard Terms 15.4, 15.5 and 15.6, the Service Provider’s liability in respect of a Software Order shall be limited in each Financial Year of the Term to an amount equal to the greater of (i) 300% of the total Charges and any additional charges payable to such Service Provider in respect of the access to the Software and Services in such Financial Year under that Software Order and (ii) $5,000,000."
+          }
+        ]
+      },
+      {
+        "text": "15.4 No party to this Agreement or any Software Order shall be liable for indirect or consequential loss or damage.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "15.4 No party to this Agreement or any Software Order shall be liable for indirect or consequential loss or damage."
+          }
+        ]
+      },
+      {
+        "text": "15.5 Subject to Standard Term 15.4, the following Losses shall be recoverable by AB InBev or the relevant AB InBev Affiliate in full:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "15.5 Subject to Standard Term 15.4, the following Losses shall be recoverable by AB InBev or the relevant AB InBev Affiliate in full:"
+          }
+        ]
+      },
+      {
+        "text": "(a) if the Service Provider fails to grant access to the Software or deliver the Services strictly in accordance with the Software Order, all costs involved in acquiring replacement software and/or services and Losses resulting from the non-availability of Software and/or Services or replacements;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) if the Service Provider fails to grant access to the Software or deliver the Services strictly in accordance with the Software Order, all costs involved in acquiring replacement software and/or services and Losses resulting from the non-availability of Software and/or Services or replacements;"
+          }
+        ]
+      },
+      {
+        "text": "(b) If the Service Provider breaches this Agreement (or any part thereof), any resulting claims by third parties against AB InBev or any AB InBev Affiliate, to the extent that such third party claim was a reasonably foreseeable consequence of any such breach.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) If the Service Provider breaches this Agreement (or any part thereof), any resulting claims by third parties against AB InBev or any AB InBev Affiliate, to the extent that such third party claim was a reasonably foreseeable consequence of any such breach."
+          }
+        ]
+      },
+      {
+        "text": "15.6 Subject to Standard Term 15.4, a party’s liability shall not be excluded or limited in relation to Losses arising from or relating to:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "15.6 Subject to Standard Term 15.4, a party’s liability shall not be excluded or limited in relation to Losses arising from or relating to:"
+          }
+        ]
+      },
+      {
+        "text": "(a) fraud, misrepresentation, deliberate default, or negligence by such party; or",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) fraud, misrepresentation, deliberate default, or negligence by such party; or"
+          }
+        ]
+      },
+      {
+        "text": "(b) any infringement, or alleged infringement of Intellectual Property rights, or any breach of confidence by such party; or",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) any infringement, or alleged infringement of Intellectual Property rights, or any breach of confidence by such party; or"
+          }
+        ]
+      },
+      {
+        "text": "(c) any liability which cannot legally be excluded or limited; or",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(c) any liability which cannot legally be excluded or limited; or"
+          }
+        ]
+      },
+      {
+        "text": "(d) failure of that party to comply with any Applicable Law; or",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(d) failure of that party to comply with any Applicable Law; or"
+          }
+        ]
+      },
+      {
+        "text": "(e) any wilful default or deliberate breach by that party; or",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(e) any wilful default or deliberate breach by that party; or"
+          }
+        ]
+      },
+      {
+        "text": "(f) the indemnities provided in Standard Term 14 (Intellectual Property); or",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(f) the indemnities provided in Standard Term 14 (Intellectual Property); or"
+          }
+        ]
+      },
+      {
+        "text": "(g) any breach of Standard Term 22 (Data Protection) and any indemnities provided therein; or",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(g) any breach of Standard Term 22 (Data Protection) and any indemnities provided therein; or"
+          }
+        ]
+      },
+      {
+        "text": "(h) any breach of Standard Term 23 (Compliance) and any indemnities provided therein; or",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(h) any breach of Standard Term 23 (Compliance) and any indemnities provided therein; or"
+          }
+        ]
+      },
+      {
+        "text": "(i) any breach of Standard Term 24 (Responsible Sourcing Policies and Business Integrity) and any indemnities provided therein; or",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(i) any breach of Standard Term 24 (Responsible Sourcing Policies and Business Integrity) and any indemnities provided therein; or"
+          }
+        ]
+      },
+      {
+        "text": "(j) any breach of Standard Term 27 (Cyber Security).",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(j) any breach of Standard Term 27 (Cyber Security)."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Insurance",
+    "paragraphs": [
+      {
+        "text": "16.1 The Service Provider shall affect and maintain, at its own cost and expense, comprehensive (i) general (ii) product liability,",
+        "level": -1,
+        "runs": [
+          {
+            "text": "16.1 The Service Provider shall affect and maintain, at its own cost and expense, comprehensive (i) general (ii) product liability,"
+          }
+        ]
+      },
+      {
+        "text": "(iii) professional indemnity and (iv) cyber security insurance cover in respect of any potential damage caused by the Software and Services and such Service Provider’s activities in performing its obligations under this Agreement, each such insurance to have a minimum limit of indemnity of £10,000,000 per claim. The Service Provider shall provide AB InBev or the relevant AB InBev Affiliate with certificates of insurance evidencing such coverage, upon AB InBev’s or the relevant AB InBev Affiliate’s first written request and shall immediately notify AB InBev and the relevant AB InBev Affiliate of any cancellation or material amendment of such insurance.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(iii) professional indemnity and (iv) cyber security insurance cover in respect of any potential damage caused by the Software and Services and such Service Provider’s activities in performing its obligations under this Agreement, each such insurance to have a minimum limit of indemnity of £10,000,000 per claim. The Service Provider shall provide AB InBev or the relevant AB InBev Affiliate with certificates of insurance evidencing such coverage, upon AB InBev’s or the relevant AB InBev Affiliate’s first written request and shall immediately notify AB InBev and the relevant AB InBev Affiliate of any cancellation or material amendment of such insurance."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Force Majeure And Disaster Recovery",
+    "paragraphs": [
+      {
+        "text": "17.1 No party will be in breach of this Agreement or any Software Order, or otherwise liable to the other party, as a result of any delay or any non-performance of any obligation if, but only to the extent that, the delay or non-performance is owing to a Force Majeure Event, provided the party affected by a Force Majeure Event:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "17.1 No party will be in breach of this Agreement or any Software Order, or otherwise liable to the other party, as a result of any delay or any non-performance of any obligation if, but only to the extent that, the delay or non-performance is owing to a Force Majeure Event, provided the party affected by a Force Majeure Event:"
+          }
+        ]
+      },
+      {
+        "text": "(a) promptly notifies the other party of the nature and extent of the circumstances giving rise to the Force Majeure Event;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) promptly notifies the other party of the nature and extent of the circumstances giving rise to the Force Majeure Event;"
+          }
+        ]
+      },
+      {
+        "text": "(b) uses reasonable endeavours to mitigate the effect of the Force Majeure Event; and",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) uses reasonable endeavours to mitigate the effect of the Force Majeure Event; and"
+          }
+        ]
+      },
+      {
+        "text": "(c) invokes its disaster recovery arrangements (where the Service Provider is affected by the Force Majeure Event) and arranges for alternative performance from back-up service providers to ensure the Service Provider continues to meet its obligations under the relevant Software Order.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(c) invokes its disaster recovery arrangements (where the Service Provider is affected by the Force Majeure Event) and arranges for alternative performance from back-up service providers to ensure the Service Provider continues to meet its obligations under the relevant Software Order."
+          }
+        ]
+      },
+      {
+        "text": "17.2 Throughout the Term, the Service Provider must have in place contingency and disaster recovery arrangements that will minimise any interruption or disruption to the access to the Software and supply of the Services (including interruptions and disruptions caused by Force Majeure Events). Adequate information on the contingency and disaster recovery arrangements must be provided to AB InBev within 5 Business Days of a request from AB InBev. Where a Service Provider is required to activate the contingency and disaster recovery arrangements under this Agreement, it shall within a period of 24 hours notify AB InBev and the relevant AB InBev Affiliate and within a further period of 5 Business Days provide a detailed plan for re-instatement of the normal service provision arrangements.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "17.2 Throughout the Term, the Service Provider must have in place contingency and disaster recovery arrangements that will minimise any interruption or disruption to the access to the Software and supply of the Services (including interruptions and disruptions caused by Force Majeure Events). Adequate information on the contingency and disaster recovery arrangements must be provided to AB InBev within 5 Business Days of a request from AB InBev. Where a Service Provider is required to activate the contingency and disaster recovery arrangements under this Agreement, it shall within a period of 24 hours notify AB InBev and the relevant AB InBev Affiliate and within a further period of 5 Business Days provide a detailed plan for re-instatement of the normal service provision arrangements."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Termination",
+    "paragraphs": [
+      {
+        "text": "18.1 AB InBev may terminate this Agreement and the relevant AB InBev Affiliate may terminate a Software Order in each case by providing not less than 30 days' notice in writing at any time.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "18.1 AB InBev may terminate this Agreement and the relevant AB InBev Affiliate may terminate a Software Order in each case by providing not less than 30 days' notice in writing at any time."
+          }
+        ]
+      },
+      {
+        "text": "18.2 AB InBev may immediately terminate this Agreement, or any Software Order (and an AB InBev Affiliate may terminate a Software Order), in whole or in part, including as it relates to one or more AB InBev Affiliates, by giving notice in writing to the Service Provider in any circumstances permitting termination in the Commercial Terms and if:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "18.2 AB InBev may immediately terminate this Agreement, or any Software Order (and an AB InBev Affiliate may terminate a Software Order), in whole or in part, including as it relates to one or more AB InBev Affiliates, by giving notice in writing to the Service Provider in any circumstances permitting termination in the Commercial Terms and if:"
+          }
+        ]
+      },
+      {
+        "text": "(a) the Service Provider commits a material breach of any of its obligations under this Agreement or the relevant Software Order which is incapable of remedy, or which is capable of remedy, but has not been remedied within thirty (30) days from and including the date of written notice; or",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) the Service Provider commits a material breach of any of its obligations under this Agreement or the relevant Software Order which is incapable of remedy, or which is capable of remedy, but has not been remedied within thirty (30) days from and including the date of written notice; or"
+          }
+        ]
+      },
+      {
+        "text": "(b) the Service Provider is subject to an Insolvency Event; or",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) the Service Provider is subject to an Insolvency Event; or"
+          }
+        ]
+      },
+      {
+        "text": "(c) if any relevant Force Majeure Event prevails for a continuous period of more than one month.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(c) if any relevant Force Majeure Event prevails for a continuous period of more than one month."
+          }
+        ]
+      },
+      {
+        "text": "18.3 AB InBev may immediately terminate this Agreement, or any Software Order (and an AB InBev Affiliate may terminate a Software Order), in whole or in part, including as it relates to one or more countries or AB InBev Affiliates, by giving notice in writing to the Service Provider if the Service Provider has undergone a change of control of its ownership or management, not previously approved in writing by AB InBev.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "18.3 AB InBev may immediately terminate this Agreement, or any Software Order (and an AB InBev Affiliate may terminate a Software Order), in whole or in part, including as it relates to one or more countries or AB InBev Affiliates, by giving notice in writing to the Service Provider if the Service Provider has undergone a change of control of its ownership or management, not previously approved in writing by AB InBev."
+          }
+        ]
+      },
+      {
+        "text": "18.4 The parties agree that any breach by the Service Provider of Standard Terms 23 or 24 will constitute a material breach of this Agreement for the purposes of this Standard Term 18.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "18.4 The parties agree that any breach by the Service Provider of Standard Terms 23 or 24 will constitute a material breach of this Agreement for the purposes of this Standard Term 18."
+          }
+        ]
+      },
+      {
+        "text": "18.5 If any correctly invoiced and undisputed Charges payable under a Software Order remain unpaid by the relevant AB InBev Affiliate sixty (60) days after the due day for payment, the Service Provider shall notify the relevant AB InBev Affiliate and AB InBev in writing after such period (final demand). If such Charges remain outstanding after a period of thirty (30) days following receipt by the relevant AB InBev Affiliate and AB InBev of the final demand, the Service Provider may terminate the Software Order to which the unpaid Charges relate with immediate effect by notice in writing.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "18.5 If any correctly invoiced and undisputed Charges payable under a Software Order remain unpaid by the relevant AB InBev Affiliate sixty (60) days after the due day for payment, the Service Provider shall notify the relevant AB InBev Affiliate and AB InBev in writing after such period (final demand). If such Charges remain outstanding after a period of thirty (30) days following receipt by the relevant AB InBev Affiliate and AB InBev of the final demand, the Service Provider may terminate the Software Order to which the unpaid Charges relate with immediate effect by notice in writing."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Consequences Of Termination",
+    "paragraphs": [
+      {
+        "text": "19.1 The expiry or termination of this Agreement or any Software Order does not affect any rights and remedies of the relevant parties accrued up to the date of termination.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "19.1 The expiry or termination of this Agreement or any Software Order does not affect any rights and remedies of the relevant parties accrued up to the date of termination."
+          }
+        ]
+      },
+      {
+        "text": "19.2 On expiration or termination of this Agreement for any reason whatsoever, the relationship of the parties will cease, and save as otherwise set out herein any rights or licences granted under or pursuant to this Agreement will cease to have effect, save that Standard Terms 1 (Definitions), 14 (Intellectual Property) (excluding 14.3), 15 (Liability), 16 (Insurance), 19 (Consequences of Termination), 21 (Confidentiality) and 27 (Jurisdiction & Governing Law) shall continue to apply as will any other provision which expressly or by implication is intended to come into or remain in force on or after termination.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "19.2 On expiration or termination of this Agreement for any reason whatsoever, the relationship of the parties will cease, and save as otherwise set out herein any rights or licences granted under or pursuant to this Agreement will cease to have effect, save that Standard Terms 1 (Definitions), 14 (Intellectual Property) (excluding 14.3), 15 (Liability), 16 (Insurance), 19 (Consequences of Termination), 21 (Confidentiality) and 27 (Jurisdiction & Governing Law) shall continue to apply as will any other provision which expressly or by implication is intended to come into or remain in force on or after termination."
+          }
+        ]
+      },
+      {
+        "text": "19.3 On expiration or termination of this Agreement or a Software Order, for any reason whatsoever, the Service Provider will at its expense provide a copy of the last available back-up of the AB InBev Data and Usage Data held by the Service Provider.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "19.3 On expiration or termination of this Agreement or a Software Order, for any reason whatsoever, the Service Provider will at its expense provide a copy of the last available back-up of the AB InBev Data and Usage Data held by the Service Provider."
+          }
+        ]
+      },
+      {
+        "text": "19.4 Where an AB InBev Affiliate has pre-paid any Charges for any period after the date of termination of this Agreement or the relevant Software Order for any reason whatsoever, the Service Provider shall, within thirty (30) days of the date of termination, provide to the AB InBev Affiliate a pro-rata refund of any portion of the Charges that apply to the period following termination.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "19.4 Where an AB InBev Affiliate has pre-paid any Charges for any period after the date of termination of this Agreement or the relevant Software Order for any reason whatsoever, the Service Provider shall, within thirty (30) days of the date of termination, provide to the AB InBev Affiliate a pro-rata refund of any portion of the Charges that apply to the period following termination."
+          }
+        ]
+      },
+      {
+        "text": "19.5 Whenever this Agreement or a Software Order is terminated only in respect of particular AB InBev Affiliate(s) or User Subscription(s), it shall continue in full force and effect with respect to the remaining AB InBev Affiliate(s) and User Subscription(s), subject to any adjustments contemplated by this Agreement or the relevant Software Order, or as agreed in writing by the parties.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "19.5 Whenever this Agreement or a Software Order is terminated only in respect of particular AB InBev Affiliate(s) or User Subscription(s), it shall continue in full force and effect with respect to the remaining AB InBev Affiliate(s) and User Subscription(s), subject to any adjustments contemplated by this Agreement or the relevant Software Order, or as agreed in writing by the parties."
+          }
+        ]
+      },
+      {
+        "text": "19.6 Termination or expiry of this Agreement shall not automatically terminate all Software Orders subsisting under it, each of which shall continue unaffected unless and until fulfilled or expressly terminated in their own right. Termination or expiry of any Software Order shall not automatically terminate this Agreement or any other Software Orders, each of which shall continue unaffected unless and until fulfilled or expressly terminated in their own right.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "19.6 Termination or expiry of this Agreement shall not automatically terminate all Software Orders subsisting under it, each of which shall continue unaffected unless and until fulfilled or expressly terminated in their own right. Termination or expiry of any Software Order shall not automatically terminate this Agreement or any other Software Orders, each of which shall continue unaffected unless and until fulfilled or expressly terminated in their own right."
+          }
+        ]
+      },
+      {
+        "text": "19.7 Following the termination of this Agreement or any Software Order the Service Provider must at its expense give to AB InBev any and all assistance reasonably required in connection with the transferring of the AB InBev Data to an alternative supplier.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "19.7 Following the termination of this Agreement or any Software Order the Service Provider must at its expense give to AB InBev any and all assistance reasonably required in connection with the transferring of the AB InBev Data to an alternative supplier."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Assignment And Subcontractors",
+    "paragraphs": [
+      {
+        "text": "20.1 Except for the approved Sub-processors, the Service Provider may not assign, novate, subcontract, charge, delegate, or otherwise transfer, in any manner whatsoever, its rights or obligations under this Agreement or any Software Order, without AB InBev's and relevant AB InBev Affiliate's prior written consent.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "20.1 Except for the approved Sub-processors, the Service Provider may not assign, novate, subcontract, charge, delegate, or otherwise transfer, in any manner whatsoever, its rights or obligations under this Agreement or any Software Order, without AB InBev's and relevant AB InBev Affiliate's prior written consent."
+          }
+        ]
+      },
+      {
+        "text": "20.2 Where AB InBev's and relevant AB InBev Affiliate permit any sub-processing, any pre-approved Sub-processors are as set out in the Commercial Terms or relevant Software Order and approval may be withdrawn by AB InBev at any time, acting reasonably, upon notice in writing to the Service Provider.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "20.2 Where AB InBev's and relevant AB InBev Affiliate permit any sub-processing, any pre-approved Sub-processors are as set out in the Commercial Terms or relevant Software Order and approval may be withdrawn by AB InBev at any time, acting reasonably, upon notice in writing to the Service Provider."
+          }
+        ]
+      },
+      {
+        "text": "20.3 AB InBev and each AB InBev Affiliate may assign, novate, charge, sub-contract, delegate, or otherwise transfer, in any manner whatsoever, its rights or obligations under or arising from this Agreement or a Software Order, in whole, in part, at any time, and on more than one occasion, to:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "20.3 AB InBev and each AB InBev Affiliate may assign, novate, charge, sub-contract, delegate, or otherwise transfer, in any manner whatsoever, its rights or obligations under or arising from this Agreement or a Software Order, in whole, in part, at any time, and on more than one occasion, to:"
+          }
+        ]
+      },
+      {
+        "text": "(a) one or more members of the AB InBev Group (and such transferee may do the same); or",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) one or more members of the AB InBev Group (and such transferee may do the same); or"
+          }
+        ]
+      },
+      {
+        "text": "(b) to any successor in title to that part of the AB InBev Group's business to which this Agreement (or the relevant part of it) is relevant (and such transferee may do the same), in each case without any further consent from the Service Provider. By entering into this Agreement (and each Software Order), the Service Provider confirms its consent to such assignment, novation, charge, subcontracting, delegation, or transfer.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) to any successor in title to that part of the AB InBev Group's business to which this Agreement (or the relevant part of it) is relevant (and such transferee may do the same), in each case without any further consent from the Service Provider. By entering into this Agreement (and each Software Order), the Service Provider confirms its consent to such assignment, novation, charge, subcontracting, delegation, or transfer."
+          }
+        ]
+      },
+      {
+        "text": "20.4 Without limiting Standard Term 20.3, in the event that any member of the AB InBev Group acquires any new entity that becomes a member of the AB InBev Group (an \"Acquired Entity\"), then the Service Provider agrees that such Acquired Entity shall be entitled to place Software Orders with the Service Provider that shall be governed by the terms and conditions of this Agreement and that any prior agreements between the Acquired Entity and the Service Provider shall be replaced and superseded by any Software Order placed by the Acquired Entity.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "20.4 Without limiting Standard Term 20.3, in the event that any member of the AB InBev Group acquires any new entity that becomes a member of the AB InBev Group (an \"Acquired Entity\"), then the Service Provider agrees that such Acquired Entity shall be entitled to place Software Orders with the Service Provider that shall be governed by the terms and conditions of this Agreement and that any prior agreements between the Acquired Entity and the Service Provider shall be replaced and superseded by any Software Order placed by the Acquired Entity."
+          }
+        ]
+      },
+      {
+        "text": "20.5 Without limiting Standard Term 20.3 in the event that any AB InBev Affiliate or any other member of the AB InBev Group that is accessing the Software and receiving Services under the terms of this Agreement (whether directly or as part of accessing the Software and receiving Services provided on a global basis)(a \"Divested Entity\") is sold or divested by the AB InBev Group to a third party, then the Service Provider agrees that AB InBev and/or the applicable AB InBev Affiliate may nominate for the Software to continue to be accessed by, and the Services to continue to be provided to, the Divested Entity (whether directly by the Service Provider or by the applicable AB InBev Affiliate via transitional service arrangements) without any further consent from the Service Provider for such period as may be nominated by AB InBev or the applicable AB InBev Affiliate at no additional cost to the Charges. The applicable AB InBev Affiliate shall continue to pay all Charges applicable to any continued use of the Software and Services by the Divested Entity and shall at all times remain responsible for the acts and omissions of the Divested Entity during any transitional period.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "20.5 Without limiting Standard Term 20.3 in the event that any AB InBev Affiliate or any other member of the AB InBev Group that is accessing the Software and receiving Services under the terms of this Agreement (whether directly or as part of accessing the Software and receiving Services provided on a global basis)(a \"Divested Entity\") is sold or divested by the AB InBev Group to a third party, then the Service Provider agrees that AB InBev and/or the applicable AB InBev Affiliate may nominate for the Software to continue to be accessed by, and the Services to continue to be provided to, the Divested Entity (whether directly by the Service Provider or by the applicable AB InBev Affiliate via transitional service arrangements) without any further consent from the Service Provider for such period as may be nominated by AB InBev or the applicable AB InBev Affiliate at no additional cost to the Charges. The applicable AB InBev Affiliate shall continue to pay all Charges applicable to any continued use of the Software and Services by the Divested Entity and shall at all times remain responsible for the acts and omissions of the Divested Entity during any transitional period."
+          }
+        ]
+      },
+      {
+        "text": "20.6 By entering into this Agreement (and each Software Order), the Service Provider confirms its consent to the rights set out in Standard Terms 20.3, 20.4 and 20.5, and the Service Provider will, at AB InBev's or the applicable AB InBev Affiliate's request, execute all documents and do all acts that may be required for the purpose of enabling all rights and obligations of this Agreement under this provision.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "20.6 By entering into this Agreement (and each Software Order), the Service Provider confirms its consent to the rights set out in Standard Terms 20.3, 20.4 and 20.5, and the Service Provider will, at AB InBev's or the applicable AB InBev Affiliate's request, execute all documents and do all acts that may be required for the purpose of enabling all rights and obligations of this Agreement under this provision."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Confidentiality",
+    "paragraphs": [
+      {
+        "text": "21.1 Each party (a \"Receiving Party\") shall treat as confidential (during and after termination of this Agreement and any Software Order) any information concerning the other Party (a \"Disclosing Party\") which is by its nature confidential, that is, or has been, disclosed to it by the Disclosing Party or otherwise been obtained by the Receiving Party in connection with this Agreement or any Software Order (\"Confidential Information\") and shall not divulge any such information to a third party and shall not make any use of such information (other than in performance of its obligations under this Agreement and relevant Software Order) without the Disclosing Party's prior written consent. All AB InBev Materials are the Confidential Information of the relevant members of the AB InBev Group.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "21.1 Each party (a \"Receiving Party\") shall treat as confidential (during and after termination of this Agreement and any Software Order) any information concerning the other Party (a \"Disclosing Party\") which is by its nature confidential, that is, or has been, disclosed to it by the Disclosing Party or otherwise been obtained by the Receiving Party in connection with this Agreement or any Software Order (\"Confidential Information\") and shall not divulge any such information to a third party and shall not make any use of such information (other than in performance of its obligations under this Agreement and relevant Software Order) without the Disclosing Party's prior written consent. All AB InBev Materials are the Confidential Information of the relevant members of the AB InBev Group."
+          }
+        ]
+      },
+      {
+        "text": "21.2 The Service Provider undertakes that, save as required by law or any regulatory authority, neither they nor any of the Service Provider personnel shall make, or cause to be made (whether to the public, press, employees, customers, suppliers or otherwise) any media statement, announcement, communication or other disclosure whatsoever, whether written or oral, in relation to the AB InBev Group, the existence of this Agreement or any Software Order or any matter referred to in this Agreement or any Software Order without AB InBev's prior written approval of its contents. In such case the parties shall agree on the content of the information to be divulged and ensure that disclosure of the said information shall be done in a proper and discreet manner.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "21.2 The Service Provider undertakes that, save as required by law or any regulatory authority, neither they nor any of the Service Provider personnel shall make, or cause to be made (whether to the public, press, employees, customers, suppliers or otherwise) any media statement, announcement, communication or other disclosure whatsoever, whether written or oral, in relation to the AB InBev Group, the existence of this Agreement or any Software Order or any matter referred to in this Agreement or any Software Order without AB InBev's prior written approval of its contents. In such case the parties shall agree on the content of the information to be divulged and ensure that disclosure of the said information shall be done in a proper and discreet manner."
+          }
+        ]
+      },
+      {
+        "text": "21.3 The Service Provider shall take all measures necessary to ensure that no accidental or unauthorised disclosure of Confidential Information occurs.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "21.3 The Service Provider shall take all measures necessary to ensure that no accidental or unauthorised disclosure of Confidential Information occurs."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Data Protection",
+    "paragraphs": [
+      {
+        "text": "22.1 Unless otherwise agreed in a separate data processing agreement entered into between the Service Provider and AB InBev and/or any AB InBev Affiliate in respect of specific Services provided under a specific Software Order, the parties acknowledge and agree that:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "22.1 Unless otherwise agreed in a separate data processing agreement entered into between the Service Provider and AB InBev and/or any AB InBev Affiliate in respect of specific Services provided under a specific Software Order, the parties acknowledge and agree that:"
+          }
+        ]
+      },
+      {
+        "text": "(a) the Service Provider shall be a Data Processor in respect of any Personal Data provided to it or collected and processed by it for or on behalf of the AB InBev Group under the terms of this Agreement or any Software Order and each applicable AB InBev Affiliate shall be the Data Controller; and",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) the Service Provider shall be a Data Processor in respect of any Personal Data provided to it or collected and processed by it for or on behalf of the AB InBev Group under the terms of this Agreement or any Software Order and each applicable AB InBev Affiliate shall be the Data Controller; and"
+          }
+        ]
+      },
+      {
+        "text": "(b) the processing of personal data shall observe the minimal terms disclosed at https://www.ab-inbev.com/ourpolicies/CtoP-data-processing-agreement.html, which shall apply in connection with the processing of any Personal Data by the Service Provider in connection with the provision of the Services to the AB InBev Group as well as an additional or superseding Global C-to-P Data Processing Agreement signed between the parties as a material term of this Agreement and each Software Order.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) the processing of personal data shall observe the minimal terms disclosed at https://www.ab-inbev.com/ourpolicies/CtoP-data-processing-agreement.html, which shall apply in connection with the processing of any Personal Data by the Service Provider in connection with the provision of the Services to the AB InBev Group as well as an additional or superseding Global C-to-P Data Processing Agreement signed between the parties as a material term of this Agreement and each Software Order."
+          }
+        ]
+      },
+      {
+        "text": "22.2 The Service Provider shall promptly notify AB InBev in case it has reason to believe that, in the context of this Agreement or any Software Order, (i) it processes Personal Data not (only) as a Data Processor but (also) as an independent or joint Data Controller or (ii) applicable data protection laws require other terms than the terms of AB InBev Global C-to-P Data Processing Agreement. The parties shall negotiate and agree in good faith a separate data processing agreement or amendments to AB InBev Global C-to-P Data Processing Agreement that would be required under circumstances (i) or",
+        "level": -1,
+        "runs": [
+          {
+            "text": "22.2 The Service Provider shall promptly notify AB InBev in case it has reason to believe that, in the context of this Agreement or any Software Order, (i) it processes Personal Data not (only) as a Data Processor but (also) as an independent or joint Data Controller or (ii) applicable data protection laws require other terms than the terms of AB InBev Global C-to-P Data Processing Agreement. The parties shall negotiate and agree in good faith a separate data processing agreement or amendments to AB InBev Global C-to-P Data Processing Agreement that would be required under circumstances (i) or"
+          }
+        ]
+      },
+      {
+        "text": "(ii) above.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(ii) above."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Compliance",
+    "paragraphs": [
+      {
+        "text": "23.1 The Service Provider shall comply with all aspects of AB InBev's Better World Policies, as they apply to suppliers to the AB InBev Group, and any other policies referred to in this Agreement, any Software Order or otherwise notified to the Service Provider from time to time.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "23.1 The Service Provider shall comply with all aspects of AB InBev's Better World Policies, as they apply to suppliers to the AB InBev Group, and any other policies referred to in this Agreement, any Software Order or otherwise notified to the Service Provider from time to time."
+          }
+        ]
+      },
+      {
+        "text": "23.2 For the avoidance of doubt, the Service Provider shall cause its Sub-processors to comply, and to require their personnel to comply, with the provisions of this Agreement and all policies referred to in it.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "23.2 For the avoidance of doubt, the Service Provider shall cause its Sub-processors to comply, and to require their personnel to comply, with the provisions of this Agreement and all policies referred to in it."
+          }
+        ]
+      },
+      {
+        "text": "23.3 The Service Provider agrees to provide such assistance, at its own cost, as is reasonably requested by AB InBev and/or any AB InBev Affiliates, in respect of the Software and Services provided by the Service Provider, to enable AB InBev and any relevant AB InBev Affiliates to comply with the Sarbanes-Oxley Act 2002, the rules of the Public Accounting Oversight Board, and the rules of the Securities Exchange Commission relating to disclosure controls and procedures, and any other similar laws. The Service Provider shall, at its own cost and expense (except as otherwise provided in this Agreement or any Software Order), maintain controls and procedures with respect to the Software and Services in accordance with the then-applicable Sarbanes-Oxley Act 2002 standards as defined by the Public Accounting Oversight Board and the Securities Exchange Commission as the same may be updated from time to time, and shall certify compliance to AB InBev or any relevant AB InBev Affiliate upon request in writing.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "23.3 The Service Provider agrees to provide such assistance, at its own cost, as is reasonably requested by AB InBev and/or any AB InBev Affiliates, in respect of the Software and Services provided by the Service Provider, to enable AB InBev and any relevant AB InBev Affiliates to comply with the Sarbanes-Oxley Act 2002, the rules of the Public Accounting Oversight Board, and the rules of the Securities Exchange Commission relating to disclosure controls and procedures, and any other similar laws. The Service Provider shall, at its own cost and expense (except as otherwise provided in this Agreement or any Software Order), maintain controls and procedures with respect to the Software and Services in accordance with the then-applicable Sarbanes-Oxley Act 2002 standards as defined by the Public Accounting Oversight Board and the Securities Exchange Commission as the same may be updated from time to time, and shall certify compliance to AB InBev or any relevant AB InBev Affiliate upon request in writing."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Responsible Sourcing Policies And Business Integrity",
+    "paragraphs": [
+      {
+        "text": "24.1 In this General Standard Term 24, the following capitalised terms shall have the meanings defined below: AB InBev's Global Responsible Sourcing Policy shall mean the AB InBev Global Responsible Sourcing Policy as published by AB InBev and available at www.ab-inbev.com. AB InBev's Anti-Bribery Policy for Suppliers shall mean the AB InBev Supplier Anti-Corruption Policy as published by AB InBev and available at www.ab-inbev.com. AB InBev's Human Rights, Labour, Health, and Safety, Environmental, Land Rights, Economic Sanctions and Money Laundering Standards shall mean those contained in Global Responsible Sourcing Policy.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "24.1 In this General Standard Term 24, the following capitalised terms shall have the meanings defined below: AB InBev's Global Responsible Sourcing Policy shall mean the AB InBev Global Responsible Sourcing Policy as published by AB InBev and available at www.ab-inbev.com. AB InBev's Anti-Bribery Policy for Suppliers shall mean the AB InBev Supplier Anti-Corruption Policy as published by AB InBev and available at www.ab-inbev.com. AB InBev's Human Rights, Labour, Health, and Safety, Environmental, Land Rights, Economic Sanctions and Money Laundering Standards shall mean those contained in Global Responsible Sourcing Policy."
+          }
+        ]
+      },
+      {
+        "text": "24.2 The Service Provider shall comply at all times with AB InBev's Global Responsible Sourcing Policy, AB InBev's Anti- Bribery Policy for Suppliers and AB InBev's Human Rights, Labour, Health and Safety, Environmental, Land Rights, Economic Sanctions and Money Laundering Standards to the extent that these are applicable to the provision of the Software and Hosting Services.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "24.2 The Service Provider shall comply at all times with AB InBev's Global Responsible Sourcing Policy, AB InBev's Anti- Bribery Policy for Suppliers and AB InBev's Human Rights, Labour, Health and Safety, Environmental, Land Rights, Economic Sanctions and Money Laundering Standards to the extent that these are applicable to the provision of the Software and Hosting Services."
+          }
+        ]
+      },
+      {
+        "text": "24.3 The Service Provider shall comply at all times with any reasonable instructions, guidance or requirement to take steps issued by AB InBev and/or any Affiliate in relation to responsible sourcing. Such instructions, guidance, or requirement to take steps may include:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "24.3 The Service Provider shall comply at all times with any reasonable instructions, guidance or requirement to take steps issued by AB InBev and/or any Affiliate in relation to responsible sourcing. Such instructions, guidance, or requirement to take steps may include:"
+          }
+        ]
+      },
+      {
+        "text": "(a) disclosure of information specified in AB InBev's Global Responsible Sourcing Policy and AB InBev's Anti-Bribery Policy for Suppliers;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) disclosure of information specified in AB InBev's Global Responsible Sourcing Policy and AB InBev's Anti-Bribery Policy for Suppliers;"
+          }
+        ]
+      },
+      {
+        "text": "(b) participating in the AB InBev Group Supplier assessment processes as part of compliance with General Standard Term 24.3(a);",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) participating in the AB InBev Group Supplier assessment processes as part of compliance with General Standard Term 24.3(a);"
+          }
+        ]
+      },
+      {
+        "text": "(c) participating in partnerships with the AB InBev Group in support of sustainability initiatives; and",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(c) participating in partnerships with the AB InBev Group in support of sustainability initiatives; and"
+          }
+        ]
+      },
+      {
+        "text": "(d) otherwise representing, warranting, and covenanting compliance with the policies listed in General Standard Term 24.1 above.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(d) otherwise representing, warranting, and covenanting compliance with the policies listed in General Standard Term 24.1 above."
+          }
+        ]
+      },
+      {
+        "text": "24.4 The Service Provider shall ensure that any officers, employees, representatives, subsidiaries or agents (\"Associated Party or Parties\"), sub-contractors or suppliers providing goods or services in connection with the Service Provider's provision of goods or services to AB InBev or the relevant AB InBev Affiliates under this Agreement including any Subprocessors (\"sub-contractors\") are provided with a copy of AB InBev's Anti-Bribery Policy for Suppliers (\"Code\") and AB InBev's Responsible Sourcing Policy. When providing goods or services pursuant to or in connection with this Agreement, the Service Provider will, and will ensure that its Associated Parties and sub-contractors will, comply with the principles set out in the Code.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "24.4 The Service Provider shall ensure that any officers, employees, representatives, subsidiaries or agents (\"Associated Party or Parties\"), sub-contractors or suppliers providing goods or services in connection with the Service Provider's provision of goods or services to AB InBev or the relevant AB InBev Affiliates under this Agreement including any Subprocessors (\"sub-contractors\") are provided with a copy of AB InBev's Anti-Bribery Policy for Suppliers (\"Code\") and AB InBev's Responsible Sourcing Policy. When providing goods or services pursuant to or in connection with this Agreement, the Service Provider will, and will ensure that its Associated Parties and sub-contractors will, comply with the principles set out in the Code."
+          }
+        ]
+      },
+      {
+        "text": "24.5 AB InBev is committed to observing applicable anti-corruption laws of the countries in which AB InBev and its Affiliates operate, including the United States Foreign Corrupt Practices Act (\"FCPA\"), UK Bribery Act, and other applicable laws dealing with bribery, corrupt practices, or money-laundering (\"Anti-Corruption Laws\"). AB InBev requires the Service Provider, and its Associated Parties, to comply with AB InBev's ethical standards when dealing with third parties on behalf of AB InBev or in connection with an agreement with AB InBev. Service Provider understands and acknowledges the importance to AB InBev of compliance with these obligations and agrees to abide by the terms and spirit of this provision.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "24.5 AB InBev is committed to observing applicable anti-corruption laws of the countries in which AB InBev and its Affiliates operate, including the United States Foreign Corrupt Practices Act (\"FCPA\"), UK Bribery Act, and other applicable laws dealing with bribery, corrupt practices, or money-laundering (\"Anti-Corruption Laws\"). AB InBev requires the Service Provider, and its Associated Parties, to comply with AB InBev's ethical standards when dealing with third parties on behalf of AB InBev or in connection with an agreement with AB InBev. Service Provider understands and acknowledges the importance to AB InBev of compliance with these obligations and agrees to abide by the terms and spirit of this provision."
+          }
+        ]
+      },
+      {
+        "text": "24.6 The Service Provider accordingly represents and warrants to AB InBev, as of the date hereof and the date that any invoice for goods or services is submitted, that:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "24.6 The Service Provider accordingly represents and warrants to AB InBev, as of the date hereof and the date that any invoice for goods or services is submitted, that:"
+          }
+        ]
+      },
+      {
+        "text": "(a) it, and any of its Associated Parties, shall be bound by, and is and will remain in compliance with all applicable Anti-Corruption Laws, including the laws of the country in which goods are produced and/or delivered and/or services are to be performed pursuant to this Agreement;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) it, and any of its Associated Parties, shall be bound by, and is and will remain in compliance with all applicable Anti-Corruption Laws, including the laws of the country in which goods are produced and/or delivered and/or services are to be performed pursuant to this Agreement;"
+          }
+        ]
+      },
+      {
+        "text": "(b) neither it nor any of its Associated Parties will, directly or indirectly, offer, pay, promise to pay, or authorize the payment of any money, or offer, give, promise to give, or authorize the giving of any financial or other advantage or anything else of value:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) neither it nor any of its Associated Parties will, directly or indirectly, offer, pay, promise to pay, or authorize the payment of any money, or offer, give, promise to give, or authorize the giving of any financial or other advantage or anything else of value:"
+          }
+        ]
+      },
+      {
+        "text": "(i) to any official or employee of any government, or any department, agency, any political party or official thereof, any candidate for political office, any official or employee of any public international organization, or any person acting in an official capacity for or on behalf of any such government, department, agency, party, or organization (\"Public Official\"), in each case for the purpose of (a) influencing or rewarding any act or decision of such official, employee, party or candidate, or (b) inducing such official, employee, party or candidate to do or omit to do any act in violation of his or her lawful duty, (c) inducing such official, employee, party or candidate to use its or his influence with a foreign government or instrumentality thereof to affect or influence any act or decision of such government or instrumentality, or (d) securing any improper advantage for the Service Provider or AB InBev or any AB InBev Affiliate; or",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(i) to any official or employee of any government, or any department, agency, any political party or official thereof, any candidate for political office, any official or employee of any public international organization, or any person acting in an official capacity for or on behalf of any such government, department, agency, party, or organization (\"Public Official\"), in each case for the purpose of (a) influencing or rewarding any act or decision of such official, employee, party or candidate, or (b) inducing such official, employee, party or candidate to do or omit to do any act in violation of his or her lawful duty, (c) inducing such official, employee, party or candidate to use its or his influence with a foreign government or instrumentality thereof to affect or influence any act or decision of such government or instrumentality, or (d) securing any improper advantage for the Service Provider or AB InBev or any AB InBev Affiliate; or"
+          }
+        ]
+      },
+      {
+        "text": "(ii) to any officer, employee, agent, or representative of another company or organization, with the intent to influence the recipient's action with respect to his or her company's business, or to gain a commercial benefit to the detriment of the recipient's company or organization, or to induce the recipient to violate a duty of loyalty to his employer; or",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(ii) to any officer, employee, agent, or representative of another company or organization, with the intent to influence the recipient's action with respect to his or her company's business, or to gain a commercial benefit to the detriment of the recipient's company or organization, or to induce the recipient to violate a duty of loyalty to his employer; or"
+          }
+        ]
+      },
+      {
+        "text": "(iii) which a reasonable person would otherwise consider to be unethical, illegal, or improper (collectively, with the acts described in the previous subsections, a \"Corrupt Act\").",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(iii) which a reasonable person would otherwise consider to be unethical, illegal, or improper (collectively, with the acts described in the previous subsections, a \"Corrupt Act\")."
+          }
+        ]
+      },
+      {
+        "text": "(c) No payment, promise to pay, authorization, offer or gift of the sort described in this General Standard Term 24.6 has been made in connection with any goods or services delivered by Service Provider related in any way to this Agreement.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(c) No payment, promise to pay, authorization, offer or gift of the sort described in this General Standard Term 24.6 has been made in connection with any goods or services delivered by Service Provider related in any way to this Agreement."
+          }
+        ]
+      },
+      {
+        "text": "(d) Except as disclosed to AB InBev, neither the Service Provider nor any of its Associated Parties has in the ten years prior to the date of this Agreement and at any time after:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(d) Except as disclosed to AB InBev, neither the Service Provider nor any of its Associated Parties has in the ten years prior to the date of this Agreement and at any time after:"
+          }
+        ]
+      },
+      {
+        "text": "(i) been found by a court or other proceeding in any jurisdiction to have engaged in any Corrupt Act (or similar conduct); or",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(i) been found by a court or other proceeding in any jurisdiction to have engaged in any Corrupt Act (or similar conduct); or"
+          }
+        ]
+      },
+      {
+        "text": "(ii) admitted to having engaged in any Corrupt Act (or similar conduct).",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(ii) admitted to having engaged in any Corrupt Act (or similar conduct)."
+          }
+        ]
+      },
+      {
+        "text": "(e) Service Provider will immediately notify AB InBev of the occurrence of any fact or event that could render any representation, warranty, covenant or undertaking in this General Standard Term 24.6 incorrect or misleading;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(e) Service Provider will immediately notify AB InBev of the occurrence of any fact or event that could render any representation, warranty, covenant or undertaking in this General Standard Term 24.6 incorrect or misleading;"
+          }
+        ]
+      },
+      {
+        "text": "(f) Service Provider will, with respect to Books and Records:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(f) Service Provider will, with respect to Books and Records:"
+          }
+        ]
+      },
+      {
+        "text": "(i) properly, accurately, and completely record in its Books and Records all transactions made in connection with the supply of goods and services under this Agreement, including, but not limited to, maintaining receipts or other supporting documentation that adequately indicate the amount and purpose of and any and all expenses;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(i) properly, accurately, and completely record in its Books and Records all transactions made in connection with the supply of goods and services under this Agreement, including, but not limited to, maintaining receipts or other supporting documentation that adequately indicate the amount and purpose of and any and all expenses;"
+          }
+        ]
+      },
+      {
+        "text": "(ii) specifically bind any Associated Parties to comply with these provisions related to Books and Records.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(ii) specifically bind any Associated Parties to comply with these provisions related to Books and Records."
+          }
+        ]
+      },
+      {
+        "text": "(g) For the purpose of this General Standard Term 24.6, \"Books and Records\" shall be deemed to include, without limitation, corporate records, bank statements, books of account, invoices, vouchers, supporting documentation and other records and documentation, whether in paper or other form.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(g) For the purpose of this General Standard Term 24.6, \"Books and Records\" shall be deemed to include, without limitation, corporate records, bank statements, books of account, invoices, vouchers, supporting documentation and other records and documentation, whether in paper or other form."
+          }
+        ]
+      },
+      {
+        "text": "(h) Service Provider will require any Associated Persons to agree to and abide by the representations and warranties in this General Standard Term 24.6.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(h) Service Provider will require any Associated Persons to agree to and abide by the representations and warranties in this General Standard Term 24.6."
+          }
+        ]
+      },
+      {
+        "text": "(i) Service Provider will cooperate fully with AB InBev in connection with the investigation of any allegation, event, fact, or occurrence relating to any representation, warranty, or covenant in this General Standard Term 24.6. If requested by AB InBev, Service Provider shall appoint an executive with sufficient seniority and authority to respond to requests, and promptly furnish such records and information, and provide access to such of Associated Parties, as may be reasonably requested by in connection with any such investigation.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(i) Service Provider will cooperate fully with AB InBev in connection with the investigation of any allegation, event, fact, or occurrence relating to any representation, warranty, or covenant in this General Standard Term 24.6. If requested by AB InBev, Service Provider shall appoint an executive with sufficient seniority and authority to respond to requests, and promptly furnish such records and information, and provide access to such of Associated Parties, as may be reasonably requested by in connection with any such investigation."
+          }
+        ]
+      },
+      {
+        "text": "24.7 The Service Provider further represents and warrants to AB InBev and the relevant AB InBev Affiliates, as of the date hereof and the date that any invoice for goods or services is submitted, that:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "24.7 The Service Provider further represents and warrants to AB InBev and the relevant AB InBev Affiliates, as of the date hereof and the date that any invoice for goods or services is submitted, that:"
+          }
+        ]
+      },
+      {
+        "text": "(a) Neither Service Provider nor any of its Associated Parties is a person:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) Neither Service Provider nor any of its Associated Parties is a person:"
+          }
+        ]
+      },
+      {
+        "text": "(i) (a) included on the List of Specially Designated Nationals and Blocked Persons or the Foreign Sanctions Evaders List maintained by the U.S. Treasury Department's OFAC, or otherwise targeted by sanctions administered by the United States, or (b) targeted by sanctions administered or enforced by the United Nations Security Council, the European Union, Her Majesty's Treasury, any EU member state, or other applicable sanctions authority (a and b collectively, \"Sanctions\");",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(i) (a) included on the List of Specially Designated Nationals and Blocked Persons or the Foreign Sanctions Evaders List maintained by the U.S. Treasury Department's OFAC, or otherwise targeted by sanctions administered by the United States, or (b) targeted by sanctions administered or enforced by the United Nations Security Council, the European Union, Her Majesty's Treasury, any EU member state, or other applicable sanctions authority (a and b collectively, \"Sanctions\");"
+          }
+        ]
+      },
+      {
+        "text": "(ii) that is, or is part of, a government of a country or territory that is, or whose government currently is, the target of countrywide sanctions imposed by a Sanctions authority (as of the date of this agreement, currently, the Crimea Region, Cuba, Iran, North Korea, Sudan, Russia, and Syria) (collectively \"Sanctioned Territories\");",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(ii) that is, or is part of, a government of a country or territory that is, or whose government currently is, the target of countrywide sanctions imposed by a Sanctions authority (as of the date of this agreement, currently, the Crimea Region, Cuba, Iran, North Korea, Sudan, Russia, and Syria) (collectively \"Sanctioned Territories\");"
+          }
+        ]
+      },
+      {
+        "text": "(iii) directly or indirectly owned or controlled by, or acting on behalf of, any person who is any of the foregoing;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(iii) directly or indirectly owned or controlled by, or acting on behalf of, any person who is any of the foregoing;"
+          }
+        ]
+      },
+      {
+        "text": "(iv) located, organized, or resident in a Sanctioned Territory;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(iv) located, organized, or resident in a Sanctioned Territory;"
+          }
+        ]
+      },
+      {
+        "text": "(v) otherwise targeted under Sanctions; or",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(v) otherwise targeted under Sanctions; or"
+          }
+        ]
+      },
+      {
+        "text": "(vi) the subject of any Sanctions investigation;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(vi) the subject of any Sanctions investigation;"
+          }
+        ]
+      },
+      {
+        "text": "(b) Neither Service Provider or any of its Associated Parties will directly or indirectly, use proceeds arising in connection with provision of goods or services under this Agreement, or lend, contribute, or otherwise make available such proceeds to any subsidiary, other affiliate of the Service Provider, joint venture partner, or other person:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) Neither Service Provider or any of its Associated Parties will directly or indirectly, use proceeds arising in connection with provision of goods or services under this Agreement, or lend, contribute, or otherwise make available such proceeds to any subsidiary, other affiliate of the Service Provider, joint venture partner, or other person:"
+          }
+        ]
+      },
+      {
+        "text": "(i) to fund or facilitate any activities of or business or transaction with any person or entity targeted by Sanctions or any activities or business in any Sanctioned country, or",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(i) to fund or facilitate any activities of or business or transaction with any person or entity targeted by Sanctions or any activities or business in any Sanctioned country, or"
+          }
+        ]
+      },
+      {
+        "text": "(ii) in any other manner that would result in a violation of any applicable Sanctions and/or export controls.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(ii) in any other manner that would result in a violation of any applicable Sanctions and/or export controls."
+          }
+        ]
+      },
+      {
+        "text": "(c) Service Provider will otherwise comply with the requirements of applicable Sanctions and/or export controls and will require any Associated Persons to agree to and abide by the representations and warranties in this General Standard Term 24.7;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(c) Service Provider will otherwise comply with the requirements of applicable Sanctions and/or export controls and will require any Associated Persons to agree to and abide by the representations and warranties in this General Standard Term 24.7;"
+          }
+        ]
+      },
+      {
+        "text": "(d) Service Provider will immediately notify AB InBev of the occurrence of any fact or event that could render any representation, warranty, covenant or undertaking in this General Standard Term 24.7 incorrect or misleading;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(d) Service Provider will immediately notify AB InBev of the occurrence of any fact or event that could render any representation, warranty, covenant or undertaking in this General Standard Term 24.7 incorrect or misleading;"
+          }
+        ]
+      },
+      {
+        "text": "(e) Service Provider will cooperate fully with AB InBev in connection with the investigation of any allegation, event, fact, or occurrence relating to any representation, warranty, or covenant in this General Standard Term 24.7. If requested by AB InBev, Service Provider shall appoint an executive with sufficient seniority and authority to respond to requests, and promptly furnish such records and information, and provide access to such Associated Parties, as may be reasonably requested in connection with any such investigation;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(e) Service Provider will cooperate fully with AB InBev in connection with the investigation of any allegation, event, fact, or occurrence relating to any representation, warranty, or covenant in this General Standard Term 24.7. If requested by AB InBev, Service Provider shall appoint an executive with sufficient seniority and authority to respond to requests, and promptly furnish such records and information, and provide access to such Associated Parties, as may be reasonably requested in connection with any such investigation;"
+          }
+        ]
+      },
+      {
+        "text": "(f) The representations made in this General Standard Term 24.7 shall only apply to the Service Provider or any of its Associated Parties, or for the benefit of any party to this Agreement, to the extent that this General Standard Term 24.7 would not result in any violation of, conflict with or liability under EU Regulation (EC) 2271/96 or a violation or conflict with Section 7 Foreign Trade and Payments Rules (Außenwirtschaftsverordnung) or a similar anti-boycott statute; and",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(f) The representations made in this General Standard Term 24.7 shall only apply to the Service Provider or any of its Associated Parties, or for the benefit of any party to this Agreement, to the extent that this General Standard Term 24.7 would not result in any violation of, conflict with or liability under EU Regulation (EC) 2271/96 or a violation or conflict with Section 7 Foreign Trade and Payments Rules (Außenwirtschaftsverordnung) or a similar anti-boycott statute; and"
+          }
+        ]
+      },
+      {
+        "text": "(g) No business will be conducted between the Service Provider (or any Local Service Providers) and any AB InBev Affiliate in any of the Sanctioned Territories and to the extent that, notwithstanding the foregoing, any Software Order is purported to be entered into in respect of any Sanctioned Territory then it will be immediately declared to be null and void and the AB InBev Affiliate shall have no obligations to continue with the Software Order or receive goods or services or pay to the Service Provider (or any Local Service Provider) any monies under or in connection with such Software Order.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(g) No business will be conducted between the Service Provider (or any Local Service Providers) and any AB InBev Affiliate in any of the Sanctioned Territories and to the extent that, notwithstanding the foregoing, any Software Order is purported to be entered into in respect of any Sanctioned Territory then it will be immediately declared to be null and void and the AB InBev Affiliate shall have no obligations to continue with the Software Order or receive goods or services or pay to the Service Provider (or any Local Service Provider) any monies under or in connection with such Software Order."
+          }
+        ]
+      },
+      {
+        "text": "24.8 If, in AB InBev's reasonable opinion, performance of any AB InBev Affiliate's obligations under this Agreement would violate any laws or regulations or would expose the company, its parent, or any of its affiliates to sanctions imposed by any government, the AB InBev Affiliate’s performance shall be suspended for so long as these circumstances continue to exist.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "24.8 If, in AB InBev's reasonable opinion, performance of any AB InBev Affiliate's obligations under this Agreement would violate any laws or regulations or would expose the company, its parent, or any of its affiliates to sanctions imposed by any government, the AB InBev Affiliate’s performance shall be suspended for so long as these circumstances continue to exist."
+          }
+        ]
+      },
+      {
+        "text": "24.9 AB InBev is committed to observing applicable laws, regulation, or decrees, designed to prohibit, restrict, or regulate actions that may result in anticompetitive practices (\"Anti-Trust and Competition Laws\"). Service Provider accordingly represents, and warrants to AB InBev, as of the date hereof and the date that any invoice for goods or services is submitted, that:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "24.9 AB InBev is committed to observing applicable laws, regulation, or decrees, designed to prohibit, restrict, or regulate actions that may result in anticompetitive practices (\"Anti-Trust and Competition Laws\"). Service Provider accordingly represents, and warrants to AB InBev, as of the date hereof and the date that any invoice for goods or services is submitted, that:"
+          }
+        ]
+      },
+      {
+        "text": "(a) Service Provider and its Associated Parties operate in compliance with relevant Anti-Trust and Competition Laws;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) Service Provider and its Associated Parties operate in compliance with relevant Anti-Trust and Competition Laws;"
+          }
+        ]
+      },
+      {
+        "text": "(b) Service Provider and its Associated Parties will not engage in any unlawful discussions or correspondence with AB InBev that may be construed as anticompetitive;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) Service Provider and its Associated Parties will not engage in any unlawful discussions or correspondence with AB InBev that may be construed as anticompetitive;"
+          }
+        ]
+      },
+      {
+        "text": "(c) Service Provider will immediately notify AB InBev of the occurrence of any fact or event that could render any representation, warranty, covenant or undertaking in this General Standard Term 24.9 incorrect or misleading.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(c) Service Provider will immediately notify AB InBev of the occurrence of any fact or event that could render any representation, warranty, covenant or undertaking in this General Standard Term 24.9 incorrect or misleading."
+          }
+        ]
+      },
+      {
+        "text": "24.10 Periodically as requested by AB InBev, Service Provider shall cause one of its authorized officers to execute and deliver a Certificate of Compliance with Ethical Practices that confirms Service Provider's continued compliance with the provisions of General Standard Terms 24.5 to 24.7 (inclusive).",
+        "level": -1,
+        "runs": [
+          {
+            "text": "24.10 Periodically as requested by AB InBev, Service Provider shall cause one of its authorized officers to execute and deliver a Certificate of Compliance with Ethical Practices that confirms Service Provider's continued compliance with the provisions of General Standard Terms 24.5 to 24.7 (inclusive)."
+          }
+        ]
+      },
+      {
+        "text": "24.11 Notwithstanding anything to the contrary in this Agreement, AB InBev may, in addition to its other remedies, immediately terminate this Agreement (and the relevant AB InBev Affiliate may terminate any relevant Software Order) in the event that it receives information which it determines in its sole discretion to be evidence of a breach by the Service Provider or any Associated Party of any representation or warranty set forth in this General Standard Term 24. In the event of such termination, Service Provider shall defend and indemnify AB InBev and any relevant AB InBev Affiliate against any third-party loss, cost, claim, or damage, including legal fees, resulting from the breach of this General Standard Term 24 and AB InBev's termination of this Agreement or the AB InBev Affiliate's termination of a Software Order.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "24.11 Notwithstanding anything to the contrary in this Agreement, AB InBev may, in addition to its other remedies, immediately terminate this Agreement (and the relevant AB InBev Affiliate may terminate any relevant Software Order) in the event that it receives information which it determines in its sole discretion to be evidence of a breach by the Service Provider or any Associated Party of any representation or warranty set forth in this General Standard Term 24. In the event of such termination, Service Provider shall defend and indemnify AB InBev and any relevant AB InBev Affiliate against any third-party loss, cost, claim, or damage, including legal fees, resulting from the breach of this General Standard Term 24 and AB InBev's termination of this Agreement or the AB InBev Affiliate's termination of a Software Order."
+          }
+        ]
+      },
+      {
+        "text": "24.12 AB InBev reserves the right to hold the Service Provider responsible for the reasonable costs of the AB InBev compliance audit process and any on-going compliance and risk assessments regarding the Service Provider, including the investigating and closing of any non-compliance issues (\"Compliance Process\"). AB InBev may share the findings and results from the Compliance Process with any member of the AB InBev Group, which shall include for the purposes of this General Standard Term 24, companies in which any member of the AB InBev Group has any shareholding interest. In the event that AB InBev becomes aware of any breach of this General Standard Term 24 by the Service Provider or within Service Provider's supply chain, AB InBev will demand that the Service Provider implement corrective measures, as deemed appropriate by AB InBev which may include audits and corrective measures within Supplier's upstream supply chain and shall conduct re-audits to ensure implementation of corrective measures. The Service Provider may also be requested to bear the cost of any ethically related on-site audit and/or, as the case may be, any re-audit in the event of non-compliance with AB InBev Human Rights, Labour, Health and Safety, Environmental, Land Rights, Economic Sanctions, or Money Laundering Standards.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "24.12 AB InBev reserves the right to hold the Service Provider responsible for the reasonable costs of the AB InBev compliance audit process and any on-going compliance and risk assessments regarding the Service Provider, including the investigating and closing of any non-compliance issues (\"Compliance Process\"). AB InBev may share the findings and results from the Compliance Process with any member of the AB InBev Group, which shall include for the purposes of this General Standard Term 24, companies in which any member of the AB InBev Group has any shareholding interest. In the event that AB InBev becomes aware of any breach of this General Standard Term 24 by the Service Provider or within Service Provider's supply chain, AB InBev will demand that the Service Provider implement corrective measures, as deemed appropriate by AB InBev which may include audits and corrective measures within Supplier's upstream supply chain and shall conduct re-audits to ensure implementation of corrective measures. The Service Provider may also be requested to bear the cost of any ethically related on-site audit and/or, as the case may be, any re-audit in the event of non-compliance with AB InBev Human Rights, Labour, Health and Safety, Environmental, Land Rights, Economic Sanctions, or Money Laundering Standards."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Notices",
+    "paragraphs": [
+      {
+        "text": "25.1 All notices under this Agreement and each Software Order must be:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "25.1 All notices under this Agreement and each Software Order must be:"
+          }
+        ]
+      },
+      {
+        "text": "(a) in writing and in the English language and served using the contact details set out in this Agreement and/or the Software Order (or using other contact details notified by the relevant person pursuant to this General Standard Term 25); and",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) in writing and in the English language and served using the contact details set out in this Agreement and/or the Software Order (or using other contact details notified by the relevant person pursuant to this General Standard Term 25); and"
+          }
+        ]
+      },
+      {
+        "text": "(b) delivered by hand (including courier), or sent by prepaid recorded mail, or by fax to the fax number, or address (as the case may be) or emailed to the primary contact of the Service Provider, or AB InBev as set out in this Agreement.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) delivered by hand (including courier), or sent by prepaid recorded mail, or by fax to the fax number, or address (as the case may be) or emailed to the primary contact of the Service Provider, or AB InBev as set out in this Agreement."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "General Terms",
+    "paragraphs": [
+      {
+        "text": "26.1 This Agreement, or any Software Order, is or will be drafted in the English language. Any translations of this Agreement or a Software Order into any other language shall be for the convenience of the parties only and shall in no way affect their interpretation.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "26.1 This Agreement, or any Software Order, is or will be drafted in the English language. Any translations of this Agreement or a Software Order into any other language shall be for the convenience of the parties only and shall in no way affect their interpretation."
+          }
+        ]
+      },
+      {
+        "text": "26.2 If any provision or part of this Agreement or a Software Order is found by any court or other competent authority to be invalid or unenforceable then that provision will, to the extent required, be given no effect and will be treated as though it were not included and the validity or enforceability of the remaining provisions of this Agreement or Software Order will not be affected. Each party shall use its best efforts to immediately negotiate in good faith a valid replacement provision with an equal or similar economic effect.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "26.2 If any provision or part of this Agreement or a Software Order is found by any court or other competent authority to be invalid or unenforceable then that provision will, to the extent required, be given no effect and will be treated as though it were not included and the validity or enforceability of the remaining provisions of this Agreement or Software Order will not be affected. Each party shall use its best efforts to immediately negotiate in good faith a valid replacement provision with an equal or similar economic effect."
+          }
+        ]
+      },
+      {
+        "text": "26.3 In this Agreement, and any Software Order:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "26.3 In this Agreement, and any Software Order:"
+          }
+        ]
+      },
+      {
+        "text": "(a) the terms \"include\", \"includes\" and \"including\" shall be construed so that the examples given are not exclusive, and are without limitation;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) the terms \"include\", \"includes\" and \"including\" shall be construed so that the examples given are not exclusive, and are without limitation;"
+          }
+        ]
+      },
+      {
+        "text": "(b) the rights and remedies provided by this Agreement and each Software Order are cumulative and, except as stated, do not exclude any rights and remedies provided by law;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) the rights and remedies provided by this Agreement and each Software Order are cumulative and, except as stated, do not exclude any rights and remedies provided by law;"
+          }
+        ]
+      },
+      {
+        "text": "(c) unless expressly provided otherwise in this Agreement, a variation of or amendment to this Agreement or a Software Order is only valid if it is in writing and signed by AB InBev and the Service Provider or their Authorised Representatives (or by the parties to the Software Order in the case of Software Orders);",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(c) unless expressly provided otherwise in this Agreement, a variation of or amendment to this Agreement or a Software Order is only valid if it is in writing and signed by AB InBev and the Service Provider or their Authorised Representatives (or by the parties to the Software Order in the case of Software Orders);"
+          }
+        ]
+      },
+      {
+        "text": "(d) a person who is not a party to this Agreement, or a Software Order (as the case may be), shall have no right under the Contracts (Rights of Third Parties) Act 1999 to enforce any of the terms of this Agreement, or such Software Order (as the case may be), save that any AB InBev Affiliate may exercise rights under this Agreement to the extent necessary to place Software Orders.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(d) a person who is not a party to this Agreement, or a Software Order (as the case may be), shall have no right under the Contracts (Rights of Third Parties) Act 1999 to enforce any of the terms of this Agreement, or such Software Order (as the case may be), save that any AB InBev Affiliate may exercise rights under this Agreement to the extent necessary to place Software Orders."
+          }
+        ]
+      },
+      {
+        "text": "26.4 Notwithstanding Standard Term 27.1 it is agreed, for the exclusive benefit of AB InBev and AB InBev Affiliates, that AB InBev and each AB InBev Affiliate shall have the right to take proceedings against the Service Provider in any other court of competent jurisdiction and that the taking of proceedings in one or more jurisdictions by AB InBev or an AB InBev Affiliate shall not prevent the taking of proceedings in any other jurisdiction, whether concurrently or otherwise.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "26.4 Notwithstanding Standard Term 27.1 it is agreed, for the exclusive benefit of AB InBev and AB InBev Affiliates, that AB InBev and each AB InBev Affiliate shall have the right to take proceedings against the Service Provider in any other court of competent jurisdiction and that the taking of proceedings in one or more jurisdictions by AB InBev or an AB InBev Affiliate shall not prevent the taking of proceedings in any other jurisdiction, whether concurrently or otherwise."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Cyber Security",
+    "paragraphs": [
+      {
+        "text": "27.1 In this Standard Term the following terms shall mean: \"Cyber Security Incident\" is the loss or unauthorised destruction, alteration, disclosure of, access to, or control of a Digital Environment; \"Cyber Security\" is technologies, processes, procedures and controls that are designed to protect Digital Environments from Cyber Security Incidents; “Data Classification” is the process of implementation of data categories such as confidential, sensitive, or public to accurately provision the correspondingly required security controls based on the nature of data; \"Digital Environment\" is information technology systems, operational technology systems, networks, internet-enabled applications or devices and the data contained within such systems; \"NIST\" means the United States of America National Institute of Standards and Technology Framework for Improving Critical Infrastructure Cybersecurity.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "27.1 In this Standard Term the following terms shall mean: \"Cyber Security Incident\" is the loss or unauthorised destruction, alteration, disclosure of, access to, or control of a Digital Environment; \"Cyber Security\" is technologies, processes, procedures and controls that are designed to protect Digital Environments from Cyber Security Incidents; “Data Classification” is the process of implementation of data categories such as confidential, sensitive, or public to accurately provision the correspondingly required security controls based on the nature of data; \"Digital Environment\" is information technology systems, operational technology systems, networks, internet-enabled applications or devices and the data contained within such systems; \"NIST\" means the United States of America National Institute of Standards and Technology Framework for Improving Critical Infrastructure Cybersecurity."
+          }
+        ]
+      },
+      {
+        "text": "27.2 The Service Provider shall:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "27.2 The Service Provider shall:"
+          }
+        ]
+      },
+      {
+        "text": "(a) implement appropriate Cyber Security measures and systems and otherwise use reasonable endeavours to maintain its Cyber Security in accordance with good industry practice (including in relation to Data Classification), applicable regulatory requirements and in any event in a manner which as a minimum meet the requirements of ISO 270001 (or an equivalent standard agreed to with AB InBev) or which have been developed following the NIST maturity model;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) implement appropriate Cyber Security measures and systems and otherwise use reasonable endeavours to maintain its Cyber Security in accordance with good industry practice (including in relation to Data Classification), applicable regulatory requirements and in any event in a manner which as a minimum meet the requirements of ISO 270001 (or an equivalent standard agreed to with AB InBev) or which have been developed following the NIST maturity model;"
+          }
+        ]
+      },
+      {
+        "text": "(b) have in place appropriate plans and procedures to allow it to respond efficiently and effectively to a Cyber Security Incident;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) have in place appropriate plans and procedures to allow it to respond efficiently and effectively to a Cyber Security Incident;"
+          }
+        ]
+      },
+      {
+        "text": "(c) regularly review its Cyber Security arrangements to verify its application in practice and currency in response to emerging market trends, applicable regulatory requirements and changes and maintain and keep records evidencing the same;",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(c) regularly review its Cyber Security arrangements to verify its application in practice and currency in response to emerging market trends, applicable regulatory requirements and changes and maintain and keep records evidencing the same;"
+          }
+        ]
+      },
+      {
+        "text": "(d) provide information and details of (a) to (c) above on request from AB InBev; and",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(d) provide information and details of (a) to (c) above on request from AB InBev; and"
+          }
+        ]
+      },
+      {
+        "text": "(e) provide AB InBev with such Service Organization Control (SOC) 2 Reports on its systems examining logical security controls, physical security controls, and system availability, as produced by a third party auditor in relation to the Services (\"SOC 2 Report\") as maybe requested by AB InBev and at no cost to AB InBev. A failure to fully comply with each of the above requirements shall be considered to be a material breach of this Agreement and the Service Provider shall indemnify AB InBev and each AB InBev Affiliate for all Loss suffered as a result of any failure by the Service Provider to fully comply with each of the above requirements.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(e) provide AB InBev with such Service Organization Control (SOC) 2 Reports on its systems examining logical security controls, physical security controls, and system availability, as produced by a third party auditor in relation to the Services (\"SOC 2 Report\") as maybe requested by AB InBev and at no cost to AB InBev. A failure to fully comply with each of the above requirements shall be considered to be a material breach of this Agreement and the Service Provider shall indemnify AB InBev and each AB InBev Affiliate for all Loss suffered as a result of any failure by the Service Provider to fully comply with each of the above requirements."
+          }
+        ]
+      },
+      {
+        "text": "27.3",
+        "level": -1,
+        "runs": [
+          {
+            "text": "27.3"
+          }
+        ]
+      },
+      {
+        "text": "27.4",
+        "level": -1,
+        "runs": [
+          {
+            "text": "27.4"
+          }
+        ]
+      },
+      {
+        "text": "27.5 If the Service Provider becomes aware of a Cyber Security Incident which affects or is likely to affect the Service Provider and/or AB InBev and/or any AB InBev Affiliate's Cyber Security and/or prejudice the timely delivery of any Services or Deliverables to any AB InBev Affiliate, it shall promptly notify AB InBev and the applicable AB InBev Affiliate.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "27.5 If the Service Provider becomes aware of a Cyber Security Incident which affects or is likely to affect the Service Provider and/or AB InBev and/or any AB InBev Affiliate's Cyber Security and/or prejudice the timely delivery of any Services or Deliverables to any AB InBev Affiliate, it shall promptly notify AB InBev and the applicable AB InBev Affiliate."
+          }
+        ]
+      },
+      {
+        "text": "27.6 If a Cyber Security Incident occurs within the Service Provider's Digital Environment Supplier shall:",
+        "level": -1,
+        "runs": [
+          {
+            "text": "27.6 If a Cyber Security Incident occurs within the Service Provider's Digital Environment Supplier shall:"
+          }
+        ]
+      },
+      {
+        "text": "(a) promptly take all steps reasonably necessary to mitigate and/or resolve the Cyber Security Incident; and",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(a) promptly take all steps reasonably necessary to mitigate and/or resolve the Cyber Security Incident; and"
+          }
+        ]
+      },
+      {
+        "text": "(b) as soon as reasonably practicable, but no later than 12 hours after the original notification, provide AB InBev and any applicable AB InBev Affiliates with details of how it may be contacted and any information it may have which may assist the other Party in mitigating and/or preventing any effects of the Cyber Security Incident; and",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(b) as soon as reasonably practicable, but no later than 12 hours after the original notification, provide AB InBev and any applicable AB InBev Affiliates with details of how it may be contacted and any information it may have which may assist the other Party in mitigating and/or preventing any effects of the Cyber Security Incident; and"
+          }
+        ]
+      },
+      {
+        "text": "(c) once the Cyber Security Incident is resolved, notify AB InBev and each applicable AB InBev Affiliate of steps it has taken to prevent a similar Cyber Security Incident in the future.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "(c) once the Cyber Security Incident is resolved, notify AB InBev and each applicable AB InBev Affiliate of steps it has taken to prevent a similar Cyber Security Incident in the future."
+          }
+        ]
+      },
+      {
+        "text": "27.7 If a Cyber Security Incident causes any interruption to the supply of any Services or Deliverables to any AB InBev Affiliate, the Service Provider must ensure that the Services and Deliverables to be supplied to the applicable AB InBev Affiliate are prioritized over all other customers once the Service Provider's operations resume and that the Service Provider takes all reasonable measures to minimize interruptions to the supply of Services and Deliverable to AB InBev Affiliates and to ensure the Services and Deliverables are delivered as soon as practicable.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "27.7 If a Cyber Security Incident causes any interruption to the supply of any Services or Deliverables to any AB InBev Affiliate, the Service Provider must ensure that the Services and Deliverables to be supplied to the applicable AB InBev Affiliate are prioritized over all other customers once the Service Provider's operations resume and that the Service Provider takes all reasonable measures to minimize interruptions to the supply of Services and Deliverable to AB InBev Affiliates and to ensure the Services and Deliverables are delivered as soon as practicable."
+          }
+        ]
+      },
+      {
+        "text": "27.8 Without limiting anything else in this agreement, AB InBev may terminate this Agreement and/or an AB InBev Affiliate may terminate an Order Form if either (i) a Cyber Security Incident has caused any disruption to the delivery of any services or the availability of the Software or (ii) AB InBev, or the applicable AB InBev Affiliate, acting reasonably, is not satisfied with the action taken by the Service Provider in resolving the Cyber Security Incident.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "27.8 Without limiting anything else in this agreement, AB InBev may terminate this Agreement and/or an AB InBev Affiliate may terminate an Order Form if either (i) a Cyber Security Incident has caused any disruption to the delivery of any services or the availability of the Software or (ii) AB InBev, or the applicable AB InBev Affiliate, acting reasonably, is not satisfied with the action taken by the Service Provider in resolving the Cyber Security Incident."
+          }
+        ]
+      },
+      {
+        "text": "27.9 Notwithstanding anything contained in this Agreement, a Cyber Security Incident shall not constitute a Force Majeure Event.",
+        "level": -1,
+        "runs": [
+          {
+            "text": "27.9 Notwithstanding anything contained in this Agreement, a Cyber Security Incident shall not constitute a Force Majeure Event."
+          }
+        ]
+      },
+      {
+        "text": "27.10 Service Provider’s failure to remedy a known, material security vulnerability identified in any SOC 2 Report or equivalent report within 30 days of identification shall constitute gross negligence for purposes of this Agreement",
+        "level": -1,
+        "runs": [
+          {
+            "text": "27.10 Service Provider’s failure to remedy a known, material security vulnerability identified in any SOC 2 Report or equivalent report within 30 days of identification shall constitute gross negligence for purposes of this Agreement"
+          }
+        ]
+      }
+    ]
+  }
+]

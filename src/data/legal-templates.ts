@@ -1,5 +1,6 @@
 import { PROCUREMENT_CATEGORY_PACKAGES } from "@/data/dag-reference-data";
 import { CLAUSES, SETUP_AI_CLAUSE, SETUP_PERSONAL_DATA_CLAUSE, TEMPLATE_CLAUSE_NAMES, type DraftClause } from "@/data/contracts";
+import { SAAS_MSA_PLAYBOOK_CLAUSES } from "@/data/saas-msa-playbook";
 import type { LibraryClause } from "@/data/contracts";
 
 export type QuestionType = "Yes / no" | "Multiple choice" | "Checkboxes" | "Dropdown";
@@ -85,6 +86,59 @@ function canonicalContractType(type: string) {
   return type;
 }
 
+const indirectTemplateTypeScope = new Set(["MSA", "SOW", "Short Form"]);
+function defaultIndirectTemplateVariants(type: string): PublishedLegalTemplate[] {
+  const canonicalType = canonicalContractType(type);
+  if (!indirectTemplateTypeScope.has(canonicalType)) return [];
+  const packages = PROCUREMENT_CATEGORY_PACKAGES.filter(item => item.family === "Indirects");
+  const pathsFor = (packageName: string, predicate: (subcategory: string) => boolean = () => true) => packages
+    .filter(item => item.package === packageName)
+    .flatMap(item => item.subcategories.filter(predicate).map(subcategory => `item:${item.family}:${item.package}::${subcategory}`));
+  const pathsForAnyPackage = (predicate: (subcategory: string) => boolean) => packages
+    .flatMap(item => item.subcategories.filter(predicate).map(subcategory => `item:${item.family}:${item.package}::${subcategory}`));
+  const saasPaths = pathsFor("Technology", subcategory => /^(?:Applications Saas |Application Licenses )/i.test(subcategory));
+  const marketingPaths = [...new Set([
+    ...packages.filter(item => item.package === "Marketing").flatMap(item => item.subcategories.map(subcategory => `item:${item.family}:${item.package}::${subcategory}`)),
+    ...pathsForAnyPackage(subcategory => /Agency Fees(?:\s*(?:and|&)\s*Expenses)?|Ad\. Production|Digital Production|Experiential Agency \/ Platform/i.test(subcategory)),
+  ])];
+  const goodsPaths = packages.flatMap(item => {
+    if (["Comm Capex", "IT Capex", "Ind Capex"].includes(item.package)) return item.subcategories.map(subcategory => `item:${item.family}:${item.package}::${subcategory}`);
+    return item.package === "Maintenance" ? item.subcategories.filter(subcategory => /material|equipment|production supplies/i.test(subcategory)).map(subcategory => `item:${item.family}:${item.package}::${subcategory}`) : [];
+  });
+  const specificallyMapped = new Set([...saasPaths, ...marketingPaths, ...goodsPaths]);
+  const generalPaths = packages.flatMap(item => item.subcategories.map(subcategory => `item:${item.family}:${item.package}::${subcategory}`)).filter(path => !specificallyMapped.has(path));
+  const base = defaultLegalTemplate(canonicalType);
+  const variants = [
+    { id: "SaaS", name: canonicalType === "MSA" ? "Master Agreement (Software as a Service)" : canonicalType === "SOW" ? "SaaS Software Order" : "SaaS", categories: saasPaths, buyerLegalEntities: [] },
+    { id: "General-Services", name: "General Services", categories: generalPaths, buyerLegalEntities: [] },
+    { id: "Goods-Associated-Services", name: "Goods and Associated Services", categories: goodsPaths, buyerLegalEntities: [] },
+    { id: "Marketing-Agency", name: "Marketing Agency", categories: marketingPaths, buyerLegalEntities: [] },
+  ];
+  return variants.filter(variant => variant.categories.length).map(variant => {
+    const isSaasMsa = canonicalType === "MSA" && variant.id === "SaaS";
+    const clauses = isSaasMsa
+      ? SAAS_MSA_PLAYBOOK_CLAUSES.map((clause, index) => ({
+          id: `template-saas-playbook-${clause.id}`,
+          libraryClauseId: `CL-SAAS-${clause.id}`,
+          appliesWhen: { field: "Always" as const },
+          priority: index + 1,
+        }))
+      : base.clauses;
+    return {
+      ...base,
+      id: `TPL-${canonicalType.toUpperCase().replace(/[^A-Z0-9]+/g, "-")}-${variant.id.toUpperCase()}`,
+      name: variant.name,
+      // The standard MSA structure supersedes older locally saved MSA templates while preserving SaaS clause content.
+      version: canonicalType === "MSA" ? 20261202 : 1,
+      configured: true,
+      categories: variant.categories,
+      collaborationModels: ["GPO"],
+      buyerLegalEntities: variant.buyerLegalEntities,
+      clauses,
+    };
+  });
+}
+
 function defaultLegalTemplate(type: string): PublishedLegalTemplate {
   const canonicalType = canonicalContractType(type);
   const defaultClauseNames = TEMPLATE_CLAUSE_NAMES[canonicalType] ?? [];
@@ -124,11 +178,20 @@ const emptyTemplate = (): PublishedLegalTemplate => ({
 
 export function readLegalTemplates(type: string): PublishedLegalTemplate[] {
   const fallback = defaultLegalTemplate(type);
-  if (typeof window === "undefined") return [fallback];
+  const seededIndirect = defaultIndirectTemplateVariants(type);
+  const withSeededIndirect = (templates: PublishedLegalTemplate[]) => {
+    const seededIds = new Map(seededIndirect.map(template => [template.id, template]));
+    const merged = templates.map(template => {
+      const seeded = seededIds.get(template.id);
+      return seeded && seeded.version > template.version ? seeded : template;
+    });
+    return [...merged, ...seededIndirect.filter(seed => !templates.some(template => template.id === seed.id))];
+  };
+  if (typeof window === "undefined") return [fallback, ...seededIndirect];
   try {
     const currentRaw = window.localStorage.getItem(storageKey(type)) ?? window.sessionStorage.getItem(storageKey(type));
     const raw = currentRaw ?? window.localStorage.getItem(legacyStorageKey(type)) ?? window.sessionStorage.getItem(legacyStorageKey(type));
-    if (!raw) return [fallback];
+    if (!raw) return [fallback, ...seededIndirect];
     const legacySchema = !currentRaw;
     const value = JSON.parse(raw) as PublishedLegalTemplate | PublishedLegalTemplate[];
     const templates = (Array.isArray(value) ? value : [{ ...value, zones: value.zones.includes("group:GLOBAL") ? [] : value.zones }]).map(template => ({
@@ -141,18 +204,18 @@ export function readLegalTemplates(type: string): PublishedLegalTemplate[] {
         return { ...question, type: normalizedType, required: true, options: normalizedType === "Yes / no" ? [] : question.options ?? [], showWhen: undefined };
       }),
       clauses: template.clauses ?? [],
-    }));
-    if (!templates.length) return [fallback];
+    })).filter(template => template.id !== 'TPL-MSA-BEES-SAAS' && template.name !== 'BEES SaaS');
+    if (!templates.length) return [fallback, ...seededIndirect];
     const isGlobal = (template: PublishedLegalTemplate) => !template.categories.length && !template.zones.length && !template.collaborationModels?.length && !template.buyerLegalEntities?.length && !template.agreementCoverages?.length && template.minimumSpendUsd == null && template.maximumSpendUsd == null;
     const hasGlobal = templates.some(isGlobal);
-    if (!hasGlobal) return [fallback, ...templates];
+    if (!hasGlobal) return withSeededIndirect([fallback, ...templates]);
     const global = templates.find(isGlobal)!;
     if (!global.clauses.length && global.version <= fallback.version) {
-      return templates.map(template => template === global ? { ...template, clauses: fallback.clauses } : template);
+      return withSeededIndirect(templates.map(template => template === global ? { ...template, clauses: fallback.clauses } : template));
     }
-    return templates;
+    return withSeededIndirect(templates);
   } catch {
-    return [fallback];
+    return [fallback, ...seededIndirect];
   }
 }
 

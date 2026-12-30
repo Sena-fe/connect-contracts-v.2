@@ -5,7 +5,7 @@ import type { PaymentTiers } from '@/lib/contract-extras';
 export interface ContractCopy {
   type: string; start: string; end: string; currency: string; law: string;
   paymentDays: string; scope: string; parentId: string; paymentTiers?: PaymentTiers; extensionOption?: boolean; extensionDurationDefined?: boolean; extensionMonths?: number | null;
-  prices: MaterialPrice[]; legalEntities?: string[];
+  prices: MaterialPrice[]; legalEntities?: string[]; includeInitialSow?: boolean;
 }
 export function copyContractContent(copy: ContractCopy): ContractCopy {
   return structuredClone(copy);
@@ -17,6 +17,7 @@ export function contractCopy(source: Contract | AuthoringDraft, prices: Material
     scope: draft ? source.scope : '', parentId: source.parentId ?? '',
     ...(draft && source.paymentTiers ? { paymentTiers: source.paymentTiers } : {}),
     ...(draft ? { extensionOption: source.extensionOption ?? false, extensionDurationDefined: source.extensionDurationDefined ?? false, extensionMonths: source.extensionMonths ?? null } : {}),
+    ...(draft ? { includeInitialSow: source.includeInitialSow ?? true } : {}),
     prices: prices.filter(p => p.agreementId === source.id),
     legalEntities: draft
       ? ((source as AuthoringDraft).legalEntities ?? ((source as AuthoringDraft).entity ? [(source as AuthoringDraft).entity] : []))

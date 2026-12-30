@@ -50,24 +50,36 @@ const systemClauses = [
   { key: 'asset-disposal', name: 'AB InBev asset transfer or disposal', header: 'Include AB InBev asset transfer or disposal', text: 'The Supplier may take ownership of or dispose of the following AB InBev-owned assets or equipment: [identify assets and handling terms]. No other assets may be transferred or disposed of without prior written approval.' },
   { key: 'government-interaction', name: 'Government interaction', header: 'Include Government interaction', text: 'The Supplier may interact with government entities or officials on the Buyer’s behalf only for [approved purpose]. The Supplier must obtain prior written approval, keep complete records, and promptly report any request for payment or benefit.' },
   { key: 'tariffs-customs', name: 'Tariffs and customs duties', header: 'Include Tariffs and customs duties', text: 'For goods subject to tariffs, customs duties, or quotas, [party] will manage and pay the applicable import charges. The responsible party will provide supporting documentation and notify the other party of material changes.' },
+  { key: 'take-or-pay', name: 'Take-or-Pay / Minimum Volume', header: 'Include Take-or-Pay / Minimum Volume', text: 'Buyer will purchase at least [minimum volume] during [measurement period]. Any take-or-pay remedy applies only to the shortfall below that minimum and is calculated using the agreed unit price, subject to the agreed tolerance, forecasting process, and any stated exceptions.' },
+  { key: 'incoterms-2020', name: 'Incoterm', header: 'Include Incoterm', text: 'Delivery of the Goods will be made [Incoterm rule] [precisely named place or port], Incoterms® 2020. The parties will identify the point of delivery and allocation of transport, insurance, customs and risk in accordance with that rule.' },
+  { key: 'mfn', name: 'Most-Favoured-Nation (MFN)', header: 'Include Most-Favoured-Nation (MFN)', text: 'If Supplier offers a third party materially more favourable terms for substantially similar goods or services under comparable circumstances, Supplier will notify Buyer and offer Buyer the benefit of those terms from the same effective date, subject to the agreed scope and exceptions.' },
+  { key: 'meet-competition', name: 'Meet Competition', header: 'Include Meet Competition', text: 'If Buyer receives a bona fide competing offer for substantially similar goods or services, Buyer may provide the relevant commercial details to Supplier. Supplier will have [response period] to match or improve the offer; if it does not, Buyer may source the affected volume elsewhere without penalty.' },
+  { key: 'continuous-improvement', name: 'Continuous Improvement', header: 'Include Continuous Improvement', text: 'The parties will meet at least [frequency] to identify and review measurable opportunities to improve cost, quality, yield, service and sustainability for [relevant category or goods]. Agreed initiatives, owners and target dates will be recorded and tracked by the parties.' },
+  { key: 'tolling-rights', name: 'Tolling Rights', header: 'Include Tolling Rights', text: 'Buyer will provide [identified input materials] to Supplier solely for conversion into [finished goods]. Supplier will segregate and safeguard Buyer-owned inputs, maintain quantity and loss records, apply the agreed conversion price, and return the finished goods and unused inputs under the agreed delivery terms.' },
+  { key: 'sustainability-eclipse', name: 'Sustainability · Eclipse', header: 'Include Sustainability · Eclipse', text: 'Supplier will comply with the sustainability requirements identified by Buyer for this category and will provide reasonable evidence of performance on request. The parties will agree any category-specific targets, reporting cadence and corrective actions in writing.' },
 ];
+const directAssessmentFields = ['Volume Contract Type', 'Volume Tolerance', 'Take-or-Pay / Minimum Volume', 'Price Structure', 'Clear Price Breakdown', 'Additional Brokens', 'Currency / FX Exposure', 'Incoterm', 'Conversion Price', 'Commodity / Index / M', 'Index Transparency', 'PAF Application', 'PAF Index aligned to FX', 'Progressive Discount', 'Rebate Assessment', 'MFN Assessment', 'Meet Competition Assessment', 'Continuous Improvement Assessment', 'Tolling Rights Assessment', 'Sustainability Assessment'];
 const obligationTypes = ['Deliverable', 'Price review', 'Rebate', 'Insurance certificate', 'Quality', 'Payment', 'Spend commitment', 'SLA report', 'Security', 'Access review', 'Data', 'Status report', 'Resourcing', 'Audit', 'Business review', 'ESG', 'Confidentiality', 'Performance review', 'Change management', 'Records retention', 'Warranty', 'Regulatory reporting', 'Business continuity', 'Cyber incident notice', 'Acceptance', 'Transition & exit'];
 const obligationFrequencies = ['One-time', 'Weekly', 'Monthly', 'Quarterly', 'Semi-annual', 'Annual'];
 const obligationSlots = Array.from({ length: 5 }, (_, index) => index + 1);
 const obligationFields = ['Type', 'Commitment', 'Source Clause', 'Responsible Party', 'Accountable Owner', 'Frequency', 'Start Date', 'Due Date', 'Second Due Date', 'Priority'];
 const legalEntities = ['United States · Anheuser-Busch Companies, LLC', 'United States · US operating entity (prototype)', 'Switzerland · GCC (prototype)', 'Belgium · Anheuser-Busch InBev SA/NV', 'Brazil · Ambev S.A.', 'Brazil · BEES operating entity (prototype)'];
 const headers = [
-  'Contract Type', 'Document Source', 'NDA Direction', 'Parent Agreement CWID', 'Category', 'Subcategory', 'Zone', 'Country', 'Agreement Coverage', 'Collaboration Model',
+  'Contract Type', 'Document Source', 'NDA Direction', 'Contract Language', 'Parent Agreement CWID', 'Category', 'Subcategory', 'Zone', 'Country', 'Agreement Coverage', 'Collaboration Model',
   'Buyer Legal Entity 1', 'Buyer Legal Entity 2', 'Buyer Legal Entity 3', 'Business Owner Email', 'Business Need',
-  'Scope & Deliverables',
+  'Scope & Deliverables', 'Scope & Deliverables (Portuguese)', 'Scope & Deliverables (Spanish)',
   'Effective Date', 'Duration (months)', 'End Date', 'Notice Deadline', 'Required Signature Date', 'Extension Option', 'Extension Duration (months)', 'Spend Amount', 'Currency', 'Spend Basis', 'No Committed Value',
-  'Payment Term (days)', 'Payment Due Date Basis', 'Payment Run Frequency',
+  'Payment Term (days)', 'Payment Due Date Basis', 'Payment Run Frequency', 'Payment Terms Clause Text (Portuguese)', 'Payment Terms Clause Text (Spanish)',
+  ...directAssessmentFields,
   ...questions.slice(0,8).map((_, index) => `C${String(index + 1).padStart(2, '0')}`),
   ...riskQuestions.map((_, index) => `R${String(index + 1).padStart(2, '0')}`),
   ...systemClauses.map(clause => clause.header),
   'Rebate Clause Text',
   ...systemClauses.filter(clause => !['rebate', 'pricing-table'].includes(clause.key)).map(clause => `${clause.name} Clause Text`),
+  'Rebate Clause Text (Portuguese)', 'Rebate Clause Text (Spanish)',
+  ...systemClauses.filter(clause => !['rebate', 'pricing-table'].includes(clause.key)).flatMap(clause => [`${clause.name} Clause Text (Portuguese)`, `${clause.name} Clause Text (Spanish)`]),
   'Custom Clause 1 Name', 'Custom Clause 1 Text', 'Custom Clause 2 Name', 'Custom Clause 2 Text',
+  'Custom Clause 1 Text (Portuguese)', 'Custom Clause 1 Text (Spanish)', 'Custom Clause 2 Text (Portuguese)', 'Custom Clause 2 Text (Spanish)',
   ...questions.slice(8).map((_, index) => `C${String(index + 9).padStart(2, '0')}`),
   ...obligationSlots.flatMap(index => obligationFields.map(field => `Obligation ${index} ${field}`)),
 ];
@@ -75,6 +87,7 @@ const guidance = [
   'Required. Choose the agreement type from Master Data.',
   'Required. Choose Buyer template (our paper) or Supplier paper.',
   'For NDA only. Choose One-way or Two-way.',
+  'Choose English, Portuguese, or Spanish. English is the source text. Translations are drafts for Legal review.',
   'For SOW, Amendment and Order Form, enter the parent agreement CWID if known. If unknown, leave blank and select the parent in Connect after import.',
   'Required. Choose the procurement category/package from Master Data.',
   'Required. Choose a subcategory that belongs to the selected category.',
@@ -88,6 +101,8 @@ const guidance = [
   'Required. Ask for the Business Owner email address exactly as used in Connect.',
   'Required. Explain why the business needs this agreement; use the user’s words or confirmed summary.',
   'Draft from the agreement description and review with the user. Do not invent specific deliverables, quantities, SLAs or acceptance terms.',
+  'When Portuguese is selected, enter the Legal-reviewed or clearly marked draft Portuguese scope text. Leave blank if not available.',
+  'When Spanish is selected, enter the Legal-reviewed or clearly marked draft Spanish scope text. Leave blank if not available.',
   'Optional. Enter an Excel date; use this or a duration to derive the end date.',
   'Optional. Whole months (1–600). If End Date is blank, this derives it.',
   'Optional. Must be after Effective Date. Can be calculated from duration.',
@@ -102,15 +117,44 @@ const guidance = [
   'Required before DAG when payment terms apply. Enter the agreed number of days (0–3650).',
   'Required before DAG when payment terms apply. Choose Net or End of month.',
   'Required before DAG when payment terms apply. Choose 1x, 2x, 3x or 4x month.',
+  'When Portuguese or Spanish is selected, add the Portuguese version of the payment terms wording. Preserve all payment values; Legal approval is required.',
+  'When Portuguese or Spanish is selected, add the Spanish version of the payment terms wording. Preserve all payment values; Legal approval is required.',
+  'Direct Procurement only. Choose Requirements based · no volume commitment; Volume based · flexibility up/down; or Fixed volume · no tolerance/no out. Scores are 1, 0.5 and 0 respectively.',
+  'Direct Procurement only. Choose the source workbook tolerance band. The source labels overlap at ±5% and ±10%; preserve the exact option and flag boundary ambiguity for Procurement review.',
+  'Direct Procurement only. Choose Do not include or Include. This criterion scores 1 when excluded and 0 when included.',
+  "Direct Procurement only. Describe the price components in the user's words.",
+  'Direct Procurement only. Choose Yes when commodity, conversion, freight and other costs have a clear breakdown; otherwise No. Scores 1 and 0.',
+  'Direct Procurement only. Enter details or N/A when not applicable. This row has no source score.',
+  'Direct Procurement only. Choose 100% local currency, >50% local currency or <50% local currency. Scores 1, 0.5 and 0 respectively.',
+  'Direct Procurement only. Choose one Incoterm rule: EXW, FCA, CPT, CIP, DAP, DPU, DDP, FAS, FOB, CFR or CIF. This row has no source score.',
+  'Direct Procurement only. Enter the conversion price as a number or N/A. Do not add currency symbols; contract currency is elsewhere. This row has no source score.',
+  'Direct Procurement only. Enter the commodity, traceable index, observation period and definition of M.',
+  'Direct Procurement only. Choose Clear and traceable index (1), Partial transparency (0.5), or No traceable index (0).',
+  'Direct Procurement only. Choose Flat or price reduction (1), Maximum 50% of CPI/PPI (0.5), or Above 50% of CPI/PPI (0).',
+  'Direct Procurement only. Choose Aligned (1) or Not aligned (0) for the PAF index/origin compared with FX exposure.',
+  'Direct Procurement only. Choose Yes or No to capture a progressive discount when payment terms are shortened. The base payment score comes from the existing payment term field.',
+  'Direct Procurement only. Choose Included for growth (1), Not included (0), or Not applicable (excluded). The selected Rebate clause should agree with this answer.',
+  'Direct Procurement only. Choose Included (1) or Not included. When not included, deals under 3 years score 0.5 and deals over 3 years score 0; exactly 3 years is undefined in the source.',
+  'Direct Procurement only. Choose Included (1), Not included (under 3 years = 0.5; over 3 years = 0), or Not desired / not applicable (excluded).',
+  'Direct Procurement only. Choose Specific category commitment (1), Generic commitment (0.5), or Not included (N/A under 3 years; 0 at 3 years or longer).',
+  'Direct Procurement only. Choose Included or not relevant (1), Partly included (0.5), or Not included and relevant (0).',
+  'Direct Procurement only. Choose Eclipse Advanced (1), Eclipse (0.5), or Minimal or none (0). Platform wording is a proposal pending Legal approval.',
   ...questions.slice(0,8).map(question => `Template & compliance answer: ${question} Choose Yes or No only when supported; do not infer No from silence.`),
   ...riskQuestions.map((question, index) => `Risk Assessment question ${index + 1}: ${question}. Choose No, Partly or Yes only when subcategory is one of the configured Risk Management commodities, spend is at least USD 1 million and Collaboration Model is GPO or GPO-Led. Do not ask an ABI Risk yes/no question.`),
   ...systemClauses.map(clause => clause.note ?? `Choose Yes to add the ${clause.name} standard clause. Adapt its wording from Master Data using confirmed contract details.`),
   'When Include Rebate is Yes, place the confirmed contract-specific version of the standard Rebate wording here. Do not leave unresolved variables.',
   ...systemClauses.filter(clause => !['rebate', 'pricing-table'].includes(clause.key)).map(clause => `When Include ${clause.name} is Yes, put the confirmed contract-specific version of its standard wording here. Start from Master Data; do not invent missing commercial facts.`),
+  'When Portuguese or Spanish is selected, add the Portuguese draft for the Rebate text. Leave blank for English or when the translation is intentionally unavailable. Legal approval is required.',
+  'When Portuguese or Spanish is selected, add the Spanish draft for the Rebate text. Leave blank for English or when the translation is intentionally unavailable. Legal approval is required.',
+  ...systemClauses.filter(clause => !['rebate', 'pricing-table'].includes(clause.key)).flatMap(clause => [`When Portuguese or Spanish is selected, add the Portuguese draft for ${clause.name}. Preserve all numbers and terms; Legal approval is required.`, `When Portuguese or Spanish is selected, add the Spanish draft for ${clause.name}. Preserve all numbers and terms; Legal approval is required.`]),
   'Optional. Add a custom clause name. Enter both a name and text; duplicate this pair of columns and increment the number for more clauses.',
   'Optional. Add the wording for Custom Clause 1. Custom clauses require clause creation access in Connect.',
   'Optional. Add another custom clause name. Enter both a name and text; continue by duplicating and renumbering this pair.',
   'Optional. Add the wording for Custom Clause 2. Custom clauses require clause creation access in Connect.',
+  'When Portuguese or Spanish is selected, add the Portuguese wording for Custom Clause 1. Legal approval is required.',
+  'When Portuguese or Spanish is selected, add the Spanish wording for Custom Clause 1. Legal approval is required.',
+  'When Portuguese or Spanish is selected, add the Portuguese wording for Custom Clause 2. Legal approval is required.',
+  'When Portuguese or Spanish is selected, add the Spanish wording for Custom Clause 2. Legal approval is required.',
   'C09 · Ask whether this purchase belongs to Agro Raw Materials under the Annual Pricing Policy. Yes routes to the Agro & Raw Materials DAG. Ask; do not infer.',
   'C10 · Ask only outside SAZ, EU and MAZ: Is this a Touch-Point Vendor? Any spent and/or relationship with vendors that may interact with a public official on ABI’s behalf, including, but not limited to law firms, political or government affairs consultants, turnkey contractors, customs agents, event planners and security contractors.',
   'C11 · Ask only for Europe (EU): Is this contract data privacy relevant? Ask; do not infer.',
@@ -196,6 +240,21 @@ const lists = [
   ['Spend Basis', ['Annual value', 'Total value']],
   ['Payment Due Date Basis', ['Net', 'End of month']],
   ['Payment Run Frequency', ['1x month', '2x month', '3x month', '4x month']],
+  ['Contract Language', ['English', 'Portuguese', 'Spanish']],
+  ['Direct Volume Type', ['Requirements based · no volume commitment', 'Volume based · flexibility up/down', 'Fixed volume · no tolerance/no out']],
+  ['Direct Volume Tolerance', ['Better than ±10%', 'Between ±5% and ±10% / downside flexibility', 'Worse than ±5%']],
+  ['Index Transparency', ['Clear and traceable index', 'Partial transparency', 'No traceable index']],
+  ['Take or Pay', ['Do not include', 'Include']],
+  ['Currency Exposure', ['100% local currency', '>50% local currency', '<50% local currency']],
+  ['Incoterm', ['EXW', 'FCA', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP', 'FAS', 'FOB', 'CFR', 'CIF']],
+  ['PAF Application', ['Flat or price reduction', 'Maximum 50% of CPI/PPI', 'Above 50% of CPI/PPI']],
+  ['PAF Alignment', ['Aligned', 'Not aligned']],
+  ['Direct Rebate Assessment', ['Included for growth', 'Not included', 'Not applicable']],
+  ['Direct MFN Assessment', ['Included', 'Not included']],
+  ['Direct Meet Competition Assessment', ['Included', 'Not included', 'Not desired / not applicable']],
+  ['Direct Continuous Improvement Assessment', ['Specific category commitment', 'Generic commitment', 'Not included']],
+  ['Tolling Rights', ['Included or not relevant', 'Partly included', 'Not included and relevant']],
+  ['Sustainability', ['Eclipse Advanced', 'Eclipse', 'Minimal or none']],
   ['Yes / No', ['Yes', 'No']],
   ['Risk Answers', ['No', 'Partly', 'Yes']],
   ['Buyer Legal Entities', legalEntities],
@@ -209,7 +268,7 @@ lists.forEach(([name, values], columnIndex) => {
   head.alignment = { wrapText: true, vertical: 'middle' };
   master.getColumn(column).width = Math.min(42, Math.max(20, String(name).length + 4));
   values.forEach((value, index) => { master.getCell(index + 5, column).value = value; });
-  const rangeName = ['ContractTypes', 'DocumentSources', 'NdaDirections', 'Categories', 'Subcategories', 'Zones', 'Countries', 'CollaborationModels', 'AgreementCoverage', 'Currencies', 'SpendBasis', 'PaymentDueDateBasis', 'PaymentRunFrequency', 'YesNo', 'RiskAnswers', 'BuyerLegalEntities'][columnIndex];
+  const rangeName = ['ContractTypes', 'DocumentSources', 'NdaDirections', 'ContractLanguages', 'Categories', 'Subcategories', 'Zones', 'Countries', 'CollaborationModels', 'AgreementCoverage', 'Currencies', 'SpendBasis', 'PaymentDueDateBasis', 'PaymentRunFrequency', 'DirectVolumeType', 'DirectTolerance', 'TakeOrPay', 'CurrencyExposure', 'Incoterms', 'PafApplication', 'PafAlignment', 'TollingRights', 'Sustainability', 'YesNo', 'RiskAnswers', 'BuyerLegalEntities'][columnIndex];
   workbook.definedNames.add(`'Master Data'!$${master.getColumn(column).letter}$5:$${master.getColumn(column).letter}$${values.length + 4}`, rangeName);
 });
 master.getRow(4).height = 32;
@@ -395,7 +454,8 @@ const rangeFor = name => `=${name}`;
 const validationByHeader = new Map([
   ['Contract Type', 'ContractTypes'], ['Document Source', 'DocumentSources'], ['NDA Direction', 'NdaDirections'], ['Category', 'Categories'], ['Subcategory', 'Subcategories'],
   ['Zone', 'Zones'], ['Country', 'Countries'], ['Collaboration Model', 'CollaborationModels'], ['Agreement Coverage', 'AgreementCoverage'], ['Buyer Legal Entity 1', 'BuyerLegalEntities'], ['Buyer Legal Entity 2', 'BuyerLegalEntities'], ['Buyer Legal Entity 3', 'BuyerLegalEntities'], ['Currency', 'Currencies'], ['Spend Basis', 'SpendBasis'], ['Extension Option', 'YesNo'],
-  ['No Committed Value', 'YesNo'], ['Payment Due Date Basis', 'PaymentDueDateBasis'], ['Payment Run Frequency', 'PaymentRunFrequency'],
+  ['No Committed Value', 'YesNo'], ['Payment Due Date Basis', 'PaymentDueDateBasis'], ['Payment Run Frequency', 'PaymentRunFrequency'], ['Contract Language', 'ContractLanguages'],
+  ['Volume Contract Type', 'DirectVolumeType'], ['Volume Tolerance', 'DirectTolerance'], ['Take-or-Pay / Minimum Volume', 'TakeOrPay'], ['Clear Price Breakdown', 'YesNo'], ['Currency / FX Exposure', 'CurrencyExposure'], ['Incoterm', 'Incoterms'], ['Index Transparency', 'IndexTransparency'], ['PAF Application', 'PafApplication'], ['PAF Index aligned to FX', 'PafAlignment'], ['Progressive Discount', 'YesNo'], ['Rebate Assessment', 'DirectRebateAssessment'], ['MFN Assessment', 'DirectMfnAssessment'], ['Meet Competition Assessment', 'DirectMeetCompetitionAssessment'], ['Continuous Improvement Assessment', 'DirectContinuousImprovementAssessment'], ['Tolling Rights Assessment', 'TollingRights'], ['Sustainability Assessment', 'Sustainability'],
 ]);
 for (let row = 4; row <= 503; row += 1) {
   const inputRow = entry.getRow(row);

@@ -52,6 +52,7 @@ export function SignatureFieldEditor({
   const pageRef = useRef<HTMLDivElement>(null);
   const dragStart = useRef<DragStart | null>(null);
   const [activeId, setActiveId] = useState(fields[0]?.id ?? "");
+  const [activeTable, setActiveTable] = useState<NonNullable<SignatureFieldPlacement['table']>>('Master Agreement');
   const [activeRecipient, setActiveRecipient] = useState(signers[0]?.id ?? signers[0]?.side ?? "");
   const activeField = fields.find((field) => field.id === activeId) ?? fields[0];
   const recipientId = signers.some((signer) => (signer.id ?? signer.side) === activeRecipient)
@@ -60,7 +61,9 @@ export function SignatureFieldEditor({
   const activeSigner = signers.find(
     (signer) => (signer.id ?? signer.side) === (activeField?.recipientId ?? recipientId),
   );
-  const firstSignatureY = fields
+  const hasSowTable = fields.some(field => field.table === 'SOW');
+  const tableFields = fields.filter(field => (field.table ?? 'Master Agreement') === activeTable);
+  const firstSignatureY = tableFields
     .filter((field) => field.type === "SignHere")
     .reduce((top, field) => Math.min(top, field.y), 80);
   const signatureHeadingY = Math.max(24, firstSignatureY - 14);
@@ -68,13 +71,14 @@ export function SignatureFieldEditor({
   function addField(type: SignatureFieldPlacement["type"] = "SignHere") {
     const signer = signers.find((item) => (item.id ?? item.side) === recipientId);
     if (!signer) return;
-    const index = fields.filter((field) => field.recipientId === recipientId).length;
+    const index = tableFields.filter((field) => field.recipientId === recipientId).length;
     const field: SignatureFieldPlacement = {
       id: `field-${recipientId}-${type.toLowerCase()}-${Date.now()}`,
       recipientId,
       recipientName: signer.name,
       type,
       page: "signature-page",
+      table: activeTable,
       x: 12 + (index % 2) * 45,
       y: 76 + Math.floor(index / 2) * 10,
       width: type === "SignHere" ? 36 : 23,
@@ -137,17 +141,18 @@ export function SignatureFieldEditor({
       <div className="min-w-0 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold">Signature page preview</h3>
+            <h3 className="text-sm font-semibold">Signature table preview</h3>
             <p className="text-xs text-muted-foreground">
               {readOnly
-                ? "Automatically placed fields preview. Edit their positions only if needed."
-                : "Adjust the automatic placements. The final document must include this page layout."}
+                ? "Signer fields are placed in the agreement’s signature table."
+                : "Adjust each field inside the matching signature table in the agreement."}
             </p>
           </div>
           <span className="rounded-sm border px-2 py-1 text-xs text-muted-foreground">
-            A4 · target page
+            {activeTable}
           </span>
         </div>
+        {hasSowTable && <div className="flex gap-2"><Button type="button" size="sm" variant={activeTable === 'Master Agreement' ? 'secondary' : 'tertiary'} onClick={() => { setActiveTable('Master Agreement'); setActiveId(fields.find(field => (field.table ?? 'Master Agreement') === 'Master Agreement')?.id ?? ''); }}>Master Agreement table</Button><Button type="button" size="sm" variant={activeTable === 'SOW' ? 'secondary' : 'tertiary'} onClick={() => { setActiveTable('SOW'); setActiveId(fields.find(field => field.table === 'SOW')?.id ?? ''); }}>SOW table</Button></div>}
         <div className="mx-auto w-full max-w-[520px] space-y-4">
           {!readOnly && <article className="min-h-[1123px] border bg-white px-[7%] py-[8%] text-[#24272d] shadow-sm">
             <header className="border-b border-[#d8dbe0] pb-6 text-center">
@@ -169,23 +174,15 @@ export function SignatureFieldEditor({
             className="relative aspect-[210/297] w-full overflow-hidden border bg-white p-[7%] text-[#24272d] shadow-sm"
           >
             <div className="border-b border-[#d8dbe0] pb-[6%] text-center">
-              <p className="font-sans text-[clamp(7px,1.35vw,10px)] font-semibold uppercase tracking-[0.15em] text-[#727782]">Final signature page · {contractId} · v{version}</p>
+              <p className="font-sans text-[clamp(7px,1.35vw,10px)] font-semibold uppercase tracking-[0.15em] text-[#727782]">{activeTable} signature table · {contractId} · v{version}</p>
               <h4 className="mt-[3%] line-clamp-2 font-serif text-[clamp(12px,2.5vw,22px)] font-semibold leading-tight">{contractTitle}</h4>
               <p className="mt-[2%] font-sans text-[clamp(8px,1.5vw,12px)] text-[#626873]">{entity} · {supplier}</p>
             </div>
-            <div className="space-y-[3%] py-[5%] font-serif text-[clamp(9px,1.7vw,14px)] leading-relaxed text-[#343840]">
-              <p>This signature page is attached to approved version <strong>v{version}</strong> of this agreement.</p>
-              <p>The authorised representatives agree to the terms of the approved contract.</p>
-            </div>
             <div className="absolute inset-x-[7%] border-t border-[#d8dbe0] pt-[2%] font-sans text-[clamp(7px,1.3vw,10px)] text-[#727782]" style={{ top: `${signatureHeadingY}%` }}>
-              <p className="font-semibold uppercase tracking-wide">Authorised signatures</p>
+              <p className="font-semibold uppercase tracking-wide">Signed for and on behalf of · {activeTable}</p>
             </div>
-            {signers.map(signer => {
-              const signatureField = fields.find(field => field.recipientId === (signer.id ?? signer.side) && field.type === 'SignHere');
-              if (!signatureField) return null;
-              return <div key={signer.id ?? signer.side} className="absolute z-0 font-sans text-[clamp(7px,1.15vw,10px)] leading-tight text-[#343840]" style={{ left: `${signatureField.x}%`, top: `${Math.max(12, signatureField.y - 7)}%`, width: `${signatureField.width}%` }}><p className="truncate font-semibold">{signer.name}</p><p className="truncate text-[#727782]">{signer.role === 'Legal' ? 'Legal signatory' : signer.entity ? `${signer.entity} · Authorised signatory` : `${signer.side} · Authorised signatory`}</p></div>;
-            })}
-            {fields.map((field, index) => {
+            {tableFields.filter(field => field.type === 'SignHere').map(field => { const signer = signers.find(item => (item.id ?? item.side) === field.recipientId); if (!signer) return null; return <div key={`signature-cell-${field.id}`} className="absolute z-0 border border-[#aeb5bf] bg-white px-[2%] pt-[1%] font-sans text-[clamp(7px,1.05vw,9px)] leading-tight text-[#343840]" style={{ left: `${Math.max(5, field.x - 2)}%`, top: `${Math.max(18, field.y - 8)}%`, width: `${Math.min(88 - Math.max(5, field.x - 2), field.width + 4)}%`, height: '15%' }}><p className="truncate font-semibold">Signed for and on behalf of {signer.entity || (signer.side === 'Buyer' ? entity : supplier)}</p><p className="mt-[2%] truncate">Name: {signer.name}</p><p className="truncate text-[#727782]">Title: {signer.role === 'Legal' ? 'Legal signatory' : 'Authorised representative'}</p><p className="truncate text-[#727782]">Date: __________________</p></div>; })}
+            {tableFields.map((field, index) => {
               const signer = signers.find((item) => (item.id ?? item.side) === field.recipientId);
               const color =
                 colors[
@@ -363,7 +360,7 @@ export function SignatureFieldEditor({
             </label>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1 border-t pt-3 text-xs">
               <dt className="text-muted-foreground">Page</dt>
-              <dd className="text-right">Final signature page</dd>
+              <dd className="text-right">{activeTable}</dd>
               <dt className="text-muted-foreground">Position</dt>
               <dd className="text-right">
                 {Math.round(activeField.x)}% · {Math.round(activeField.y)}%
@@ -372,8 +369,7 @@ export function SignatureFieldEditor({
           </section>
         )}
         <p className="border-t pt-3 text-xs leading-relaxed text-muted-foreground">
-          Positions are stored relative to this A4 layout and linked to each recipient. The final
-          PDF renderer must include this page at the same size before DocuSign can place the fields.
+          Positions are stored relative to the selected signature table and linked to each recipient. Master Agreement and SOW tables keep separate field placements.
         </p>
       </aside>}
     </div>

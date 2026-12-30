@@ -63,7 +63,7 @@ export function notificationsForPersona<T extends { kind: NotificationKind; targ
 }
 
 /** Demo supplier organisation the Supplier persona represents. */
-export const DEFAULT_SUPPLIER_ORG = "Wayne Packaging";
+export const DEFAULT_SUPPLIER_ORG = "Aon Botswana";
 /** Live binding: the supplier company the Supplier persona currently acts as (demo only). */
 export let SUPPLIER_ORG = DEFAULT_SUPPLIER_ORG;
 export function setSupplierOrgValue(name: string) { SUPPLIER_ORG = name || DEFAULT_SUPPLIER_ORG; }

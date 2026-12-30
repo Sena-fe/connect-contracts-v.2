@@ -5,6 +5,7 @@ import { CalendarRange, ChevronDown, ListFilter, Plus, ScrollText } from 'lucide
 import { toast } from 'sonner';
 import { Button, IconButton } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { DataTable, type Column } from '@/components/connect/DataTable';
 import { Tag } from '@/components/ui/tag';
@@ -174,12 +175,16 @@ export function OaGroupedList({ rows }: { rows: OutlineAgreement[] }) {
 
 /** Create an OA, optionally pre-linked to a contract. */
 export function CreateOaDialog({ contractId, supplier: fixedSupplier, trigger }: { contractId?: string; supplier?: string; trigger?: React.ReactNode }) {
-  const { outlineAgreements, saveOutlineAgreement } = useRequests();
+  const { outlineAgreements, saveOutlineAgreement, drafts, saveDraft, repositoryRecords, saveRepositoryRecord } = useRequests();
   const { persona } = usePersona();
   const preset = contractById(contractId ?? null);
+  const linkedDraft = drafts.find(item => item.id === contractId);
+  const presetSupplier = linkedDraft?.supplier || preset?.supplier || fixedSupplier || '';
+  const directBuying = linkedDraft ? linkedDraft.sapOutlineAgreement !== false : preset ? !Boolean(preset.parentSupplier) : true;
   const [open, setOpen] = useState(false);
-  const [supplier, setSupplier] = useState(preset?.supplier ?? fixedSupplier ?? '');
+  const [supplier, setSupplier] = useState(presetSupplier);
   const [linked, setLinked] = useState<string>(contractId ?? '');
+  const [confirmSupplierUpdate, setConfirmSupplierUpdate] = useState(false);
   const [type, setType] = useState<OaType>('Value');
   const [description, setDescription] = useState('');
   const [start, setStart] = useState(preset?.start || DEMO_AS_OF);
@@ -188,6 +193,8 @@ export function CreateOaDialog({ contractId, supplier: fixedSupplier, trigger }:
   const [lines, setLines] = useState<OaLine[]>([]);
   const contracts = useMemo(() => CONTRACTS.filter(c => c.supplier === supplier && !['Expired', 'Terminated'].includes(c.stage)), [supplier]);
   const contract = contractById(linked || null);
+  const linkedSupplier = repositoryRecords.find(record => record.id === linked)?.supplierOverride || linkedDraft?.supplier || contract?.supplier || '';
+  const suppliersDiffer = Boolean(directBuying && linked && linkedSupplier && supplier && supplier !== linkedSupplier);
   const draft: OutlineAgreement = { id: nextOaId(outlineAgreements), supplier, contractId: linked || null, type, description: description.trim() || `${type} contract`, start, end,
     targetValue: type === 'Quantity' && lines.length ? linesTotal(lines) : Number(target), currency: 'USD', lines: type === 'Quantity' ? lines : [], releases: [], history: [{ at: DEMO_AS_OF, by: persona, text: linked ? `Created and linked to ${linked}` : 'Created without a contract' }] };
   const errors = oaErrors(draft, contract);
@@ -198,27 +205,35 @@ export function CreateOaDialog({ contractId, supplier: fixedSupplier, trigger }:
     setLines(items.map(m => ({ material: `${m.material} · ${m.description}`, unit: m.uom, targetQty: m.moq ?? 1, unitPrice: (currentMaterialPrice(m)?.price ?? 0) / m.priceUnit })));
   };
   const save = () => {
-    if (errors.length) return;
+    if (errors.length || suppliersDiffer && !confirmSupplierUpdate) return;
+    if (suppliersDiffer && linkedDraft) {
+      saveDraft({ ...linkedDraft, supplier, activity: [`Supplier updated to ${supplier} after confirming an OLA supplier mismatch · ${DEMO_AS_OF}`, ...linkedDraft.activity] });
+    } else if (suppliersDiffer && contract) {
+      const previous = repositoryRecords.find(record => record.id === contract.id);
+      const record = previous ?? { id: contract.id, owner: contract.owner, businessUnit: contract.businessUnit, costCenter: contract.costCenter, confidentiality: 'Internal' as const, tags: contract.type, notes: '', archived: false, archiveReason: '', files: [], amendments: [], activity: [] };
+      saveRepositoryRecord({ ...record, supplierOverride: supplier, supplierOverrideHistory: [...(record.supplierOverrideHistory ?? []), { previous: linkedSupplier, next: supplier, at: new Date().toISOString(), by: persona, source: `Outline Agreement ${draft.id}` }], activity: [`MSA supplier updated after confirmed OLA supplier mismatch · ${linkedSupplier} → ${supplier}`, ...record.activity] });
+    }
     saveOutlineAgreement(draft);
     toast(`Outline agreement ${draft.id} created`);
     setOpen(false);
   };
   if (!canAct(persona, 'oa.manage')) return null;
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={nextOpen => { setOpen(nextOpen); if (nextOpen) { setSupplier(presetSupplier); setLinked(contractId ?? ''); setConfirmSupplierUpdate(false); } }}>
       <DialogTrigger asChild>{trigger ?? <Button><Plus className="size-4" />New outline agreement</Button>}</DialogTrigger>
       <DialogContent className="max-w-xl">
         <DialogTitle>New outline agreement</DialogTitle>
         <DialogDescription>Link it to a contract now, or leave it standalone. Session-only demo.</DialogDescription>
         <div className="grid gap-3 text-sm">
           <label className="grid gap-1">Supplier
-            <NativeSelect aria-label="Supplier" className="h-9 rounded-md border bg-background px-2" value={supplier} disabled={!!preset || !!fixedSupplier} onChange={e => { setSupplier(e.target.value); setLinked(''); }}>
+            <NativeSelect aria-label="Supplier" className="h-9 rounded-md border bg-background px-2" value={supplier} disabled={Boolean(fixedSupplier && !preset) || Boolean((preset || linkedDraft) && !directBuying)} onChange={e => { setSupplier(e.target.value); setConfirmSupplierUpdate(false); if (!contractId) setLinked(''); }}>
               <option value="">Choose…</option>{SUPPLIERS.map(s => <option key={s}>{s}</option>)}
             </NativeSelect></label>
           <label className="grid gap-1">Contract (optional)
-            <NativeSelect aria-label="Contract" className="h-9 rounded-md border bg-background px-2" value={linked} disabled={!!preset || !supplier} onChange={e => setLinked(e.target.value)}>
+            <NativeSelect aria-label="Contract" className="h-9 rounded-md border bg-background px-2" value={linked} disabled={Boolean((preset || linkedDraft) && contractId) || !supplier} onChange={e => { setLinked(e.target.value); setConfirmSupplierUpdate(false); }}>
               <option value="">No contract · standalone</option>{contracts.map(c => <option key={c.id} value={c.id}>{c.id} · {c.title}</option>)}
             </NativeSelect></label>
+          {suppliersDiffer && <div className="rounded-md border border-amber-500/50 bg-amber-500/5 p-3"><p className="text-sm font-semibold">Suppliers differ</p><p className="mt-1 text-xs text-muted-foreground">This agreement is linked to {linked}. The MSA currently uses <span className="font-medium text-foreground">{linkedSupplier}</span>, while this OLA is set to <span className="font-medium text-foreground">{supplier}</span>.</p><label className="mt-3 flex items-start gap-2 text-sm"><Checkbox checked={confirmSupplierUpdate} onCheckedChange={checked => setConfirmSupplierUpdate(checked === true)} /><span><span className="font-medium">Update the MSA supplier to {supplier}</span><span className="mt-0.5 block text-xs text-muted-foreground">Confirm only if this OLA supplier should become the supplier of record on the linked MSA.</span></span></label></div>}
           <div className="flex gap-2">{(['Value', 'Quantity'] as OaType[]).map(t => <Button key={t} type="button" size="sm" variant={type === t ? 'default' : 'outline'} onClick={() => setType(t)}>{t} contract</Button>)}</div>
           <label className="grid gap-1">Description<Input value={description} onChange={e => setDescription(e.target.value)} placeholder="e.g. Cartons call-offs 2027" /></label>
           <div className="grid grid-cols-2 gap-2"><label className="grid gap-1">Valid from<Input type="date" value={start} onChange={e => setStart(e.target.value)} /></label><label className="grid gap-1">Valid to<Input type="date" value={end} onChange={e => setEnd(e.target.value)} /></label></div>
@@ -234,7 +249,7 @@ export function CreateOaDialog({ contractId, supplier: fixedSupplier, trigger }:
             </div>)}
           {warnings.map(w => <p key={w} className="text-xs text-primary">{w}</p>)}
           {supplier && errors.map(e => <p key={e} className="text-xs text-unfavorable">{e}</p>)}
-          <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button><Button disabled={errors.length > 0} onClick={save}>Create</Button></div>
+          <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button><Button disabled={errors.length > 0 || suppliersDiffer && !confirmSupplierUpdate} onClick={save}>Create</Button></div>
         </div>
       </DialogContent>
     </Dialog>

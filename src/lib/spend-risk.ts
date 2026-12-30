@@ -1,11 +1,11 @@
-import { DEMO_AS_OF, SUPPLIER_PROFILES, emptyRequest, isCommercial, makeRequest, type DemoRequest, type RepositoryRow, type ConsoleAlert } from '@/data/contracts';
+import { CONTRACTS, DEMO_AS_OF, SUPPLIER_PROFILES, emptyRequest, isCommercial, makeRequest, type DemoRequest, type RepositoryRow, type ConsoleAlert } from '@/data/contracts';
 import type { NotificationRecord } from '@/lib/notifications';
 export const SPEND_THRESHOLD_USD = 1_500_000;
 export interface SupplierSpend { supplier: string; amount: number; currency: 'USD'; from: string; to: string }
 // Fictional trailing-year spend; never derived from commitments or invoice totals.
-export const DEMO_SUPPLIER_SPEND: SupplierSpend[] = [
-  ['Acme Logistics', 2_400_000], ['Initech Services', 1_800_000], ['Stark Industrial', 1_500_000], ['Globex Software', 3_200_000],
-].map(([supplier, amount]) => ({ supplier: String(supplier), amount: Number(amount), currency: 'USD', from: '2025-10-20', to: DEMO_AS_OF }));
+export const DEMO_SUPPLIER_SPEND: SupplierSpend[] = [...CONTRACTS.filter(contract => ['Active', 'Renewal'].includes(contract.stage) && isCommercial(contract.type) && contract.value > 0)
+  .reduce((totals, contract) => totals.set(contract.supplier, (totals.get(contract.supplier) ?? 0) + contract.value), new Map<string, number>())]
+  .map(([supplier, amount]) => ({ supplier, amount, currency: 'USD' as const, from: '2025-12-29', to: DEMO_AS_OF }));
 export interface SpendTask extends SupplierSpend { id: string; owner: string; status: 'Open' | 'Request created' | 'Covered'; requestId?: string | undefined }
 type Coverage = Pick<RepositoryRow, 'supplier' | 'type' | 'stage' | 'start' | 'end'>;
 export function hasCommercialCoverage(supplier: string, rows: Coverage[], asOf = DEMO_AS_OF) {

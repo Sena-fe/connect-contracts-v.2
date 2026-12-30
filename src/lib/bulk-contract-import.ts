@@ -7,18 +7,23 @@ import { SYSTEM_CLAUSE_IMPORT_FIELDS, SYSTEM_CLAUSE_TEMPLATES, REBATE_DEFAULT_TE
 
 export const BULK_IMPORT_SHEET = 'Contract Creation';
 export const BULK_IMPORT_CORE_HEADERS = [
-  'Contract Type', 'Document Source', 'NDA Direction', 'Parent Agreement CWID', 'Category', 'Subcategory', 'Zone', 'Country', 'Agreement Coverage', 'Collaboration Model',
-  'Buyer Legal Entity 1', 'Buyer Legal Entity 2', 'Buyer Legal Entity 3', 'Business Owner Email', 'Business Need', 'Scope & Deliverables',
+  'Contract Type', 'Document Source', 'NDA Direction', 'Contract Language', 'Parent Agreement CWID', 'Category', 'Subcategory', 'Zone', 'Country', 'Agreement Coverage', 'Collaboration Model',
+  'Buyer Legal Entity 1', 'Buyer Legal Entity 2', 'Buyer Legal Entity 3', 'Business Owner Email', 'Business Need', 'Scope & Deliverables', 'Scope & Deliverables (Portuguese)', 'Scope & Deliverables (Spanish)',
   'Effective Date', 'Duration (months)', 'End Date', 'Notice Deadline', 'Required Signature Date', 'Extension Option', 'Extension Duration (months)', 'Spend Amount', 'Currency', 'Spend Basis', 'No Committed Value',
-  'Payment Term (days)', 'Payment Due Date Basis', 'Payment Run Frequency',
+  'Payment Term (days)', 'Payment Due Date Basis', 'Payment Run Frequency', 'Payment Terms Clause Text (Portuguese)', 'Payment Terms Clause Text (Spanish)',
   ...COMPLIANCE_QUESTIONS.map((question, index) => `C${String(index + 1).padStart(2, '0')}`),
   ...RISK_MANAGEMENT_QUESTIONS.map((_, index) => `R${String(index + 1).padStart(2, '0')}`),
 ] as const;
+export const DIRECT_ASSESSMENT_HEADERS = ['Volume Contract Type', 'Volume Tolerance', 'Take-or-Pay / Minimum Volume', 'Price Structure', 'Clear Price Breakdown', 'Additional Brokens', 'Currency / FX Exposure', 'Incoterm', 'Conversion Price', 'Commodity / Index / M', 'Index Transparency', 'PAF Application', 'PAF Index aligned to FX', 'Progressive Discount', 'Rebate Assessment', 'MFN Assessment', 'Meet Competition Assessment', 'Continuous Improvement Assessment', 'Tolling Rights Assessment', 'Sustainability Assessment'] as const;
 export const BULK_IMPORT_HEADERS = [
   ...BULK_IMPORT_CORE_HEADERS,
+  ...DIRECT_ASSESSMENT_HEADERS,
   ...SYSTEM_CLAUSE_IMPORT_FIELDS.map(field => field.header),
   'Rebate Clause Text',
   ...Object.entries(SYSTEM_CLAUSE_TEMPLATES).map(([, clause]) => `${clause.name} Clause Text`),
+  'Rebate Clause Text (Portuguese)', 'Rebate Clause Text (Spanish)',
+  ...Object.entries(SYSTEM_CLAUSE_TEMPLATES).filter(([key]) => !['pricing-table'].includes(key)).flatMap(([, clause]) => [`${clause.name} Clause Text (Portuguese)`, `${clause.name} Clause Text (Spanish)`]),
+  'Custom Clause 1 Text (Portuguese)', 'Custom Clause 1 Text (Spanish)', 'Custom Clause 2 Text (Portuguese)', 'Custom Clause 2 Text (Spanish)',
 ] as const;
 const OBLIGATION_FIELDS = ['Type', 'Commitment', 'Source Clause', 'Responsible Party', 'Accountable Owner', 'Frequency', 'Start Date', 'Due Date', 'Second Due Date', 'Priority'] as const;
 const PRICING_TABLE_HEADERS = ['Contract Creation Row', 'Line Item', 'Description', 'Unit', 'Currency', 'Unit Price', 'Volume', 'Notes'] as const;
@@ -139,6 +144,7 @@ export async function parseBulkContractWorkbook(file: File, options: { canCreate
     const type = normalized(values['Contract Type']);
     const source = normalized(values['Document Source']);
     const nda = normalized(values['NDA Direction']);
+    const contractLanguages = normalized(values['Contract Language']);
     const parentAgreementCwid = normalized(values['Parent Agreement CWID']);
     const category = normalized(values['Category']);
     const subcategory = normalized(values['Subcategory']);
@@ -168,6 +174,7 @@ export async function parseBulkContractWorkbook(file: File, options: { canCreate
     if (!['Buyer template', 'Supplier paper'].includes(source)) addError('Document Source', 'Choose Buyer template or Supplier paper.');
     if (type === 'NDA' && !['One-way', 'Two-way'].includes(nda)) addError('NDA Direction', 'Choose One-way or Two-way for an NDA.');
     if (type !== 'NDA' && nda) addError('NDA Direction', 'This field only applies to NDA agreements.');
+    if (!['English', 'Portuguese', 'Spanish'].includes(contractLanguages)) addError('Contract Language', 'Choose English, Portuguese or Spanish.');
     if (parentAgreementCwid.length > 80) addError('Parent Agreement CWID', 'Enter a valid CWID of up to 80 characters.');
     if (!category) addError('Category', 'Choose a procurement category.');
     if (category && !packageNames.includes(category)) addError('Category', 'Choose a category from the dropdown.');
@@ -225,6 +232,53 @@ export async function parseBulkContractWorkbook(file: File, options: { canCreate
       if (answer && appliesRisk) riskAnswers[`risk-${index + 1}`] = answer === 'No' ? '0' : answer === 'Partly' ? '0.5' : '1';
       if (answer && !appliesRisk) issues.push({ row: rowNumber, column: key, message: 'Risk answers apply only when the selected commodity, USD spend and collaboration model meet the Risk Management rule; they were not imported for this row.', severity: 'warning' });
     });
+
+    const directValue = (header: typeof DIRECT_ASSESSMENT_HEADERS[number]) => normalized(values[header]);
+    const directBoolean = (header: typeof DIRECT_ASSESSMENT_HEADERS[number]) => directValue(header) === 'Yes' ? true : directValue(header) === 'No' ? false : undefined;
+    const directAssessment = {
+      ...(directValue('Volume Contract Type') ? { volumeContractType: directValue('Volume Contract Type') as NonNullable<NonNullable<AuthoringDraft['directAssessment']>['volumeContractType']> } : {}),
+      ...(directValue('Volume Tolerance') ? { volumeTolerance: directValue('Volume Tolerance') as NonNullable<NonNullable<AuthoringDraft['directAssessment']>['volumeTolerance']> } : {}),
+      ...(directValue('Take-or-Pay / Minimum Volume') ? { takeOrPay: directValue('Take-or-Pay / Minimum Volume') as NonNullable<NonNullable<AuthoringDraft['directAssessment']>['takeOrPay']> } : {}),
+      ...(directValue('Price Structure') ? { priceStructure: directValue('Price Structure') } : {}),
+      ...(directValue('Clear Price Breakdown') ? { priceBreakdownClear: directBoolean('Clear Price Breakdown') } : {}),
+      ...(directValue('Additional Brokens') ? { additionalBrokens: directValue('Additional Brokens') } : {}),
+      ...(directValue('Currency / FX Exposure') ? { currencyFxExposure: directValue('Currency / FX Exposure') as NonNullable<NonNullable<AuthoringDraft['directAssessment']>['currencyFxExposure']> } : {}),
+      ...(directValue('Incoterm') ? { incoterm: directValue('Incoterm') } : {}),
+      ...(directValue('Conversion Price') ? { conversionPrice: directValue('Conversion Price') } : {}),
+      ...(directValue('Commodity / Index / M') ? { commodityIndex: directValue('Commodity / Index / M') } : {}),
+      ...(directValue('Index Transparency') ? { commodityIndexAssessment: directValue('Index Transparency') as NonNullable<NonNullable<AuthoringDraft['directAssessment']>['commodityIndexAssessment']> } : {}),
+      ...(directValue('PAF Application') ? { pafApplication: directValue('PAF Application') as NonNullable<NonNullable<AuthoringDraft['directAssessment']>['pafApplication']> } : {}),
+      ...(directValue('PAF Index aligned to FX') ? { pafFxAligned: directValue('PAF Index aligned to FX') as NonNullable<NonNullable<AuthoringDraft['directAssessment']>['pafFxAligned']> } : {}),
+      ...(directValue('Progressive Discount') ? { progressiveDiscount: directBoolean('Progressive Discount') } : {}),
+      ...(directValue('Rebate Assessment') ? { rebateAssessment: directValue('Rebate Assessment') as NonNullable<NonNullable<AuthoringDraft['directAssessment']>['rebateAssessment']> } : {}),
+      ...(directValue('MFN Assessment') ? { mfn: directValue('MFN Assessment') as NonNullable<NonNullable<AuthoringDraft['directAssessment']>['mfn']> } : {}),
+      ...(directValue('Meet Competition Assessment') ? { meetCompetition: directValue('Meet Competition Assessment') as NonNullable<NonNullable<AuthoringDraft['directAssessment']>['meetCompetition']> } : {}),
+      ...(directValue('Continuous Improvement Assessment') ? { continuousImprovement: directValue('Continuous Improvement Assessment') as NonNullable<NonNullable<AuthoringDraft['directAssessment']>['continuousImprovement']> } : {}),
+      ...(directValue('Tolling Rights Assessment') ? { tollingRights: directValue('Tolling Rights Assessment') as NonNullable<NonNullable<AuthoringDraft['directAssessment']>['tollingRights']> } : {}),
+      ...(directValue('Sustainability Assessment') ? { sustainability: directValue('Sustainability Assessment') as NonNullable<NonNullable<AuthoringDraft['directAssessment']>['sustainability']> } : {}),
+    };
+    const directChoiceRules: Partial<Record<typeof DIRECT_ASSESSMENT_HEADERS[number], string[]>> = {
+      'Volume Contract Type': ['Requirements based · no volume commitment', 'Volume based · flexibility up/down', 'Fixed volume · no tolerance/no out'],
+      'Volume Tolerance': ['Better than ±10%', 'Between ±5% and ±10% / downside flexibility', 'Worse than ±5%'],
+      'Take-or-Pay / Minimum Volume': ['Do not include', 'Include'],
+      'Clear Price Breakdown': ['Yes', 'No'],
+      'Currency / FX Exposure': ['100% local currency', '>50% local currency', '<50% local currency'],
+      Incoterm: ['EXW', 'FCA', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP', 'FAS', 'FOB', 'CFR', 'CIF'],
+      'Index Transparency': ['Clear and traceable index', 'Partial transparency', 'No traceable index'],
+      'PAF Application': ['Flat or price reduction', 'Maximum 50% of CPI/PPI', 'Above 50% of CPI/PPI'],
+      'PAF Index aligned to FX': ['Aligned', 'Not aligned'],
+      'Progressive Discount': ['Yes', 'No'],
+      'Rebate Assessment': ['Included for growth', 'Not included', 'Not applicable'],
+      'MFN Assessment': ['Included', 'Not included'],
+      'Meet Competition Assessment': ['Included', 'Not included', 'Not desired / not applicable'],
+      'Continuous Improvement Assessment': ['Specific category commitment', 'Generic commitment', 'Not included'],
+      'Tolling Rights Assessment': ['Included or not relevant', 'Partly included', 'Not included and relevant'],
+      'Sustainability Assessment': ['Eclipse Advanced', 'Eclipse', 'Minimal or none'],
+    };
+    for (const [header, options] of Object.entries(directChoiceRules)) {
+      const answer = normalized(values[header]);
+      if (answer && !options?.includes(answer)) addError(header, `Choose a value from the Master Data list for ${header}.`);
+    }
 
     const customClauses: { name: string; text: string }[] = [];
     const standardClauseNames = new Set(['Rebate', 'Pricing Table', ...Object.values(SYSTEM_CLAUSE_TEMPLATES).map(clause => clause.name)].map(name => name.trim().toLocaleLowerCase()));
@@ -337,6 +391,25 @@ export async function parseBulkContractWorkbook(file: File, options: { canCreate
       ...(nda === 'One-way' || nda === 'Two-way' ? { ndaDirection: nda } : {}),
       complianceAnswers,
       riskAnswers,
+      ...(Object.keys(directAssessment).length ? { directAssessment } : {}),
+      ...(contractLanguages === 'Portuguese' ? { bilingualLanguage: 'pt-BR' as const } : contractLanguages === 'Spanish' ? { bilingualLanguage: 'es' as const } : {}),
+      ...((contractLanguages === 'Portuguese' || contractLanguages === 'Spanish') ? { bilingualTranslations: {
+        ...(normalized(values['Scope & Deliverables (Portuguese)']) && contractLanguages === 'Portuguese' ? { scope: normalized(values['Scope & Deliverables (Portuguese)']) } : {}),
+        ...(normalized(values['Scope & Deliverables (Spanish)']) && contractLanguages === 'Spanish' ? { scope: normalized(values['Scope & Deliverables (Spanish)']) } : {}),
+        ...(normalized(values['Payment Terms Clause Text (Portuguese)']) && contractLanguages === 'Portuguese' ? { 'payment-terms': normalized(values['Payment Terms Clause Text (Portuguese)']) } : {}),
+        ...(normalized(values['Payment Terms Clause Text (Spanish)']) && contractLanguages === 'Spanish' ? { 'payment-terms': normalized(values['Payment Terms Clause Text (Spanish)']) } : {}),
+        ...(contractLanguages === 'Portuguese' && normalized(values['Rebate Clause Text (Portuguese)']) ? { 'commercial-rebate': normalized(values['Rebate Clause Text (Portuguese)']), 'rebate-terms': normalized(values['Rebate Clause Text (Portuguese)']) } : {}),
+        ...(contractLanguages === 'Spanish' && normalized(values['Rebate Clause Text (Spanish)']) ? { 'commercial-rebate': normalized(values['Rebate Clause Text (Spanish)']), 'rebate-terms': normalized(values['Rebate Clause Text (Spanish)']) } : {}),
+        ...Object.entries(SYSTEM_CLAUSE_TEMPLATES).flatMap(([key, clause]) => {
+          const languageColumn = `${clause.name} Clause Text (${contractLanguages === 'Portuguese' ? 'Portuguese' : 'Spanish'})`;
+          const wording = normalized(values[languageColumn]);
+          return wording ? [[`compliance-${key}`, wording]] : [];
+        }).reduce((result, [key, text]) => ({ ...result, [String(key)]: String(text) }), {}),
+        ...(contractLanguages === 'Portuguese' && normalized(values['Custom Clause 1 Text (Portuguese)']) ? { 'excel-custom-1': normalized(values['Custom Clause 1 Text (Portuguese)']) } : {}),
+        ...(contractLanguages === 'Spanish' && normalized(values['Custom Clause 1 Text (Spanish)']) ? { 'excel-custom-1': normalized(values['Custom Clause 1 Text (Spanish)']) } : {}),
+        ...(contractLanguages === 'Portuguese' && normalized(values['Custom Clause 2 Text (Portuguese)']) ? { 'excel-custom-2': normalized(values['Custom Clause 2 Text (Portuguese)']) } : {}),
+        ...(contractLanguages === 'Spanish' && normalized(values['Custom Clause 2 Text (Spanish)']) ? { 'excel-custom-2': normalized(values['Custom Clause 2 Text (Spanish)']) } : {}),
+      } } : {}),
       obligationSuggestions,
       businessNeed,
       businessOwnerName: resolveImportedUser(businessOwnerEmail) ?? businessOwnerEmail,

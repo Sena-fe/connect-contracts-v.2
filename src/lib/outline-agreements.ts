@@ -35,6 +35,10 @@ export interface OlaAmendmentUpdate {
 }
 export interface OutlineAgreement {
   id: string; supplier: string; contractId: string | null; type: OaType; description: string;
+  /** Owner inherited from the linked legal contract; empty for standalone OLAs. */
+  contractOwner?: string;
+  /** Implementation/Ops owners inherited from the linked contract or selected for a standalone OLA. */
+  implementationOwners?: string[];
   start: string; end: string; targetValue: number; currency: string;
   lines: OaLine[]; clauses?: OaClause[]; parties?: OaParty[]; plant?: string; supplierId?: string; purchasingOrg?: string; purchasingGroup?: string; companyCode?: string; category?: string; subcategory?: string; zone?: string; country?: string; incoterms?: string; paymentTerms?: string; paymentRunFrequency?: string; lifecycleStatus?: 'Draft'; syncStatus?: 'Pending Approval' | 'Pending SAP'; sourceKind?: 'scratch' | 'copy' | 'ai'; amendmentSync?: 'Required'; amendmentUpdates?: OlaAmendmentUpdate[]; releases: OaRelease[]; history: OaEvent[];
 }
@@ -234,8 +238,12 @@ function seed(): OutlineAgreement[] {
       list.push(row);
     }
   });
-  const standalone: [string, number, number, string, string][] = [['Wayne Packaging', 2_100_000, 0.4, '2026-01-01', 'Spot buys without a framework contract'], ['Hooli Cloud', 380_000, 0.2, '2026-02-01', 'Burst cloud capacity'], ['Vandelay Imports', 1_750_000, 0.1, '2026-03-01', 'Imported hop pellets spot buys'], ['Acme Logistics', 640_000, 0.55, '2025-07-01', 'Peak-season freight lanes'], ['Stark Industrial', 220_000, 0.95, '2026-01-15', 'Forklift maintenance call-offs'], ['Tyrell Components', 95_000, 0, '2026-09-01', 'Shrink sleeve label trial']];
-  standalone.forEach(([s, t, p, st, d]) => list.push(build(n++, s, null, st, dateAdd(st, 364), t, p, i++, d)));
+  const standaloneContracts = [CONTRACTS[21], CONTRACTS[23], CONTRACTS[25], CONTRACTS[27], CONTRACTS[28], CONTRACTS[31]].filter((c): c is Contract => Boolean(c && isCommercial(c.type) && c.value > 0));
+  standaloneContracts.forEach((contract, index) => {
+    const target = Math.max(95000, Math.round(contract.value * [0.4, 0.2, 0.1, 0.55, 0.95, 0.35][index]!));
+    const agreement = build(n++, contract.supplier, null, contract.start, contract.end, target, [0.4, 0.2, 0.1, 0.55, 0.95, 0][index]!, i++, `Standalone OLA · ${contract.subcategory} · no legal contract linked`);
+    list.push({ ...agreement, category: contract.category, subcategory: contract.subcategory, ...(contract.zone ? { zone: contract.zone } : {}), ...(contract.country ? { country: contract.country } : {}), ...(contract.supplierCode ? { supplierId: contract.supplierCode } : {}), implementationOwners: [contract.procurementOwner] });
+  });
   const sowWithActiveParent = CONTRACTS.find(contract => contract.type === 'SOW' && contract.stage === 'Active' && contract.parentId && CONTRACTS.some(parent => parent.id === contract.parentId && ['Active', 'Renewal'].includes(parent.stage)));
   if (sowWithActiveParent) list.push(build(n++, sowWithActiveParent.supplier, sowWithActiveParent.id, sowWithActiveParent.start, sowWithActiveParent.end, Math.round(sowWithActiveParent.value * 0.45), 0.97, i++, `SOW delivery releases · ${sowWithActiveParent.supplier}`));
   return list;

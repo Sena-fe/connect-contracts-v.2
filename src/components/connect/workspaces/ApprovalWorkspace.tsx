@@ -83,7 +83,8 @@ function ApprovalDetail({record,save,saveSignaturePacket,draft,packet}:{record:A
   }
   function startSignature(){
     if(record.status==='Approved'){
-      const signers=record.signers.length===2?record.signers:[{side:'Buyer',name:record.owner},{side:'Supplier',name:`Authorised signatory, ${record.supplier}`}];
+      const hasRequiredBuyerPair=record.signers.filter(signer=>signer.side==='Buyer').length>=2;
+      const signers=hasRequiredBuyerPair&&record.signers.some(signer=>signer.side==='Supplier')?record.signers:[{side:'Buyer',name:'AB InBev entity signatory 1'},{side:'Buyer',name:'AB InBev entity signatory 2'},{side:'Supplier',name:`Authorised signatory, ${record.supplier}`}];
       const next=prepareApprovalSignature(record,signers);if(next===record){setErrors(['Every mandatory review must be approved before starting signature.']);return;}save(next);
     }
   }

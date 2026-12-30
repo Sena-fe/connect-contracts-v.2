@@ -126,7 +126,7 @@ export function PortfolioAnalytics({ rows, lifecycleTracking, negotiations, peri
   })();
   return <div className="space-y-4">
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <Metric label="Active committed value" value={moneyRows.length ? compactMoney(totalUsd) : '—'} detail={`${moneyRows.length} active contracts with a recorded value`} />
+      <Metric label="Active Contract Spend" value={moneyRows.length ? compactMoney(totalUsd) : '—'} detail={`${moneyRows.length} active contracts with a recorded value`} />
       <Metric label="Active contracts" value={String(active.length)} detail="Current filtered portfolio" />
       <Metric label="Draft to signed · avg time" value={cycle.averageTimeToSignature === null ? '—' : `${cycle.averageTimeToSignature} days`} detail={`${cycle.sampleSize} complete lifecycle histories`} />
       <Metric label="Typical payment terms" value={paymentMedian === null ? '—' : `Net ${paymentMedian}`} detail={paymentTerms.length ? `Median across ${paymentTerms.length} active contracts` : 'No payment-term data recorded'} />

@@ -1,6 +1,6 @@
 # Create contract drafts with Microsoft Copilot Chat
 
-**Workbook and instruction version: 2.4.1**
+**Workbook and instruction version: 2.6.0**
 
 Contract creation no longer depends on a private Connect Contracts Copilot agent. The latest Excel template contains the complete instructions and current master data, so a user can attach it to any Microsoft Copilot Chat they can access.
 
@@ -8,7 +8,7 @@ Contract creation no longer depends on a private Connect Contracts Copilot agent
 
 1. Download the latest `bulk-contract-creation-template.xlsx` from Create contract with AI. If the user is continuing a specific draft, Connect prepares an Excel copy with that draft’s current details filled in.
 2. Open Microsoft Copilot Chat and attach the workbook. Ask Copilot to read and follow the complete instructions in the workbook’s `AI Instructions` sheet. Attach a source contract document in Copilot too, when needed.
-3. Copilot asks about missing required details, drafts Scope & Deliverables for user review, adapts selected standard clause wording, validates the workbook’s `Master Data`, and returns a completed `.xlsx` as soon as required and applicable fields are confirmed.
+3. Copilot asks about missing required details, drafts Scope & Deliverables for user review, adapts selected standard clause wording, validates the workbook’s `Master Data`, uses one selected contract language (English, Portuguese or Spanish), completes the Direct Procurement assessment for Directs, and returns a completed `.xlsx` as soon as required and applicable fields are confirmed.
 4. Return to Connect Contracts and upload that workbook. The app validates the version and fields, then creates draft contracts or updates the selected draft.
 
 Connect cannot attach a locally downloaded workbook or source contract to Copilot automatically. The user attaches those files in Copilot Chat and uploads the returned workbook back into Connect.
@@ -41,6 +41,7 @@ Connect cannot attach a locally downloaded workbook or source contract to Copilo
 ## Current contract types and category data
 
 - The current workbook's Master Data is authoritative for Contract Type, Category and Subcategory values. Short-term is now shown as **Short Form**, and **Order Form** is available as a new type.
+- Version 2.7.0 removes the undefined Term Structure assessment field, renames the Incoterm label, and aligns the Pelotas 1 assessment controls. Version 2.6.0 added bilingual source/secondary-language drafting (Portuguese or Spanish) and the Pelotas 1 Direct Procurement assessment. The assessment reuses the contract's location, duration, extension, spend, payment and rebate fields, then captures only procurement-specific criteria. It does not import the separate Pelotas 2 Risk Assessment. Direct score boundaries for exactly three years and the overlapping tolerance ranges stay visibly unresolved.
 - SOW, Amendment and Order Form use the optional `Parent Agreement CWID` field; a known CWID is imported as the parent link, and an unknown one is selected in Connect after import.
 - The obsolete **SD Kit** and **Secondary Packaging** indirect categories were removed from the current category master data. Do not use those values from older workbooks or remembered lists.
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, ChevronsUpDown, Search, X } from 'lucide-react';
+import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { fieldControlClassName, type FieldControlSize } from '@/components/ui/field-control';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverTrigger } from '@/components/ui/popover';
@@ -37,7 +37,7 @@ export function SearchMultiSelect({ value, options, onChange, ariaLabel, placeho
       <PopoverTrigger asChild>
         <button type="button" role="combobox" aria-expanded={open} aria-label={ariaLabel} aria-invalid={isInvalid || undefined} disabled={disabled} className="flex min-h-7 min-w-8 flex-1 items-center justify-between gap-2 bg-transparent px-1 text-left text-sm outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring">
           {selected.length === 0 && <span className="min-w-0 flex-1 truncate text-muted-foreground">{emptyLabel}</span>}
-          <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         </button>
       </PopoverTrigger>
     </div>

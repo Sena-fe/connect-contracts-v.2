@@ -76,7 +76,7 @@ import {
 
 function contractDraftForDemo(contract: (typeof CONTRACTS)[number], demoTask: NonNullable<AuthoringDraft['demoTask']>): AuthoringDraft {
   const base=newAuthoringDraft(contract.id);
-  return {...base,title:contract.title,templateId:TEMPLATES.find(item=>item.type===contract.type)?.id??base.templateId,supplier:contract.supplier,entity:contract.legalEntity,legalEntities:[contract.legalEntity],value:String(contract.value),start:contract.start,end:contract.end,law:contract.law,paymentDays:String(contract.paymentTerms),personalData:contract.gdpr,category:contract.category,subcategory:contract.subcategory,zone:base.zone??'',country:base.country??'',businessUnit:contract.businessUnit,costCenter:contract.costCenter,origin:contract.documentOrigin==='Supplier paper'?'Supplier paper':'Buyer template',status:contract.stage==='Negotiation'?'Negotiation':'Draft',clauses:draftTemplateClauses(contract.type),demoTask,activity:[`Workflow demo · ${demoTask}`]};
+  return {...base,title:contract.title,templateId:TEMPLATES.find(item=>item.type===contract.type)?.id??base.templateId,supplier:contract.supplier,supplierCode:contract.supplierCode,entity:contract.legalEntity,legalEntities:[contract.legalEntity],parentId:contract.parentId??'',value:String(contract.value),start:contract.start,end:contract.end,law:contract.law,paymentDays:String(contract.paymentTerms),personalData:contract.gdpr,category:contract.category,subcategory:contract.subcategory,zone:contract.zone??'',country:contract.country??'',collaborationModel:contract.collaborationModel,businessNeed:contract.businessNeed??'',businessUnit:contract.businessUnit,costCenter:contract.costCenter,origin:contract.documentOrigin==='Supplier paper'?'Supplier paper':'Buyer template',status:contract.stage==='Negotiation'?'Negotiation':'Draft',clauses:draftTemplateClauses(contract.type),demoTask,activity:[`Supplier catalog seed · SAP ${contract.supplierCode??'code unavailable'} · ${demoTask}`]};
 }
 function lifecycleProgressForStage(stage: string): LifecycleProgressState {
   if (stage === 'Authoring' || stage === 'Request') return 'Drafting';
@@ -93,32 +93,32 @@ function lifecycleProgressForDraft(draft: AuthoringDraft): LifecycleProgressStat
 function demoDocument(id:string,name:string,category:NonNullable<AuthoringDraft['supportingDocuments']>[number]['category']) {
   return {id,name,category,type:'application/pdf',size:384000};
 }
-const setupDemoDraft:AuthoringDraft={...newAuthoringDraft('CW-DEMO-SETUP'),title:'Demo · Contract setup',supplier:'',category:'IT & Software',subcategory:'Cloud services',zone:'EUR',country:'Germany',businessNeed:'Set up a regional cloud services agreement.',demoTask:'setup',activity:['Workflow demo · Contract Setup']};
-const supportingDemoDraft:AuthoringDraft={...newAuthoringDraft('CW-DEMO-SUPPORT'),title:'Demo · Supporting documents',supplier:'Northstar Cloud Services',category:'IT & Software',subcategory:'Cloud services',zone:'EUR',country:'Germany',businessNeed:'Cloud infrastructure for the regional analytics team.',supportingDocuments:[demoDocument('CW-DEMO-SUPPORT-EVIDENCE','Project Horizon brief.pdf','Project Evidence'),demoDocument('CW-DEMO-SUPPORT-EMAIL','Supplier proposal.pdf','Supplier emails')],demoTask:'supporting',activity:['Workflow demo · Supporting Documents']};
-const clausesDemoDraft:AuthoringDraft={...newAuthoringDraft('CW-DEMO-CLAUSES'),title:'Demo · Clauses',supplier:'Northstar Cloud Services',category:'Energy, Gasses and Water',subcategory:'Utility as a Service',collaborationModel:'GPO-Led',zone:'SAZ',country:'Brazil',businessNeed:'Regional utility services for the operating sites.',value:'250000',currency:'USD',paymentDays:'60',paymentRunFrequency:'1x month',pricingVolume:{columns:[{id:'service',label:'Service'},{id:'rate',label:'Monthly rate'},{id:'units',label:'Units'}],rows:[['Utility services','$25,000','10']]},demoTask:'clauses',activity:['Workflow demo · Clauses']};
-const reviewDemoDraft:AuthoringDraft={...newAuthoringDraft('CW-DEMO-REVIEW'),title:'Demo · Contract redlining',supplier:'Northstar Cloud Services',category:'IT & Software',subcategory:'Cloud services',zone:'EUR',country:'Germany',businessNeed:'Cloud infrastructure for the regional analytics team.',status:'Negotiation',legalPreReviewNotRequired:true,supplierPreReviewApproved:true,supportingDocuments:[demoDocument('CW-DEMO-REVIEW-EVIDENCE','Project Horizon brief.pdf','Project Evidence')],demoTask:'review',activity:['Workflow demo · Contract Redlining']};
+const setupDemoDraft:AuthoringDraft={...contractDraftForDemo(CONTRACTS[2]!,'setup'),id:'CW-DEMO-SETUP',title:`New agreement · ${CONTRACTS[2]!.supplier}`,activity:['Supplier catalog seed · setup']};
+const supportingDemoDraft:AuthoringDraft={...contractDraftForDemo(CONTRACTS[3]!,'supporting'),id:'CW-DEMO-SUPPORT',title:`Supporting documents · ${CONTRACTS[3]!.supplier}`,supportingDocuments:[demoDocument('CW-DEMO-SUPPORT-EVIDENCE','Project scope.pdf','Project Evidence'),demoDocument('CW-DEMO-SUPPORT-EMAIL','Supplier proposal.pdf','Supplier emails')]};
+const clausesDemoDraft:AuthoringDraft={...contractDraftForDemo(CONTRACTS[4]!,'clauses'),id:'CW-DEMO-CLAUSES',title:`Commercial clauses · ${CONTRACTS[4]!.supplier}`,value:String(CONTRACTS[4]!.value),pricingVolume:{columns:[{id:'service',label:'Service'},{id:'rate',label:'Rate'},{id:'units',label:'Units'}],rows:[['Contracted services','$12,500','12']]}};
+const reviewDemoDraft:AuthoringDraft={...contractDraftForDemo(CONTRACTS[6]!,'review'),id:'CW-DEMO-REVIEW',title:`Supplier redlining · ${CONTRACTS[6]!.supplier}`,status:'Negotiation',legalPreReviewNotRequired:true,supplierPreReviewApproved:true,supportingDocuments:[demoDocument('CW-DEMO-REVIEW-EVIDENCE','Supplier markup.pdf','Project Evidence')]};
 const existingWorkflowDrafts=CONTRACTS.filter(contract=>['Authoring','Negotiation','Approval','Signature'].includes(contract.stage)).map(contract=>contractDraftForDemo(contract,contract.stage==='Negotiation'?'review':contract.stage==='Approval'||contract.stage==='Signature'?'approvals':'setup'));
-const demoDagDraft:AuthoringDraft={...clausesDemoDraft,id:'CW-DEMO-DAG',title:'Demo · DAG approval',supportingDocuments:[demoDocument('CW-DEMO-DAG-EVIDENCE','Project Horizon brief.pdf','Project Evidence')],demoTask:'approvals',activity:['Workflow demo · DAG Approval']};
-const dagAndReviewDemoDraft:AuthoringDraft={...demoDagDraft,id:'CW-DEMO-DAG-REVIEW',title:'Demo · In DAG + In Review',supportingDocuments:[demoDocument('CW-DEMO-DAG-REVIEW-EVIDENCE','Project Horizon brief.pdf','Project Evidence')],activity:['Workflow demo · DAG and In Review']};
+const demoDagDraft:AuthoringDraft={...contractDraftForDemo(CONTRACTS[11]!,'approvals'),id:'CW-DEMO-DAG',title:`DAG approval · ${CONTRACTS[11]!.supplier}`,supportingDocuments:[demoDocument('CW-DEMO-DAG-EVIDENCE','Business case.pdf','Project Evidence')]};
+const dagAndReviewDemoDraft:AuthoringDraft={...contractDraftForDemo(CONTRACTS[13]!,'approvals'),id:'CW-DEMO-DAG-REVIEW',title:`Amendment in DAG · ${CONTRACTS[13]!.supplier}`,supportingDocuments:[demoDocument('CW-DEMO-DAG-REVIEW-EVIDENCE','Amendment rationale.pdf','Project Evidence')]};
 const DEMO_WORKFLOW_DRAFTS=[setupDemoDraft,supportingDemoDraft,clausesDemoDraft,reviewDemoDraft,demoDagDraft,dagAndReviewDemoDraft,...existingWorkflowDrafts];
 const demoDagFields=[
-  {section:'Contract setup',label:'Agreement type',value:'Master Services Agreement'},
-  {section:'Contract setup',label:'Supplier',value:'Northstar Cloud Services'},
-  {section:'Contract setup',label:'Zone',value:'SAZ'},
-  {section:'Contract setup',label:'Country',value:'Brazil'},
-  {section:'Contract setup',label:'Category',value:'Energy, Gasses and Water'},
-  {section:'Contract setup',label:'Subcategory',value:'Utility as a Service'},
-  {section:'Contract setup',label:'Collaboration Model',value:'GPO-Led'},
+  {section:'Contract setup',label:'Agreement type',value:'Master Agreement'},
+  {section:'Contract setup',label:'Supplier',value:demoDagDraft.supplier},
+  {section:'Contract setup',label:'Zone',value:demoDagDraft.zone??''},
+  {section:'Contract setup',label:'Country',value:demoDagDraft.country??''},
+  {section:'Contract setup',label:'Category',value:demoDagDraft.category??''},
+  {section:'Contract setup',label:'Subcategory',value:demoDagDraft.subcategory??''},
+  {section:'Contract setup',label:'Collaboration Model',value:demoDagDraft.collaborationModel??''},
   {section:'Contract setup',label:'Business need',value:demoDagDraft.businessNeed??''},
-  {section:'Commercial terms',label:'Committed value',value:'USD 250,000'},
-  {section:'Commercial terms',label:'Payment terms',value:'60 days'},
-  {section:'Commercial terms',label:'Cost center',value:'IT-440'},
-  {section:'Supporting documents',label:'Project Evidence',value:'Project Horizon brief.pdf'},
+  {section:'Commercial terms',label:'Committed value',value:`USD ${Number(demoDagDraft.value).toLocaleString('en-US')}`},
+  {section:'Commercial terms',label:'Payment terms',value:`${demoDagDraft.paymentDays} days`},
+  {section:'Commercial terms',label:'Cost center',value:demoDagDraft.costCenter},
+  {section:'Supporting documents',label:'Project Evidence',value:'Business case.pdf'},
 ];
-const demoDagSummary={contractType:'Master Services Agreement',supplier:'Northstar Cloud Services',legalEntities:demoDagDraft.entity,category:'Energy, Gasses and Water · Utility as a Service',zone:'SAZ · Brazil',value:'USD 250,000',term:`${demoDagDraft.start} to ${demoDagDraft.end}`,paymentTerms:'60 days',paperType:'Our paper',negotiationDeck:'Project Horizon brief.pdf',fields:demoDagFields};
-const demoDagRoute=resolveDagApprovalRoles({category:demoDagDraft.category??'',subcategory:demoDagDraft.subcategory??'',zone:demoDagDraft.zone??'',country:demoDagDraft.country??'',collaborationModel:demoDagDraft.collaborationModel??'',valueUsd:normalizeDagSpendToUsd(250000,'USD','Total value',demoDagDraft.start,demoDagDraft.end),paymentDays:demoDagDraft.paymentDays,contractEntity:demoDagDraft.entity,hierarchicalType:'Master Agreement',templateAnswers:demoDagDraft.templateQuestionAnswers??{},approvalQuestions:{dataPrivacy:demoDagDraft.personalData?'Yes':'No',riskManagement:''}});
+const demoDagSummary={contractType:'Master Agreement',supplier:demoDagDraft.supplier,legalEntities:demoDagDraft.entity,category:`${demoDagDraft.category} · ${demoDagDraft.subcategory}`,zone:`${demoDagDraft.zone} · ${demoDagDraft.country}`,value:`USD ${Number(demoDagDraft.value).toLocaleString('en-US')}`,term:`${demoDagDraft.start} to ${demoDagDraft.end}`,paymentTerms:`${demoDagDraft.paymentDays} days`,paperType:'Buyer template',negotiationDeck:'Business case.pdf',fields:demoDagFields};
+const demoDagRoute=resolveDagApprovalRoles({category:demoDagDraft.category??'',subcategory:demoDagDraft.subcategory??'',zone:demoDagDraft.zone??'',country:demoDagDraft.country??'',collaborationModel:demoDagDraft.collaborationModel??'',valueUsd:normalizeDagSpendToUsd(Number(demoDagDraft.value)||0,'USD','Total value',demoDagDraft.start,demoDagDraft.end),paymentDays:demoDagDraft.paymentDays,contractEntity:demoDagDraft.entity,hierarchicalType:'Master Agreement',templateAnswers:demoDagDraft.templateQuestionAnswers??{},approvalQuestions:{dataPrivacy:demoDagDraft.personalData?'Yes':'No',riskManagement:''}});
 const demoDagReviewers=demoDagRoute.stages.flatMap(stage=>stage.roles.map(role=>({role,step:stage.step,who:'Approver to be assigned',status:role.toLocaleLowerCase().includes('legal')||stage.step!==demoDagRoute.stages[0]?.step?'Waiting' as const:'Pending' as const,note:''})));
-const DEMO_WORKFLOW_APPROVAL:ApprovalRecord={id:demoDagDraft.id,title:demoDagDraft.title,supplier:demoDagDraft.supplier,value:250000,entity:demoDagDraft.entity,owner:demoDagDraft.owner,source:'Contract',status:'In review',reason:demoDagRoute.ruleIds.join(' · ')||'DAG roles resolved from the selected rule.',version:1,phase:'Request',approvalOnly:false,requestSummary:demoDagSummary,approvalBasis:{origin:demoDagDraft.origin,supplier:demoDagDraft.supplier,value:demoDagDraft.value,start:demoDagDraft.start,end:demoDagDraft.end,category:demoDagDraft.category??'',subcategory:demoDagDraft.subcategory??'',zone:demoDagDraft.zone??'',paymentDays:demoDagDraft.paymentDays,businessNeed:demoDagDraft.businessNeed??'',...(demoDagDraft.collaborationModel?{collaborationModel:demoDagDraft.collaborationModel}:{})},legalReleaseReady:false,document:[],reviewers:demoDagReviewers,events:[],submissions:[{version:1,note:'Contract request · DAG roles resolved from the selected rule',phase:'Request',requestSummary:demoDagSummary,document:[]}],supportingDocuments:demoDagDraft.supportingDocuments??[],signers:[]};
+const DEMO_WORKFLOW_APPROVAL:ApprovalRecord={id:demoDagDraft.id,title:demoDagDraft.title,supplier:demoDagDraft.supplier,value:Number(demoDagDraft.value)||0,entity:demoDagDraft.entity,owner:demoDagDraft.owner,source:'Contract',status:'In review',reason:demoDagRoute.ruleIds.join(' · ')||'DAG roles resolved from the selected rule.',version:1,phase:'Request',approvalOnly:false,requestSummary:demoDagSummary,approvalBasis:{origin:demoDagDraft.origin,supplier:demoDagDraft.supplier,value:demoDagDraft.value,start:demoDagDraft.start,end:demoDagDraft.end,category:demoDagDraft.category??'',subcategory:demoDagDraft.subcategory??'',zone:demoDagDraft.zone??'',paymentDays:demoDagDraft.paymentDays,businessNeed:demoDagDraft.businessNeed??'',...(demoDagDraft.collaborationModel?{collaborationModel:demoDagDraft.collaborationModel}:{})},legalReleaseReady:false,document:[],reviewers:demoDagReviewers,events:[],submissions:[{version:1,note:'Contract request · DAG roles resolved from the selected rule',phase:'Request',requestSummary:demoDagSummary,document:[]}],supportingDocuments:demoDagDraft.supportingDocuments??[],signers:[]};
 const DAG_AND_REVIEW_DEMO_APPROVAL:ApprovalRecord={...DEMO_WORKFLOW_APPROVAL,id:dagAndReviewDemoDraft.id,title:dagAndReviewDemoDraft.title,requestSummary:{...demoDagSummary,supplier:dagAndReviewDemoDraft.supplier},supportingDocuments:dagAndReviewDemoDraft.supportingDocuments??[]};
 
 const RequestContext = createContext<{
@@ -187,6 +187,18 @@ const RequestContext = createContext<{
 } | null>(null);
 
 export function RequestProvider({ children }: { children: ReactNode }) {
+  const migratedPortfolioSeed = useRef(false);
+  useEffect(() => {
+    const versionKey = 'connect-contracts:portfolio-seed-version';
+    if (window.localStorage.getItem(versionKey) === '2') return;
+    migratedPortfolioSeed.current = true;
+    window.sessionStorage.removeItem(BULK_IMPORTED_DRAFTS_KEY);
+    window.localStorage.removeItem(SUPPLIER_REVIEW_DEMO_KEY);
+    for (const key of Object.keys(window.localStorage)) {
+      if (key.startsWith('connect-contracts:contract-summary:v1:')) window.localStorage.removeItem(key);
+    }
+    window.localStorage.setItem(versionKey, '2');
+  }, []);
   const [priceSheets, setPriceSheets] = useState(DEMO_PRICE_SHEETS);
   const [outlineAgreements, setOutlineAgreements] = useState<OutlineAgreement[]>(DEMO_OUTLINE_AGREEMENTS);
   const saveOutlineAgreement = (oa: OutlineAgreement) => setOutlineAgreements(cur => cur.some(a => a.id === oa.id) ? cur.map(a => a.id === oa.id ? oa : a) : [oa, ...cur]);
@@ -350,6 +362,12 @@ export function RequestProvider({ children }: { children: ReactNode }) {
     const imported = readBulkImportedDrafts();
     return [...imported, ...DEMO_WORKFLOW_DRAFTS.filter(draft => !imported.some(item => item.id === draft.id))];
   });
+  useEffect(() => {
+    if (migratedPortfolioSeed.current) {
+      setDrafts(DEMO_WORKFLOW_DRAFTS);
+      writeBulkImportedDrafts([]);
+    }
+  }, []);
   const [lifecycleTracking, setLifecycleTracking] = useState<Record<string, ContractLifecycleTracking>>(() => {
     const seededContracts = CONTRACTS.map(contract => ({ id: contract.id, progress: lifecycleProgressForStage(contract.stage) }));
     const seededDrafts = DEMO_WORKFLOW_DRAFTS.map(draft => ({ id: draft.id, progress: lifecycleProgressForDraft(draft) }));

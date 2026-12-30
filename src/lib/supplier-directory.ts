@@ -4,16 +4,20 @@ export type SupplierDirectoryProfile = {
   id: string;
   name: string;
   parentName: string;
+  supplierCode?: string;
   category: string;
   subcategory?: string;
   zone?: string;
   country?: string;
+  contexts?: SupplierCatalogContext[];
+  collaborationModel?: string;
   headquarters: string;
   contact: string;
   contactRole: string;
   email: string;
   reason?: string;
 };
+export type SupplierCatalogContext = { zone: string; country: string; channel: string; mainCategory: string; category: string; parentName: string };
 export type SupplierParentProfile = { id: string; name: string; headquarters: string; reason: string; category?: string; subcategory?: string; coverage?: string[]; coverageOther?: string; contact?: string; email?: string; supplierNames?: string[] };
 export type SupplierDirectoryState = { suppliers: SupplierDirectoryProfile[]; parents: SupplierParentProfile[] };
 export type SupplierDirectoryPermissions = { createSupplier: boolean; createParent: boolean };
@@ -24,10 +28,54 @@ const PERMISSIONS_KEY = 'connect-supplier-directory-permissions-v1';
 const REQUESTS_KEY = 'connect-mdm-requests-v1';
 const listeners = () => { if (typeof window !== 'undefined') window.dispatchEvent(new Event('connect-supplier-directory-updated')); };
 const normalizedParent = (name: string) => `${name.trim()} Group`;
+type CompactCatalog = { version: number; records: [string, string, [string, string, string, string, string, string][]][] };
+let catalogProfiles: SupplierDirectoryProfile[] | null = null;
+let catalogParents: SupplierParentProfile[] = [];
+let catalogLoad: Promise<void> | null = null;
+let directoryRevision = 0;
+let cachedDirectoryRevision = -1;
+let cachedDirectory: SupplierDirectoryState | null = null;
+
+export function loadProcurementSupplierCatalog() {
+  if (catalogProfiles) return Promise.resolve();
+  if (catalogLoad) return catalogLoad;
+  catalogLoad = (async () => {
+    try {
+      const response = await fetch(`${import.meta.env.BASE_URL}data/supplier-catalog-v1.json.gz`);
+      if (!response.ok) throw new Error(`Supplier catalog request failed (${response.status})`);
+      const bytes = await response.arrayBuffer();
+      let payload: CompactCatalog;
+      try { payload = JSON.parse(new TextDecoder().decode(bytes)) as CompactCatalog; }
+      catch {
+        if (typeof DecompressionStream === 'undefined') throw new Error('This browser cannot decompress the supplier catalog.');
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+        payload = await new Response(stream).json() as CompactCatalog;
+      }
+      const loadedProfiles = payload.records.map(([code, name, rows]) => {
+        const contexts = rows.map(([zone, country, channel, mainCategory, category, parentName]) => ({ zone, country, channel, mainCategory, category, parentName }));
+        const first = contexts[0];
+        return { id: code, supplierCode: code, name, parentName: contexts.find(item => item.parentName)?.parentName ?? `${name} Group`, category: first?.category ?? '', ...(first?.zone ? { zone: first.zone } : {}), ...(first?.country ? { country: first.country } : {}), contexts, headquarters: first?.country ?? '', contact: '', contactRole: '', email: '' };
+      });
+      catalogProfiles = loadedProfiles;
+      const parentNames = new Set(loadedProfiles.flatMap(profile => profile.contexts?.map(context => context.parentName).filter(Boolean) ?? []));
+      catalogParents = [...parentNames].sort((a, b) => a.localeCompare(b)).map((name, index) => ({ id: `PG-CATALOG-${index + 1}`, name, headquarters: '', reason: 'Supplier master data' }));
+      directoryRevision++;
+      cachedDirectory = null;
+      listeners();
+    } catch (error) {
+      console.error('Could not load the supplier master catalog.', error);
+    } finally {
+      catalogLoad = null;
+    }
+  })();
+  return catalogLoad;
+}
 
 export function supplierDirectory(): SupplierDirectoryState {
-  const baseSuppliers = SUPPLIER_PROFILES.map(profile => ({ id: profile.id, name: profile.name, parentName: normalizedParent(profile.name), category: profile.category, headquarters: profile.headquarters, contact: profile.contact, contactRole: profile.contactRole, email: profile.email }));
-  const baseParents = [...new Set(baseSuppliers.map(supplier => supplier.parentName))].map((name, index) => ({ id: `PG-${index + 1}`, name, headquarters: '', reason: 'Existing supplier group' }));
+  if (cachedDirectory && cachedDirectoryRevision === directoryRevision) return cachedDirectory;
+  const demoSuppliers = SUPPLIER_PROFILES.map(profile => ({ id: profile.id, name: profile.name, parentName: normalizedParent(profile.name), category: profile.category, headquarters: profile.headquarters, contact: profile.contact, contactRole: profile.contactRole, email: profile.email }));
+  const baseSuppliers = [...(catalogProfiles ?? []), ...demoSuppliers];
+  const baseParents = [...catalogParents, ...[...new Set(demoSuppliers.map(supplier => supplier.parentName))].map((name, index) => ({ id: `PG-DEMO-${index + 1}`, name, headquarters: '', reason: 'Existing supplier group' }))];
   if (typeof window === 'undefined') return { suppliers: baseSuppliers, parents: baseParents };
   try {
     const saved = JSON.parse(localStorage.getItem(DIRECTORY_KEY) ?? '{}') as Partial<SupplierDirectoryState>;
@@ -35,10 +83,31 @@ export function supplierDirectory(): SupplierDirectoryState {
     for (const profile of Array.isArray(saved.suppliers) ? saved.suppliers : []) suppliers.set(profile.id, { ...suppliers.get(profile.id), ...profile });
     const parents = new Map(baseParents.map(parent => [parent.id, parent]));
     for (const parent of Array.isArray(saved.parents) ? saved.parents : []) parents.set(parent.id, { ...parents.get(parent.id), ...parent });
-    return { suppliers: [...suppliers.values()], parents: [...parents.values()] };
+    cachedDirectory = { suppliers: [...suppliers.values()], parents: [...parents.values()] };
+    cachedDirectoryRevision = directoryRevision;
+    return cachedDirectory;
   } catch { return { suppliers: baseSuppliers, parents: baseParents }; }
 }
-function saveDirectory(state: SupplierDirectoryState) { localStorage.setItem(DIRECTORY_KEY, JSON.stringify(state)); listeners(); }
+function saveDirectory(state: SupplierDirectoryState) {
+  const demoSuppliers = SUPPLIER_PROFILES.map(profile => ({ id: profile.id, name: profile.name, parentName: normalizedParent(profile.name), category: profile.category, headquarters: profile.headquarters, contact: profile.contact, contactRole: profile.contactRole, email: profile.email }));
+  const baseSuppliers = new Map([...(catalogProfiles ?? []), ...demoSuppliers].map(profile => [profile.id, profile]));
+  const supplierKeys: (keyof SupplierDirectoryProfile)[] = ['name', 'parentName', 'supplierCode', 'category', 'subcategory', 'zone', 'country', 'contexts', 'collaborationModel', 'headquarters', 'contact', 'contactRole', 'email', 'reason'];
+  const changedSuppliers = state.suppliers.filter(profile => {
+    const base = baseSuppliers.get(profile.id);
+    return !base || supplierKeys.some(key => profile[key] !== base[key]);
+  });
+  const baseParents = new Map([...catalogParents, ...[...new Set(demoSuppliers.map(supplier => supplier.parentName))].map((name, index) => ({ id: `PG-DEMO-${index + 1}`, name, headquarters: '', reason: 'Existing supplier group' }))].map(parent => [parent.id, parent]));
+  const parentKeys: (keyof SupplierParentProfile)[] = ['name', 'headquarters', 'reason', 'category', 'subcategory', 'coverage', 'coverageOther', 'contact', 'email', 'supplierNames'];
+  const changedParents = state.parents.filter(parent => {
+    const base = baseParents.get(parent.id);
+    return !base || parentKeys.some(key => parent[key] !== base[key]);
+  });
+  localStorage.setItem(DIRECTORY_KEY, JSON.stringify({ suppliers: changedSuppliers, parents: changedParents }));
+  directoryRevision++;
+  cachedDirectory = state;
+  cachedDirectoryRevision = directoryRevision;
+  listeners();
+}
 export function addSupplierProfile(profile: SupplierDirectoryProfile) {
   const current = supplierDirectory();
   const suppliers = [...current.suppliers.filter(item => item.id !== profile.id), profile];
@@ -49,8 +118,10 @@ export function addSupplierProfile(profile: SupplierDirectoryProfile) {
 export function addSupplierParent(parent: SupplierParentProfile) {
   const current = supplierDirectory();
   const supplierNames = new Set(parent.supplierNames ?? []);
-  const suppliers = current.suppliers.map(profile => supplierNames.has(profile.name) ? { ...profile, parentName: parent.name } : profile);
-  const parents = [...current.parents.filter(item => item.id !== parent.id && item.name.toLocaleLowerCase() !== parent.name.toLocaleLowerCase()), parent];
+  const suppliers = current.suppliers.map(profile => supplierNames.has(profile.name) ? { ...profile, parentName: parent.name, ...(profile.contexts?.length ? { contexts: profile.contexts.map(context => ({ ...context, parentName: parent.name })) } : {}) } : profile);
+  const existing = current.parents.find(item => item.name.toLocaleLowerCase() === parent.name.toLocaleLowerCase());
+  const savedParent = existing ? { ...parent, id: existing.id } : parent;
+  const parents = [...current.parents.filter(item => item.id !== savedParent.id && item.name.toLocaleLowerCase() !== parent.name.toLocaleLowerCase()), savedParent];
   saveDirectory({ suppliers, parents });
 }
 export function supplierDirectoryPermissions(): SupplierDirectoryPermissions {
