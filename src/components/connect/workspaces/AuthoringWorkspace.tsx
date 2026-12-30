@@ -1610,7 +1610,6 @@ export function AuthoringWorkspace({ requestId, draftId, onOpenSharedDocument, i
     { id:'zone', label:'Zone', step:'type' as StepId, missing:!draft.zone },
     { id:'collaboration-model', label:'Collaboration Model', step:'type' as StepId, missing:!draft.collaborationModel },
     { id:'entity', label:'Buyer legal entity', step:'type' as StepId, missing:!(draft.legalEntities?.length ?? (draft.entity?1:0)) },
-    { id:'scope', label:'Scope & Deliverables', step:'clauses' as StepId, missing:!clausePlainText(draft.scope).trim() },
     { id:'term', label:'Effective and end dates', step:'type' as StepId, missing:!dateRangeValid },
     ...(commercial ? [
       { id:'value', label:'Review Contract Spend', step:(isNoContract?'terms':'type') as StepId, missing:!draft.spendReviewed },

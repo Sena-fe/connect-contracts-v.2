@@ -889,7 +889,6 @@ export function authoringErrors(draft: AuthoringDraft): string[] {
   const type = TEMPLATES.find(t => t.id === draft.templateId)?.type ?? "MSA";
   const paymentExceptionApplies = dagRolesForDraft(draft).ruleIds.includes('Payment term exception (VP Procurement)');
   if (!draft.title.trim()) errors.push("Enter a contract title.");
-  if (!clausePlainText(draft.scope).trim()) errors.push("Complete Scope & Deliverables before continuing.");
   if (draft.sowSections && !(type === "MSA" && /saas/i.test(draft.templateId)) && [draft.sowSections.serviceLevels, draft.sowSections.deliverables, draft.sowSections.chargesPayment, draft.sowSections.other].some(value => !value?.trim())) errors.push("Complete every Sample SoW section before starting DAG. Enter “Not applicable” where a section does not apply.");
   if (type === "NDA" && !draft.ndaDirection) errors.push("Choose whether this is a one-way or two-way NDA.");
   if (draft.otherGoverningLaw && (!draft.law.trim() || draft.law === "Other")) errors.push("Enter the other governing law.");
